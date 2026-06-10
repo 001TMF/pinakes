@@ -1,0 +1,264 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://provenir.bio/schema/manifest/1.0.0/manifest.schema.json",
+  "title": "Provenir Manifest",
+  "description": "FROZEN CONTRACT. The re-runnable provenance record that ships with every Provenir result and that verify() executes against (PRD sections 6.1, 9.2). This schema is the JSON contract for the Go type github.com/provenir-bio/provenir/engine/contract.Manifest; the two are frozen together (see CONTRACTS.md). The reproducibility anchor (logical_record_hash) is a SHA-256 over the canonical NDJSON logical record set, NOT over the Parquet/export bytes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifest_schema_version",
+    "engine_version",
+    "connector_spec_version",
+    "filter_logic_hash",
+    "serializer_codec",
+    "query",
+    "sources",
+    "logical_record_hash",
+    "schema_version",
+    "completeness",
+    "served_from",
+    "provenance",
+    "reproducible"
+  ],
+  "properties": {
+    "manifest_schema_version": {
+      "type": "string",
+      "description": "Version of the manifest contract itself; matches contract.ManifestSchemaVersion and the $id version of this schema.",
+      "const": "1.0.0"
+    },
+    "engine_version": {
+      "type": "string",
+      "description": "Provenir engine version that produced the result; a client/server engine mismatch is detectable from this (PRD section 8.5)."
+    },
+    "connector_spec_version": {
+      "type": "string",
+      "description": "Version of the connector spec/plugin; verify() runs against this exact vendored, pinned connector code (PRD section 6.1)."
+    },
+    "filter_logic_hash": {
+      "type": "string",
+      "description": "Hash of the connector's local web-UI filter-semantics logic (SemanticsSpec.Hash). verify() refuses a manifest whose filter logic drifted.",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "serializer_codec": { "$ref": "#/$defs/serializerCodec" },
+    "query": { "$ref": "#/$defs/normalizedQuery" },
+    "sources": {
+      "type": "array",
+      "description": "Per-source provenance for every source that contributed (PRD sections 6.1, 13). A single-source result has one entry.",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/sourceProvenance" }
+    },
+    "logical_record_hash": {
+      "type": "string",
+      "description": "The reproducibility anchor: SHA-256 over the canonical NDJSON logical record set (PRD section 6.1; canonical-serialization spec in CONTRACTS.md). NOT a hash of the Parquet/export bytes.",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "schema_version": {
+      "type": "string",
+      "description": "Normalized domain schema version of the records (NormalizedRecords.SchemaVersion)."
+    },
+    "completeness": { "$ref": "#/$defs/completeness" },
+    "served_from": { "$ref": "#/$defs/servedFrom" },
+    "provenance": { "$ref": "#/$defs/normalizationProvenance" },
+    "reproducible": {
+      "type": "boolean",
+      "description": "Whether verify() is promised to reproduce this result byte-for-byte. MUST be false for any result not served from a pinned snapshot, for any result against `latest`, and for any result that includes an L0/L1 source. See the reproducible-consistency conditional below."
+    }
+  },
+  "allOf": [
+    {
+      "$comment": "Determinism invariant (PRD sections 5.1, 6.1, 6.3): reproducible:true is only permitted when served_from.kind == snapshot. This is a necessary condition checked structurally; the engine's Manifest.SetReproducible enforces the full set (snapshot + complete + all sources L2+ + concrete non-`latest` snapshot version).",
+      "if": {
+        "properties": { "reproducible": { "const": true } },
+        "required": ["reproducible"]
+      },
+      "then": {
+        "properties": {
+          "served_from": {
+            "properties": { "kind": { "const": "snapshot" } },
+            "required": ["kind", "snapshot_version"]
+          },
+          "completeness": {
+            "properties": { "state": { "const": "complete" } }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "serializerCodec": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Serializer/codec parameters that define the canonical digest input; the logical-record hash reproduces only under these exact parameters (PRD section 6.1).",
+      "required": ["serializer_version", "digest_algorithm", "canonical_form", "unicode_normalization"],
+      "properties": {
+        "serializer_version": { "type": "string", "description": "Version of the canonical serializer; participates in the cache key and the manifest." },
+        "digest_algorithm": { "type": "string", "const": "sha256", "description": "Hash algorithm over the canonical NDJSON (Build Handoff invariant 2)." },
+        "canonical_form": { "type": "string", "const": "ndjson", "description": "Canonical record form the digest is computed over; never Parquet (PRD section 6.1)." },
+        "unicode_normalization": { "type": "string", "const": "NFC", "description": "String normalization applied (UTF-8 NFC)." }
+      }
+    },
+    "normalizedQuery": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The engine's surface-independent request representation (PRD section 8.2). Any field that can change a result lives here so it participates in the cache key.",
+      "required": ["source_id", "operation"],
+      "properties": {
+        "source_id": { "type": "string" },
+        "operation": { "type": "string", "description": "Verb: search, get, resolve, estimate, export (PRD section 9.2)." },
+        "ids": { "type": "array", "items": { "type": "string" } },
+        "filters": { "type": "array", "items": { "$ref": "#/$defs/filter" } },
+        "snapshot_version": { "type": "string", "description": "Pins the query to a content-addressed snapshot. \"latest\" or empty is non-reproducible (PRD section 6.1)." },
+        "as_of_snapshot": { "type": "boolean" },
+        "resolve_to": { "type": "string" },
+        "limit": { "type": "integer", "minimum": 0 },
+        "cursor": { "type": "string" },
+        "requested_assembly": { "type": "string", "description": "GRCh37 / GRCh38 / T2T-CHM13 (PRD section 7.4)." },
+        "output_format": { "type": "string", "description": "Export format token; the reproducibility anchor is independent of this." }
+      }
+    },
+    "filter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field", "operator", "value"],
+      "properties": {
+        "field": { "type": "string" },
+        "operator": { "type": "string" },
+        "value": { "type": "string" }
+      }
+    },
+    "sourceProvenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Per-source provenance entry (PRD sections 6.1, 13).",
+      "required": ["source_id", "maturity", "snapshot_version", "license"],
+      "properties": {
+        "source_id": { "type": "string" },
+        "maturity": {
+          "type": "integer",
+          "description": "Declared maturity level encoded as the contract.MaturityLevel ordinal: 0=L0 Registered, 1=L1 Proxied, 2=L2 Normalized, 3=L3 Materialized. An L0/L1 source forces reproducible:false.",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "snapshot_version": {
+          "type": "string",
+          "description": "Content-addressed snapshot version this source's records came from; \"latest\" or empty marks a non-reproducible result. The value verify() re-runs against (PRD section 6.1)."
+        },
+        "source_version": { "type": "string", "description": "Upstream source's own version/release identifier." },
+        "license": { "$ref": "#/$defs/license" }
+      }
+    },
+    "license": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Per-source license declaration; attribution is embedded per source in exports and recorded here (PRD sections 2.2, 13).",
+      "required": ["spdx", "posture", "copyleft", "redistribute", "snapshot"],
+      "properties": {
+        "spdx": { "type": "string", "description": "SPDX license identifier, e.g. CC0-1.0, CC-BY-4.0, CC-BY-SA-3.0, Apache-2.0, ODbL-1.0." },
+        "posture": {
+          "type": "string",
+          "description": "Engine-enforced redistribution posture (PRD section 13).",
+          "enum": ["host_serve", "copyleft_isolated", "index_proxy", "gated_pass_through"]
+        },
+        "copyleft": { "type": "boolean", "description": "True for share-alike licenses (CC-BY-SA, ODbL); such a source must be copyleft_isolated or gated_pass_through, never host_serve." },
+        "redistribute": { "type": "boolean" },
+        "snapshot": { "type": "boolean" },
+        "attribution": { "type": "string", "description": "Per-source attribution string embedded inside every exported artifact (PRD section 2.2)." }
+      }
+    },
+    "completeness": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The complete-or-fail verdict (PRD section 6.2). The engine never emits state:complete without reconciling reconciled_count against authoritative_count.",
+      "required": ["state", "reconciled_count"],
+      "properties": {
+        "state": { "type": "string", "enum": ["complete", "best_effort", "partial"] },
+        "reconciled_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Records actually retrieved. For state:complete it MUST equal authoritative_count."
+        },
+        "authoritative_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Source's authoritative total; meaningful for state:complete, where it must equal reconciled_count."
+        },
+        "reason": { "type": "string", "description": "Mandatory explanation for best_effort and partial; absent for complete." },
+        "resume_cursor": { "type": "string", "description": "Opaque resumable cursor for a partial result (PRD section 9.6)." },
+        "per_source": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/sourceCompleteness" }
+        }
+      },
+      "allOf": [
+        {
+          "$comment": "complete requires a reconciled count equal to the authoritative total.",
+          "if": { "properties": { "state": { "const": "complete" } } },
+          "then": { "required": ["state", "reconciled_count", "authoritative_count"] }
+        },
+        {
+          "$comment": "best_effort and partial require a non-empty reason.",
+          "if": { "properties": { "state": { "enum": ["best_effort", "partial"] } } },
+          "then": { "required": ["reason"], "properties": { "reason": { "minLength": 1 } } }
+        }
+      ]
+    },
+    "sourceCompleteness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_id", "state", "reconciled_count"],
+      "properties": {
+        "source_id": { "type": "string" },
+        "state": { "type": "string", "enum": ["complete", "best_effort", "partial"] },
+        "reconciled_count": { "type": "integer", "minimum": 0 },
+        "authoritative_count": { "type": "integer", "minimum": 0 },
+        "reason": { "type": "string" }
+      }
+    },
+    "servedFrom": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Freshness stamp (PRD section 6.3). Determinism is claimable ONLY for kind:snapshot with a non-empty snapshot_version.",
+      "required": ["kind"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["snapshot", "cache(fresh)", "cache(stale)", "live"],
+          "description": "Serving mode. snapshot@<version> | cache(fresh) | cache(stale) | live."
+        },
+        "snapshot_version": { "type": "string", "description": "Set only when kind:snapshot; the anchor the reproducibility claim is pinned to." },
+        "source_version": { "type": "string", "description": "Upstream source's own version at serving time." }
+      },
+      "allOf": [
+        {
+          "$comment": "kind:snapshot requires a non-empty snapshot_version.",
+          "if": { "properties": { "kind": { "const": "snapshot" } } },
+          "then": { "required": ["kind", "snapshot_version"], "properties": { "snapshot_version": { "minLength": 1 } } }
+        }
+      ]
+    },
+    "normalizationProvenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Set-level normalization provenance: explicit, stamped liftover/ID-mapping transforms and the identifier-graph version (PRD section 7.4).",
+      "properties": {
+        "transforms": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/transform" }
+        },
+        "identifier_graph_version": { "type": "string" }
+      }
+    },
+    "transform": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": { "type": "string", "description": "e.g. liftover, id_mapping." },
+        "from": { "type": "string" },
+        "to": { "type": "string" },
+        "tool": { "type": "string" },
+        "version": { "type": "string" }
+      }
+    }
+  }
+}

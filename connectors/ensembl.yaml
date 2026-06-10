@@ -1,0 +1,36 @@
+# connectors/ensembl.yaml — the declarative part of the Ensembl connector.
+# Mirrors the PRD section 7.1 example. The typed plugin (ensembl_plugin.go,
+# authored in Stage 1) implements contract.Connector for query/retrieval/
+# semantics. This file deserializes into connectors.Spec and must pass
+# Spec.Validate().
+id: ensembl
+domain: genomics
+maturity: L2
+endpoints:
+  rest: https://rest.ensembl.org
+auth: none
+upstream_limit:
+  rps: 15
+  burst: 20
+  on_429: backoff
+identifiers:
+  - ensembl_gene
+  - ensembl_transcript
+  - hgnc
+  - refseq
+license:
+  spdx: Apache-2.0
+  redistribute: true
+  snapshot: true
+  copyleft: false
+pagination:
+  style: page
+  reconcile_count: true
+outputs:
+  - parquet
+  - json
+  - fasta
+manifest:
+  source_version_field: release
+  hash: sha256
+plugin: connectors/ensembl_plugin.go
