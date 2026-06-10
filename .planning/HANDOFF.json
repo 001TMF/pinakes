@@ -1,0 +1,39 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-06-10T22:15:08Z",
+  "project": "Pinakes — deterministic data layer for AI agents (biology + arXiv)",
+  "context": "custom-build (not GSD phases); see RESUME.md / BUILD_ROADMAP.md / DECISIONS.md",
+  "stage": "0B — engine spine",
+  "head_commit": "d9297fe",
+  "status": "paused",
+  "completed_this_session": [
+    {"item": "Governor hardened + TWICE adversarially reviewed", "evidence": "69 tests, 93.3% cov, -race clean; commits through a57f20a", "status": "done"},
+    {"item": "Governor real bugs found+fixed by reviews", "detail": "dead contract seam (connectors couldn't drive adaptive/breaker), On429:fail unenforced, Permit data race, strict-precedence-not-WFQ -> true normalized WFQ, single-bucket reserve starvation -> work-conserving free-class rate cap", "status": "done"},
+    {"item": "idgraph built + adversarially reviewed", "evidence": "engine/idgraph, 19 tests, 97% cov; commit d9297fe", "status": "done"},
+    {"item": "idgraph review fixes", "detail": "NaN/Inf rejection, Resolve validates asOf (returns error), real calendar dates, canon float-format parity, golden version hash", "status": "done"},
+    {"item": "test harness pump robustness fix", "detail": "pump must NOT advance virtual time when no timer armed (false-positive ceiling under load); faithful grant-time rate measurement", "status": "done"},
+    {"item": "GitHub repo created + all pushed", "evidence": "github.com/001TMF/pinakes (private), origin/main = d9297fe", "status": "done"},
+    {"item": "cloud-review team deployed", "detail": "cloud-evaluator agent evaluating the ingest-cloud agent's R2 backend / terraform / web -> writes .planning/CLOUD-REVIEW.md, messages team-lead", "status": "in_progress"}
+  ],
+  "in_flight_background": [
+    {"what": "resolver design-panel workflow", "run_id": "whq3h4w3z", "output_file": "/private/tmp/claude-501/-Users-tristanfarmer-Projects-operon/3f0245aa-d8a8-4130-928b-d68a3f2fd3c3/tasks/whq3h4w3z.output", "note": "READ THIS FIRST on resume — it has the synthesized resolver design"},
+    {"what": "cloud-evaluator agent (team cloud-review)", "output_file": ".planning/CLOUD-REVIEW.md", "note": "read its report + its SendMessage to team-lead"}
+  ],
+  "remaining_work_critical_path": [
+    {"id": 1, "name": "Resolver + verify() (engine/resolver)", "status": "design-in-flight", "next": "read whq3h4w3z output -> review synthesized design -> implement (single-trunk spine) -> adversarial-verify workflow -> fix -> gate"},
+    {"id": 2, "name": "Stage 1 connectors (10-source wave F4)", "status": "not_started", "detail": "NCBI Virus, NCBI E-utilities, PDB, AlphaFold, Ensembl, UniProt, PubChem, ClinVar, ChEMBL[copyleft], gnomAD[ODbL]; prove pattern on first 2-3, then worktree fan-out each PAIRED with adversarial verifier; gate: PDB verifies byte-identical twice"},
+    {"id": 3, "name": "Stage 2 surfaces (CLI/MCP/REST from one IDL + parity)", "status": "not_started"},
+    {"id": 4, "name": "Stages 2b/2c/3/4/5 then Stage 6 = arXiv/literature (LAST)", "status": "not_started", "detail": "arXiv ships LAST, never before biology"}
+  ],
+  "blockers": [
+    {"description": "feat/ingest-cloud (ab13c25) branched from OLD main; diverged from current main (lacks idgraph + governor-review). Must rebase onto d9297fe before merge; preserve core engine/** work.", "type": "external", "workaround": "user has relayed the rebase nuance to the ingest-cloud agent; cloud-evaluator is assessing merge risk"}
+  ],
+  "decisions_this_session": [
+    {"decision": "contract.Governor extended ADDITIVELY with AcquireWithOutcome/ReportFunc", "rationale": "frozen seam returned only error -> connectors could never drive adaptive 429/breaker; additive per freeze policy"},
+    {"decision": "true normalized-credit WFQ + work-conserving free-class rate cap reserve", "rationale": "old code was strict precedence (starved free); reserve protects paid from a free HORDE without wasting idle capacity"},
+    {"decision": "idgraph: direct-edge resolution only (transitive deferred); as-of by validity-window date; content-hash version", "rationale": "determinism + verifiability; transitive composition is ambiguous + unbounded"},
+    {"decision": "resolver verify() must RE-DERIVE (reload pinned raw RecordSet -> re-run Normalize -> re-hash), not reload-and-rehash NDJSON", "rationale": "rehashing stored output is circular and proves nothing"}
+  ],
+  "next_action": "Read the resolver design-panel output (run whq3h4w3z output file), review the synthesized design, then implement engine/resolver + verify(); run the adversarial-verify workflow at the gate.",
+  "context_notes": "Rhythm that works (per user): every spine component = design-panel workflow -> implement solo single-trunk -> adversarial-verify workflow -> fix findings -> gate. Verify workflows keep catching bugs the author's own tests miss. ULTRACODE is ON: orchestrate with Workflows by default."
+}
