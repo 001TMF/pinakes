@@ -1,15 +1,15 @@
 <!DOCTYPE html>
-<!-- STALE: brand TBD (was operon), positioning is bio-only but product is now multi-domain (biology+literature); rebuild in Stage 2b per current truth -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Operon — deterministic biological data for agents</title>
-<meta name="description" content="Operon is a deterministic retrieval layer for biology. Agents query 60+ databases through one CLI, MCP server, and API — the same correct result every time, with a manifest you can re-run.">
+<title>Pinakes — deterministic, verifiable data for agents</title>
+<meta name="description" content="Pinakes is a deterministic retrieval layer for agents. Query the primary biological databases through one CLI, MCP server, and API — the same correct result every run, with a manifest you can re-run and verify().">
 <meta name="theme-color" content="#faf9f6">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Operon — deterministic biological data for agents">
-<meta property="og:description" content="One CLI. One MCP server. 60+ biological databases — retrieved reproducibly.">
+<meta property="og:title" content="Pinakes — deterministic, verifiable data for agents">
+<meta property="og:description" content="One CLI. One MCP server. The primary biological databases — retrieved reproducibly, with a manifest you can verify.">
+<meta property="og:url" content="https://pinakes.ai/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23faf9f6'/%3E%3Crect x='10' y='10' width='12' height='12' rx='2' fill='%232f5d50'/%3E%3C/svg%3E">
 <style>
   :root{
@@ -70,49 +70,51 @@
 <main class="wrap">
 
   <nav>
-    <div class="mark"><b></b>operon</div>
+    <div class="mark"><b></b>pinakes</div>
     <div class="links">
-      <a href="docs.html">Docs</a><a href="/catalog">Catalog</a><a href="/pricing">Pricing</a><a href="https://github.com/operon-bio">GitHub</a>
+      <a href="/docs">Docs</a><a href="/catalog">Catalog</a><a href="/pricing">Pricing</a><a href="/github">GitHub</a>
     </div>
   </nav>
 
-  <h1>Deterministic biological data for agents.</h1>
-  <p class="sub">One CLI, one MCP server, one API over 60+ databases &mdash; the same correct result every time, with a manifest you can re-run. No portal to scrape.</p>
+  <h1>Deterministic, verifiable data for agents.</h1>
+  <p class="sub">One CLI, one MCP server, one API over the primary biological databases &mdash; the same correct result every run, with a manifest you can re-run and <span class="key">verify()</span>. No portal to scrape.</p>
 
-  <div class="term" data-copy="curl -fsSL https://operon.bio/install | sh">
+  <div class="term" data-copy="curl -fsSL https://pinakes.ai/install | sh">
     <button class="copy">COPY</button>
-<span class="p">$</span> curl -fsSL https://operon.bio/install | sh
-<span class="p">$</span> operon get pdb --uniprot P0DTC2 -o spike.cif
+<span class="p">$</span> curl -fsSL https://pinakes.ai/install | sh
+<span class="p">$</span> pinakes get pdb --uniprot P0DTC2 -o spike.cif
 <span class="o">  38 records &middot; served_from snapshot@v7 &middot; manifest written</span>
-<span class="p">$</span> operon verify spike.cif.manifest.json
+<span class="p">$</span> pinakes verify spike.cif.manifest.json
 <span class="o">  reproduced 38/38 &middot; hash match &middot; reproducible: true</span>
   </div>
-  <p class="note">Also <span class="key">pip install operon-bio</span> &middot; <span class="key">brew install operon</span> &middot; <span class="key">conda</span>. The command is always <span class="key">operon</span>.</p>
+  <p class="note">Also <span class="key">pip install pinakes</span> &middot; <span class="key">brew install pinakes</span> &middot; <span class="key">conda</span>. The command is always <span class="key">pinakes</span>.</p>
 
   <div class="props">
-    <div class="prop"><h4>Deterministic</h4><p>Same query, same bytes, every run &mdash; provable with a manifest.</p></div>
-    <div class="prop"><h4>Complete</h4><p>Full retrieval, or it fails loudly. Never a silent truncation.</p></div>
+    <div class="prop"><h4>Deterministic</h4><p>Same query, same bytes, every run &mdash; snapshot-pinned and provable with a manifest.</p></div>
+    <div class="prop"><h4>Complete</h4><p>Full retrieval, or it fails loudly. Never a silent truncation &mdash; the bug that put one outbreak&rsquo;s origin anywhere from 1922 to 2014.</p></div>
     <div class="prop"><h4>Agent-native</h4><p>A typed MCP tool, not a website to click through.</p></div>
   </div>
 
   <div class="eyebrow">Connect your agent</div>
-  <div class="term" data-copy='{ "mcpServers": { "operon": { "command": "operon", "args": ["mcp"] } } }'>
+  <div class="term" data-copy='{ "mcpServers": { "pinakes": { "command": "pinakes", "args": ["mcp"] } } }'>
     <button class="copy">COPY</button>
 <span class="o">// drop into your agent&rsquo;s MCP config</span>
-{ "mcpServers": { "operon": { "command": "operon", "args": ["mcp"] } } }
+{ "mcpServers": { "pinakes": { "command": "pinakes", "args": ["mcp"] } } }
   </div>
   <p class="note">The agent calls a typed tool &mdash; catalog, search, get, export, verify &mdash; instead of scraping a portal.</p>
 
   <div class="eyebrow">Get a key</div>
   <div class="cta">
     <a class="btn" href="/signup">Create an account</a>
-    <span class="key">OPERON_API_KEY=op_live_&hellip;</span>
+    <span class="key">PINAKES_API_KEY=pk_live_&hellip;</span>
   </div>
-  <p class="note">Free to start &mdash; 60 requests/min, 10&nbsp;GB of exports a month, the full public catalog. Higher limits, private snapshots, and compliance when you need them.</p>
+  <p class="note">Free to start &mdash; the full public catalog, reproducible retrieval, and <span class="key">verify()</span>. Higher limits, private snapshots, and compliance when you need them.</p>
+
+  <p class="note" style="margin-top:40px; color:var(--soft)">Biology today. The same deterministic engine, any corpus &mdash; named for the <em>P&iacute;nakes</em>, the first catalogue of the Library of Alexandria.</p>
 
   <footer>
-    <span><a href="docs.html">Docs</a> &middot; <a href="/catalog">Catalog</a> &middot; <a href="/pricing">Pricing</a> &middot; <a href="https://github.com/operon-bio">GitHub</a> &middot; <a href="/status">Status</a></span>
-    <span>&copy; <span id="yr"></span> Operon</span>
+    <span><a href="/docs">Docs</a> &middot; <a href="/catalog">Catalog</a> &middot; <a href="/pricing">Pricing</a> &middot; <a href="/github">GitHub</a> &middot; <a href="/status">Status</a></span>
+    <span>&copy; <span id="yr"></span> Pinakes</span>
   </footer>
 
 </main>

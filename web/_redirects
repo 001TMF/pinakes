@@ -1,0 +1,11 @@
+# Cloudflare Pages redirects/rewrites.
+#
+# /github -> the repo. The repo lives on the founder's PERSONAL GitHub account
+# (DECISIONS X2); the username is not yet known, so this is a PLACEHOLDER — set
+# REPLACE_GH_USER once the remote exists (FOUNDER_ACTIONS X2).
+/github   https://github.com/REPLACE_GH_USER/pinakes   302
+
+# /install -> the curl|sh installer script. The installer is a RELEASE artifact
+# owned by the core stream (FOUNDER_ACTIONS §5 / BUILD_ROADMAP Stage 2b); wire
+# this to its published location when it exists. Placeholder until then.
+# /install  /install/install.sh   200
