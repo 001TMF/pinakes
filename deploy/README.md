@@ -45,14 +45,24 @@ banner). Stripe is deferred to monetization (Stage 4).
 
 ## What the founder must provide (then this applies cleanly)
 
+Needed NOW (the dashboard / accounts / payments layer runs on GCP only):
+
 | Input | Where it goes | Status |
 |---|---|---|
-| **GCP project ID** (existing account + credits) | `project_id` in `terraform.tfvars` | ⏳ needed |
-| **Cloudflare account ID** + an API token (R2 + Pages edit) | `cloudflare_account_id`, `CLOUDFLARE_API_TOKEN` env | ⏳ needed |
-| **Firebase project** (can live in the same GCP project) | `firebase_project_id` (defaults to `project_id`) | ⏳ needed |
-| Domain `pinakes.ai` delegated to Cloudflare (FOUNDER_ACTIONS §1) | DNS / Pages custom domain | ⏳ needed |
+| **GCP project ID** | untracked `terraform.tfvars` / `TF_VAR_project_id` (kept out of the repo) | ✅ have it |
+| **Firebase** (enable in the same GCP project; choose login methods) | `firebase_project_id` (defaults to `project_id`) | ⏳ confirm |
 
-None of these block local development or the static site preview.
+Needed LATER (only when we serve data to agents — the R2/Cloudflare layer is the
+data-serving warehouse, NOT required for the dashboard):
+
+| Input | Where it goes | Status |
+|---|---|---|
+| **Cloudflare account ID** + R2/Pages API token | `cloudflare_account_id`, `CLOUDFLARE_API_TOKEN` env | ⏳ later |
+| Domain `pinakes.ai` delegated to Cloudflare (FOUNDER_ACTIONS §1) | DNS / Pages custom domain | ⏳ later |
+
+None of these block local development or the static site preview. Note: `terraform
+apply` also needs the Terraform + gcloud CLIs and `gcloud auth` — applying real
+(billable) infra is a deliberate step done together, not run unattended.
 
 ## Provisioning runbook
 

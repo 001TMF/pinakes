@@ -1,0 +1,7 @@
+# Never commit local state or secret-bearing var files.
+terraform.tfvars
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
+crash.log
