@@ -190,6 +190,48 @@ func TestGovernor_FreeNotStarvedUnderSustainedPaid(t *testing.T) {
 	}
 }
 
+func TestGovernor_ReserveProtectsPaidFromFreeHorde(t *testing.T) {
+	// THE reserve's job: per-tenant WFQ alone cannot stop a HORDE of free tenants
+	// from drowning out one paying customer — with N free (weight 1) vs one paid
+	// (weight 4), bare WFQ gives paid only 4/(4+N). Here N=16, so bare WFQ → paid
+	// 4/20 = 20%. With ReserveFraction 0.25 the free CLASS is capped at (1-f)=75%
+	// of the rate while paid is contending, lifting paid to ~25%. We assert paid's
+	// share clears its bare-WFQ ceiling (proving the reserve binds) AND that the
+	// reserve is work-conserving / free still drains (everything completes).
+	const nFreeTenants, perFree, nPaid, window = 16, 40, 240, 240
+	cfg := SourceConfig{SourceID: "s", RPS: 40, Burst: 40, ReserveFraction: 0.25}
+	g, clk := newTestGov(t, cfg)
+	mock := newMockUpstream(clk, 0, 0)
+	log := &grantLog{}
+	var wg sync.WaitGroup
+	drainBurst(t, g, "s", 40)
+	launchFleet(g, mock, "s", "paid", AcquireOptions{Tenant: "p", Tier: Paid, Priority: Batch}, nPaid, log, &wg)
+	totalFree := nFreeTenants * perFree
+	for i := 0; i < nFreeTenants; i++ {
+		tenant := "free-" + string(rune('a'+i))
+		launchFleet(g, mock, "s", "free", AcquireOptions{Tenant: tenant, Tier: Free, Priority: Batch}, perFree, log, &wg)
+	}
+	awaitQueued(t, g, "s", nPaid+totalFree)
+
+	pump(t, clk, func() bool { return log.len() == nPaid+totalFree }, 180*time.Second, 600000)
+	wg.Wait()
+
+	order := log.snapshot()
+	if countLabels(order, "paid") != nPaid || countLabels(order, "free") != totalFree {
+		t.Fatalf("all must complete: paid=%d free=%d", countLabels(order, "paid"), countLabels(order, "free"))
+	}
+	paidEarly := countLabels(order[:window], "paid")
+	if testing.Verbose() {
+		t.Logf("16 free tenants vs 1 paid, reserve=0.25: paid got %d/%d (%.0f%%) early; bare WFQ ceiling = 20%%", paidEarly, window, 100*float64(paidEarly)/float64(window))
+	}
+	// Paid clears its bare-WFQ ceiling of 20% (48/240): the reserve is protecting
+	// the paying customer from the free horde. (Without the reserve, paid would sit
+	// at ~20%.)
+	if paidEarly < 54 { // 22.5% — comfortably above the 20% WFQ-only ceiling
+		t.Fatalf("reserve failed to protect paid from a 16-free-tenant horde: paid only %d/%d (%.0f%%), expected >~25%%", paidEarly, window, 100*float64(paidEarly)/float64(window))
+	}
+}
+
 func TestGovernor_InteractiveBeatsBatchWithinTenant(t *testing.T) {
 	const nInter, nBatch = 30, 30
 	g, clk := newTestGov(t, SourceConfig{SourceID: "s", RPS: 20, Burst: 1})

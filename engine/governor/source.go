@@ -24,6 +24,15 @@ type sourceBudget struct {
 	adapt   *adaptiveController
 	breaker *circuitBreaker
 
+	// freeCap rate-limits the AGGREGATE free (non-reserve-drawing) class to
+	// (1-ReserveFraction) of the effective rate, reserving the rest for paid tiers
+	// — but ONLY while a paid tenant is actually contending, so it is
+	// WORK-CONSERVING (a free-only workload uses the full rate). nil when
+	// ReserveFraction == 0. This is what protects a paying customer from being
+	// starved by a HORDE of free tenants, which per-tenant WFQ alone cannot do
+	// (with N free tenants and one paid, per-tenant WFQ gives paid only 4/(4+N)).
+	freeCap *tokenBucket
+
 	// reqCh carries new admission requests into the dispatcher.
 	reqCh chan *admitReq
 	// doneCh carries completion reports (Success/Throttled/Failed) into the
@@ -149,7 +158,23 @@ func newSourceBudget(clk clock, cfg SourceConfig) *sourceBudget {
 	}
 	// The bucket starts at the provisional rate; keep it in lock-step with the
 	// adaptive controller's effective rate from the outset.
-	sb.bucket.setRate(clk.Now(), sb.adapt.rate())
+	now := clk.Now()
+	sb.bucket.setRate(now, sb.adapt.rate())
+	// The free-class cap, when a reserve is configured: it tracks (1-f) of the
+	// effective rate. Capacity is floored at 1 so a weight-1 free request is never
+	// frozen by capacity alone; the RATE is what enforces the reserve over time.
+	if cfg.ReserveFraction > 0 {
+		freeFrac := 1 - cfg.ReserveFraction
+		capTokens := freeFrac * float64(cfg.Burst)
+		if capTokens < 1 {
+			capTokens = 1
+		}
+		sb.freeCap = newTokenBucket(clk, freeFrac*sb.adapt.rate(), capTokens)
+		// Start EMPTY (not full): the reserve must protect paid from the very first
+		// instant, so the free class earns its allowance by refill rather than
+		// getting an initial burst that would briefly defeat the reserve.
+		sb.freeCap.tokens = 0
+	}
 	go sb.run()
 	return sb
 }
@@ -278,6 +303,12 @@ func (sb *sourceBudget) drain() {
 			sb.breaker.releaseProbe()
 			return
 		}
+		// A free grant also draws from the free-class cap so the aggregate free
+		// rate is tracked against (1-f)R. When no paid is waiting this may underflow
+		// (work-conserving — free is allowed past the cap), which we permit.
+		if sb.freeCap != nil && !r.tier.drawsReserve() {
+			sb.freeCap.tryTake(now, r.weight)
+		}
 
 		// Grant: remove from queue, account in-flight, hand back a Permit.
 		sb.dispatch(r, now)
@@ -285,8 +316,8 @@ func (sb *sourceBudget) drain() {
 }
 
 // pickNext selects the next request to dispatch under weighted-fair-queuing with
-// a reserved paid slice and interactive-over-batch priority. It returns nil if
-// no eligible request exists right now.
+// a work-conserving free-class reserve and interactive-over-batch priority. It
+// returns nil if no eligible request exists right now.
 //
 // Fairness model — true weighted-fair-queuing (not strict precedence): each
 // eligible tenant accrues a "deficit" equal to its NORMALIZED weighted share
@@ -294,35 +325,52 @@ func (sb *sourceBudget) drain() {
 // tenant with a pending head is chosen and charged the granted weight. Because
 // the per-pick credit sums to exactly 1 and each grant charges the granted
 // weight, the long-run grant ratio converges to the tier-weight ratio (e.g.
-// Paid:Free → 4:1, Enterprise:Free → 8:1) rather than starving Free under
-// sustained Paid load. The reserved slice is an ADDITIONAL protection on top:
-// Free tenants are skipped while only the reserved fraction of the burst remains,
-// so a free crawl can never even momentarily consume a paying customer's reserve
-// (PRD 9.5).
+// Paid:Free → 4:1) rather than starving Free under sustained Paid load.
 //
-// The tier used for both the reserve gate and the weight is the HEAD REQUEST's
-// own tier (admitReq.tier), captured at submission — never a later "latest
-// binding" on the queue — so a tenant changing tier between requests cannot
-// retroactively re-weight a request that was already queued.
+// The reserve is a SEPARATE, work-conserving protection: while a paid tenant is
+// contending, free heads are eligible only when the free-class cap bucket has
+// their weight, which bounds the AGGREGATE free rate to (1-f)R and guarantees
+// paid f·R even against a HORDE of free tenants (per-tenant WFQ alone gives one
+// paid 4/(4+N) against N free). When no paid is waiting, free is ungated and uses
+// the full rate — so the reserve never wastes idle capacity (PRD 9.5).
+//
+// The tier used everywhere is the HEAD REQUEST's own tier (admitReq.tier),
+// captured at submission — never a later "latest binding" — so a tenant changing
+// tier between requests cannot retroactively re-weight an already-queued one.
 func (sb *sourceBudget) pickNext(now time.Time) *admitReq {
 	if len(sb.tenants) == 0 {
 		return nil
 	}
-	// Refill so the reserve check sees current capacity.
 	sb.bucket.refill(now)
-	reserve := sb.cfg.ReserveFraction * sb.bucket.capacity
-	freeAllowed := sb.bucket.tokens > reserve // free tenants only outside the reserve
+	if sb.freeCap != nil {
+		sb.freeCap.refill(now)
+	}
 
-	// First pass: total eligible weight, used to normalize the per-pick credit so
-	// it sums to 1 (the property that turns the deficit comparison into true
-	// proportional sharing instead of strict precedence).
+	// Is any paid (reserve-drawing) tenant contending? The free-class cap is
+	// enforced ONLY while paid is waiting (work-conserving).
+	paidWaiting := false
+	for _, t := range sb.tenants {
+		if h := sb.queues[t].head(); h != nil && h.tier.drawsReserve() {
+			paidWaiting = true
+			break
+		}
+	}
+	freeEligible := func(h *admitReq) bool {
+		if sb.freeCap == nil || !paidWaiting {
+			return true
+		}
+		return sb.freeCap.tokens >= h.weight
+	}
+
+	// First pass: total eligible weight, to normalize the per-pick credit to sum 1
+	// (the property that yields proportional sharing rather than strict precedence).
 	var totalWeight float64
 	for _, t := range sb.tenants {
 		head := sb.queues[t].head()
 		if head == nil {
 			continue
 		}
-		if !head.tier.drawsReserve() && !freeAllowed {
+		if !head.tier.drawsReserve() && !freeEligible(head) {
 			continue
 		}
 		totalWeight += float64(head.tier.Weight())
@@ -343,7 +391,7 @@ func (sb *sourceBudget) pickNext(now time.Time) *admitReq {
 		if head == nil {
 			continue
 		}
-		if !head.tier.drawsReserve() && !freeAllowed {
+		if !head.tier.drawsReserve() && !freeEligible(head) {
 			continue
 		}
 		sb.deficits[t] += float64(head.tier.Weight()) / totalWeight
@@ -404,16 +452,24 @@ func (sb *sourceBudget) onComplete(c completion) {
 
 	switch c.outcome {
 	case Throttled:
-		newRate := sb.adapt.onThrottle(now, c.retryAfter)
-		sb.bucket.setRate(now, newRate)
+		sb.applyRate(now, sb.adapt.onThrottle(now, c.retryAfter))
 		// A 429 is NOT a breaker failure; it is absorbed by the adaptive
 		// controller so the work still completes (breaker.go, errors.go).
 	case Failed:
 		sb.breaker.recordFailure(now)
 	case Success:
 		sb.breaker.recordSuccess()
-		newRate := sb.adapt.onSuccess(now)
-		sb.bucket.setRate(now, newRate)
+		sb.applyRate(now, sb.adapt.onSuccess(now))
+	}
+}
+
+// applyRate pushes a new effective rate into the main bucket and keeps the
+// free-class cap at (1-f) of it, so the reserve tracks the adaptive rate as it
+// backs off and recovers.
+func (sb *sourceBudget) applyRate(now time.Time, rate float64) {
+	sb.bucket.setRate(now, rate)
+	if sb.freeCap != nil {
+		sb.freeCap.setRate(now, (1-sb.cfg.ReserveFraction)*rate)
 	}
 }
 
@@ -496,42 +552,42 @@ func (sb *sourceBudget) nextWait() (time.Duration, bool) {
 		// Re-evaluate when the open window may transition to half-open.
 		return sb.cfg.Breaker.OpenFor, true
 	}
-	// Soonest time the bucket can satisfy the smallest DISPATCHABLE pending head.
-	// This must mirror pickNext's admission rule, not just the token weight: a
-	// free (non-reserve-drawing) head is gated until tokens exceed the reserved
-	// slice, so waking merely when `weight` tokens exist would busy-spin —
-	// pickNext would refuse the grant and nextWait would immediately re-arm a
-	// ~0 timer. We therefore require a free head to wait until the bucket holds
-	// reserve + weight tokens, so the grant both clears the reserve gate and
-	// leaves the reserved slice intact (free is served only from the unreserved
-	// remainder, PRD 9.5). The threshold is clamped to capacity so an
-	// over-large reserve can never make the wait unsatisfiable.
-	reserve := sb.cfg.ReserveFraction * sb.bucket.capacity
-	need := -1.0
+	// Soonest the dispatcher can make SOME pending head dispatchable. This must
+	// mirror pickNext's admission rule, not just the main-bucket weight: while a
+	// paid tenant is contending, a free head also needs a free-class-cap token, so
+	// waking only on the main bucket would busy-spin (pickNext would refuse the
+	// grant and we'd re-arm a ~0 timer). For each head we compute the later of the
+	// main-bucket wait and (for a gated free head) the free-cap wait, then take the
+	// earliest across heads.
+	paidWaiting := false
 	for _, t := range sb.tenants {
-		q := sb.queues[t]
-		h := q.head()
+		if h := sb.queues[t].head(); h != nil && h.tier.drawsReserve() {
+			paidWaiting = true
+			break
+		}
+	}
+	var soonest time.Duration
+	have := false
+	for _, t := range sb.tenants {
+		h := sb.queues[t].head()
 		if h == nil {
 			continue
 		}
-		req := h.weight
-		if reserve > 0 && !h.tier.drawsReserve() {
-			gated := reserve + h.weight
-			if gated > sb.bucket.capacity {
-				gated = sb.bucket.capacity
-			}
-			if gated > req {
-				req = gated
+		w := sb.bucket.wait(now, h.weight)
+		if sb.freeCap != nil && paidWaiting && !h.tier.drawsReserve() {
+			if fw := sb.freeCap.wait(now, h.weight); fw > w {
+				w = fw
 			}
 		}
-		if need < 0 || req < need {
-			need = req
+		if !have || w < soonest {
+			soonest = w
+			have = true
 		}
 	}
-	if need < 0 {
+	if !have {
 		return 0, false
 	}
-	return sb.bucket.wait(now, need), true
+	return soonest, true
 }
 
 // rebuildTenants refreshes the sorted active-tenant slice. Sorting makes the
