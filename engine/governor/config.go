@@ -158,6 +158,12 @@ func (c SourceConfig) validate() error {
 	if c.ReserveFraction < 0 || c.ReserveFraction >= 1 {
 		return fmt.Errorf("governor: SourceConfig[%s].ReserveFraction must be in [0,1) (got %g)", c.SourceID, c.ReserveFraction)
 	}
+	// RPS <= 0 is the legitimate "no published limit" case (the adaptive seed
+	// drives it). A NEGATIVE RPS is meaningless and must be rejected rather than
+	// silently treated as unpublished.
+	if c.RPS < 0 {
+		return fmt.Errorf("governor: SourceConfig[%s].RPS must be >= 0 (got %g; use 0 for no published limit)", c.SourceID, c.RPS)
+	}
 	switch c.On429 {
 	case "backoff", "queue", "fail", "":
 	default:

@@ -4,9 +4,32 @@ import (
 	"context"
 	"errors"
 	"runtime"
+	"sort"
 	"testing"
 	"time"
 )
+
+// peakPerWindow returns the maximum number of timestamps that fall within any
+// trailing window of the given width — the faithful peak rate. It is computed
+// from dispatcher-stamped GRANT times (Permit.grantedAt), which equal the rate
+// the upstream actually sees in production (the connector calls immediately after
+// acquiring). Measuring grants rather than the virtual-clock test's mock CALL
+// times avoids the pump-skew artifact where calls granted across a >1s span bunch
+// into a sub-1s observed window. Input need not be sorted.
+func peakPerWindow(times []time.Time, window time.Duration) int {
+	s := append([]time.Time(nil), times...)
+	sort.Slice(s, func(i, j int) bool { return s[i].Before(s[j]) })
+	peak, lo := 0, 0
+	for hi := range s {
+		for s[hi].Sub(s[lo]) >= window {
+			lo++
+		}
+		if n := hi - lo + 1; n > peak {
+			peak = n
+		}
+	}
+	return peak
+}
 
 // This file is the shared deterministic test harness for the Governor. The whole
 // suite runs on a virtualClock so there are NO real wall-clock sleeps anywhere —
@@ -129,6 +152,35 @@ func awaitBreaker(t *testing.T, g *Governor, src, want string) {
 	}
 	st, _ := g.Stats(src)
 	t.Fatalf("awaitBreaker: breaker for %q never reached %q (stuck at %q)", src, want, st.BreakerState)
+}
+
+// awaitStat polls a source's stats (yielding only, never advancing virtual time)
+// until pred holds, so a test can synchronize on asynchronously-applied
+// completion reports. Bounded; fails loudly with the last observed stats.
+func awaitStat(t *testing.T, g *Governor, src string, pred func(SourceStats) bool, what string) {
+	t.Helper()
+	for i := 0; i < 200000; i++ {
+		if st, ok := g.Stats(src); ok && pred(st) {
+			return
+		}
+		runtime.Gosched()
+	}
+	st, _ := g.Stats(src)
+	t.Fatalf("awaitStat(%s): %q never held; last=%+v", src, what, st)
+}
+
+// awaitCooling polls (yielding only, never advancing virtual time) until the
+// source registers an active Retry-After cooldown, so a test can synchronize on
+// the asynchronously-applied Throttled completion. Bounded; fails loudly.
+func awaitCooling(t *testing.T, g *Governor, src string) {
+	t.Helper()
+	for i := 0; i < 200000; i++ {
+		if st, ok := g.Stats(src); ok && st.CoolingDown {
+			return
+		}
+		runtime.Gosched()
+	}
+	t.Fatalf("awaitCooling: source %q never entered a Retry-After cooldown", src)
 }
 
 // served classifies how a modeled connector call ultimately resolved.

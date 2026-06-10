@@ -141,6 +141,13 @@ func (g *Governor) Acquire(ctx context.Context, sourceID string, weight int, opt
 	if sb == nil {
 		return nil, fmt.Errorf("%w: %q", ErrUnknownSource, sourceID)
 	}
+	// A request whose weight exceeds the source's burst capacity could never be
+	// satisfied by the token bucket (which clamps at capacity), so it would wait
+	// forever. Fail it loudly as a terminal configuration error instead — a silent
+	// indefinite block is the one thing the completeness doctrine forbids.
+	if weight > sb.cfg.Burst {
+		return nil, fmt.Errorf("%w: weight %d exceeds burst %d for source %q", ErrWeightExceedsBurst, weight, sb.cfg.Burst, sourceID)
+	}
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -157,19 +164,18 @@ func (g *Governor) Acquire(ctx context.Context, sourceID string, weight int, opt
 	return sb.submit(r)
 }
 
-// Bind adapts this Governor to the FROZEN contract seam WITHOUT editing
-// engine/contract. It returns a *contract.Governor whose unexported acquire hook
-// routes into this Governor for the given tenant/tier/priority. Connectors only
-// ever see the *contract.Governor and call (*contract.Governor).Acquire(sourceID,
-// weight); they cannot bypass the budget (CONTRACTS.md A.2; doc.go "Composition").
+// Bind adapts this Governor to the contract seam. It returns a *contract.Governor
+// that routes into this Governor for the given tenant/tier/priority. Connectors
+// only ever see the *contract.Governor; they cannot bypass the budget
+// (CONTRACTS.md A.2; doc.go "Composition").
 //
-// The frozen seam's acquire hook is synchronous and returns only an error (it
-// blocks until a permit is granted), and it has no place to return a *Permit. So
-// the bound hook acquires a permit and immediately reports Success on it: the
-// budget admission (the scarce, fair-shared thing) is enforced, and the simple
-// seam stays satisfied. Callers that need the richer Outcome feedback (to drive
-// adaptive 429 handling) use the engine-facing Acquire above and report the real
-// Outcome on the returned *Permit. ctx defaults to Background for the seam.
+// The returned seam is FEEDBACK-COMPLETE: it installs the Stage-0B reporting hook
+// (contract.NewReportingGovernor), so a connector that calls
+// AcquireWithOutcome(sourceID, weight) gets back a ReportFunc and, by reporting
+// the real outcome, drives the adaptive 429 backoff and the circuit breaker
+// through the seam. A connector that uses the simple Acquire (no feedback) still
+// works — it is admitted to the budget and the permit is auto-closed as success.
+// ctx defaults to Background for the seam.
 func (g *Governor) Bind(tenant string, tier Tier, priority Priority) *contract.Governor {
 	return g.BindContext(context.Background(), tenant, tier, priority)
 }
@@ -179,18 +185,32 @@ func (g *Governor) Bind(tenant string, tier Tier, priority Priority) *contract.G
 // propagates into the budget wait).
 func (g *Governor) BindContext(ctx context.Context, tenant string, tier Tier, priority Priority) *contract.Governor {
 	opt := AcquireOptions{Tenant: tenant, Tier: tier, Priority: priority}
-	acquire := func(sourceID string, weight int) error {
+	acquireReporting := func(sourceID string, weight int) (contract.ReportFunc, error) {
 		p, err := g.Acquire(ctx, sourceID, weight, opt)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		// The frozen seam cannot carry a *Permit back to the connector, so we
-		// optimistically close it as Success. The connector reports the real
-		// outcome via the engine path when it needs adaptive feedback.
-		p.Success()
-		return nil
+		// The connector reports the real upstream outcome through this closure,
+		// which feeds the adaptive controller and circuit breaker — the seam now
+		// carries the feedback the moat depends on. Reporting is idempotent.
+		return func(o contract.Outcome, retryAfter time.Duration) {
+			p.Report(fromContractOutcome(o), retryAfter)
+		}, nil
 	}
-	return contract.NewGovernor(tenant, acquire)
+	return contract.NewReportingGovernor(tenant, acquireReporting)
+}
+
+// fromContractOutcome maps the contract seam's outcome vocabulary onto the
+// Governor's internal Outcome.
+func fromContractOutcome(o contract.Outcome) Outcome {
+	switch o {
+	case contract.OutcomeThrottled:
+		return Throttled
+	case contract.OutcomeFailed:
+		return Failed
+	default:
+		return Success
+	}
 }
 
 // Close stops every source dispatcher and drains pending waiters with

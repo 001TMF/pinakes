@@ -14,6 +14,12 @@ var (
 	// retryable condition.
 	ErrUnknownSource = errors.New("governor: unknown source (not registered)")
 
+	// ErrWeightExceedsBurst is returned when an Acquire requests more permits in
+	// one call than the source's burst capacity, which the token bucket could
+	// never satisfy. It is a TERMINAL configuration error (fail loudly rather than
+	// block forever), not retryable.
+	ErrWeightExceedsBurst = errors.New("governor: request weight exceeds source burst capacity")
+
 	// ErrCircuitOpen is returned when the source's circuit breaker is open: the
 	// upstream is in an outage. It signals the resolver to serve cache(stale)
 	// rather than fail-fresh (PRD section 9.5; contract.ServedCacheStale). It is

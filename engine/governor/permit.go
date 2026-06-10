@@ -1,6 +1,9 @@
 package governor
 
-import "time"
+import (
+	"sync/atomic"
+	"time"
+)
 
 // Outcome is what a connector reports back to the Governor after making the
 // upstream call a Permit authorized. It is how the adaptive controller and the
@@ -42,13 +45,16 @@ func (o Outcome) String() string {
 // Permit is a granted authorization to make `weight` upstream call(s) to a
 // source on behalf of a tenant. The connector MUST call exactly one of Success /
 // Throttled / Failed after the call so the Governor can adapt. Reporting is
-// idempotent: only the first report is acted on (a double-report is ignored), so
-// a deferred Report plus an explicit Report cannot double-count.
+// idempotent AND concurrency-safe: the first-report guard is an atomic
+// compare-and-swap, so exactly one report is acted on even if Report is called
+// from multiple goroutines (a deferred Report racing an explicit one, say) — the
+// in-flight accounting can never be double-counted.
 type Permit struct {
-	budget *sourceBudget
-	tenant string
-	weight float64
-	done   bool // first-report guard (touched only by the acquiring goroutine)
+	budget    *sourceBudget
+	tenant    string
+	weight    float64
+	grantedAt time.Time   // virtual time the dispatcher granted this permit (skew-free)
+	done      atomic.Bool // first-report guard (atomic: safe under concurrent Report)
 }
 
 // Success reports a successful upstream call.
@@ -72,9 +78,13 @@ func (p *Permit) Report(o Outcome, retryAfter time.Duration) {
 }
 
 func (p *Permit) report(o Outcome, retryAfter time.Duration) {
-	if p == nil || p.done || p.budget == nil {
+	if p == nil || p.budget == nil {
 		return
 	}
-	p.done = true
+	// Atomically claim the single report. A losing racer (or any later call)
+	// returns without touching the dispatcher, so complete() runs exactly once.
+	if !p.done.CompareAndSwap(false, true) {
+		return
+	}
 	p.budget.complete(p.tenant, p.weight, o, retryAfter)
 }

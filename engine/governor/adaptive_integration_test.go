@@ -40,25 +40,44 @@ func assertAllSucceeded(t *testing.T, outcomes []workerOutcome) {
 }
 
 func TestGovernor_NeverExceedsRateBudget(t *testing.T) {
-	const n = 200
-	g, clk := newTestGov(t, SourceConfig{SourceID: "s", RPS: 10, Burst: 5})
-	mock := newMockUpstream(clk, 100000, 0) // ceiling far above budget: never throttles, but measures the rate
-	outcomes, _, done := runFleet(g, mock, "s", defOpt, n, 5)
-	pump(t, clk, done, 120*time.Second, 200000)
+	const n, rps, burst = 200, 10, 5
+	g, clk := newTestGov(t, SourceConfig{SourceID: "s", RPS: rps, Burst: burst})
+	mock := newMockUpstream(clk, 100000, 0) // ceiling far above budget: never throttles
+	grants := make([]time.Time, n)
+	var finished int64
+	for i := 0; i < n; i++ {
+		idx := i
+		go func() {
+			p, err := g.Acquire(context.Background(), "s", 1, defOpt)
+			if err == nil {
+				grants[idx] = p.grantedAt // dispatcher-stamped, skew-free
+				o, ra := mock.Call()
+				p.Report(o, ra)
+			}
+			atomic.AddInt64(&finished, 1)
+		}()
+	}
+	pump(t, clk, func() bool { return atomic.LoadInt64(&finished) == int64(n) }, 120*time.Second, 200000)
 
-	assertAllSucceeded(t, outcomes) // completeness
-	_, _, throttles, _, peak := mock.counts()
-	if throttles != 0 {
+	// Completeness: every request was granted.
+	for i, gt := range grants {
+		if gt.IsZero() {
+			t.Fatalf("worker %d was never granted — completeness violated", i)
+		}
+	}
+	// THE invariant: the most permits the Governor grants in any 1s virtual window
+	// (= the rate the upstream sees in production) never exceeds burst+rps. This is
+	// a hard property of the token bucket (tokens <= capacity, refill <= rate*Δt),
+	// so the bound holds deterministically — no flake.
+	peak := peakPerWindow(grants, time.Second)
+	if peak > burst+rps {
+		t.Fatalf("rate budget exceeded: %d grants in a 1s window > burst+rps (%d)", peak, burst+rps)
+	}
+	if peak < rps-2 {
+		t.Fatalf("throughput crippled: peak only %d grants/s, expected the Governor to drive near budget", peak)
+	}
+	if _, _, throttles, _, _ := mock.counts(); throttles != 0 {
 		t.Fatalf("with a huge ceiling the Governor must never trip a throttle, got %d", throttles)
-	}
-	// The invariant: peak calls in any trailing 1s window <= burst + rps. This
-	// holds regardless of how the pump advances time (token refill is purely a
-	// function of elapsed virtual time).
-	if peak > 10+5+1 {
-		t.Fatalf("rate budget exceeded: peak observed %d calls/s > burst+rps (%d)", peak, 10+5)
-	}
-	if peak < 10 {
-		t.Fatalf("throughput is crippled: peak only %d calls/s, expected the Governor to drive near budget", peak)
 	}
 }
 

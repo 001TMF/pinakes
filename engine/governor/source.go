@@ -78,7 +78,6 @@ type completion struct {
 // interactive work is always dispatched ahead of batch work for that tenant
 // (PRD section 9.5). Within a priority, requests are FIFO by submission seq.
 type tenantQueue struct {
-	tier        Tier
 	interactive []*admitReq
 	batch       []*admitReq
 }
@@ -216,13 +215,15 @@ func (sb *sourceBudget) enqueue(r *admitReq) {
 	}
 	q := sb.queues[r.tenant]
 	if q == nil {
-		q = &tenantQueue{tier: r.tier}
+		q = &tenantQueue{}
 		sb.queues[r.tenant] = q
 		if _, ok := sb.deficits[r.tenant]; !ok {
 			sb.deficits[r.tenant] = 0
 		}
 	}
-	q.tier = r.tier // latest binding wins (a tenant keeps one tier per source)
+	// The per-request tier (r.tier) is authoritative for fairness, captured here on
+	// the request itself — pickNext/nextWait read head.tier, so a tenant changing
+	// tier between requests never retroactively re-weights an already-queued one.
 	if r.priority == Interactive {
 		q.interactive = append(q.interactive, r)
 	} else {
@@ -240,8 +241,15 @@ func (sb *sourceBudget) drain() {
 
 		// Honor an active Retry-After cooldown: no permit may be granted while the
 		// upstream has explicitly told us to wait (completeness via delay, never
-		// drop — adaptive.go).
+		// drop — adaptive.go). Under the default On429:"backoff"/"queue" the queued
+		// requests simply wait out the cooldown and complete later. Under the opt-in
+		// On429:"fail" the Governor instead SURFACES the rate limit: queued requests
+		// fail fast with ErrRateLimited (config.go On429; errors.go) rather than
+		// queueing through the cooldown.
 		if cooling, _ := sb.adapt.coolingDown(now); cooling {
+			if sb.cfg.On429 == "fail" {
+				sb.failRateLimited()
+			}
 			return
 		}
 
@@ -272,7 +280,7 @@ func (sb *sourceBudget) drain() {
 		}
 
 		// Grant: remove from queue, account in-flight, hand back a Permit.
-		sb.dispatch(r)
+		sb.dispatch(r, now)
 	}
 }
 
@@ -280,13 +288,22 @@ func (sb *sourceBudget) drain() {
 // a reserved paid slice and interactive-over-batch priority. It returns nil if
 // no eligible request exists right now.
 //
-// Fairness model: each tenant accrues a WFQ "deficit" proportional to its tier
-// weight; the tenant with the largest deficit (i.e. most under-served relative
-// to its weight) that has a pending head request is chosen, and its deficit is
-// charged the granted weight. Free tenants are NOT eligible to consume the
-// reserved slice: when only the reserved fraction of the burst remains available
-// the dispatcher serves paid/enterprise tenants first, so a free crawl can never
-// starve a paying customer (PRD 9.5).
+// Fairness model — true weighted-fair-queuing (not strict precedence): each
+// eligible tenant accrues a "deficit" equal to its NORMALIZED weighted share
+// (tier weight ÷ the total eligible weight this pick), and the most under-served
+// tenant with a pending head is chosen and charged the granted weight. Because
+// the per-pick credit sums to exactly 1 and each grant charges the granted
+// weight, the long-run grant ratio converges to the tier-weight ratio (e.g.
+// Paid:Free → 4:1, Enterprise:Free → 8:1) rather than starving Free under
+// sustained Paid load. The reserved slice is an ADDITIONAL protection on top:
+// Free tenants are skipped while only the reserved fraction of the burst remains,
+// so a free crawl can never even momentarily consume a paying customer's reserve
+// (PRD 9.5).
+//
+// The tier used for both the reserve gate and the weight is the HEAD REQUEST's
+// own tier (admitReq.tier), captured at submission — never a later "latest
+// binding" on the queue — so a tenant changing tier between requests cannot
+// retroactively re-weight a request that was already queued.
 func (sb *sourceBudget) pickNext(now time.Time) *admitReq {
 	if len(sb.tenants) == 0 {
 		return nil
@@ -296,11 +313,26 @@ func (sb *sourceBudget) pickNext(now time.Time) *admitReq {
 	reserve := sb.cfg.ReserveFraction * sb.bucket.capacity
 	freeAllowed := sb.bucket.tokens > reserve // free tenants only outside the reserve
 
-	// Credit every active tenant's deficit by its weight share since the last
-	// pick. The increment is normalized so the comparison is purely relative; we
-	// add the tier weight directly (a larger weight accrues credit faster, so it
-	// is picked more often), which yields weighted-fair sharing of the contended
-	// budget.
+	// First pass: total eligible weight, used to normalize the per-pick credit so
+	// it sums to 1 (the property that turns the deficit comparison into true
+	// proportional sharing instead of strict precedence).
+	var totalWeight float64
+	for _, t := range sb.tenants {
+		head := sb.queues[t].head()
+		if head == nil {
+			continue
+		}
+		if !head.tier.drawsReserve() && !freeAllowed {
+			continue
+		}
+		totalWeight += float64(head.tier.Weight())
+	}
+	if totalWeight == 0 {
+		return nil
+	}
+
+	// Second pass: credit each eligible tenant its normalized weighted share, then
+	// pick the most under-served (largest deficit), FIFO-tiebroken by submission seq.
 	var best *admitReq
 	var bestTenant string
 	var bestDeficit float64
@@ -311,12 +343,10 @@ func (sb *sourceBudget) pickNext(now time.Time) *admitReq {
 		if head == nil {
 			continue
 		}
-		// Reserve gating: a free tenant is skipped while only the reserved slice
-		// remains, protecting the paid reserve.
-		if !q.tier.drawsReserve() && !freeAllowed {
+		if !head.tier.drawsReserve() && !freeAllowed {
 			continue
 		}
-		sb.deficits[t] += float64(q.tier.Weight())
+		sb.deficits[t] += float64(head.tier.Weight()) / totalWeight
 		d := sb.deficits[t]
 		if !found || d > bestDeficit ||
 			(d == bestDeficit && head.seq < best.seq) {
@@ -336,13 +366,16 @@ func (sb *sourceBudget) pickNext(now time.Time) *admitReq {
 }
 
 // dispatch finalizes a grant: removes the request from its tenant queue, records
-// in-flight weight, replies with a Permit, and prunes empty queues.
-func (sb *sourceBudget) dispatch(r *admitReq) {
+// in-flight weight, replies with a Permit stamped with the grant time, and prunes
+// empty queues. now is the dispatcher's current virtual time — the authoritative,
+// skew-free instant the permit was granted (the connector makes its upstream call
+// immediately after, so this is the rate the upstream actually sees).
+func (sb *sourceBudget) dispatch(r *admitReq, now time.Time) {
 	q := sb.queues[r.tenant]
 	q.popHead()
 	sb.inflight[r.tenant] += r.weight
 	sb.totalInflight += r.weight
-	p := &Permit{budget: sb, tenant: r.tenant, weight: r.weight}
+	p := &Permit{budget: sb, tenant: r.tenant, weight: r.weight, grantedAt: now}
 	r.reply <- admitReply{permit: p}
 	if q.empty() {
 		// Keep the tenant's deficit (so a returning tenant is not unfairly reset),
@@ -430,6 +463,24 @@ func (sb *sourceBudget) failOpenBreaker() {
 	sb.rebuildTenants()
 }
 
+// failRateLimited replies ErrRateLimited to every currently-queued request. It is
+// used ONLY for sources configured On429:"fail": instead of absorbing a 429 and
+// queueing through the Retry-After cooldown (the default adaptive behavior), the
+// Governor surfaces the rate limit to the caller while the cooldown is active
+// (config.go On429; errors.go ErrRateLimited; governor.go Acquire docs).
+func (sb *sourceBudget) failRateLimited() {
+	for t, q := range sb.queues {
+		for _, r := range q.interactive {
+			r.reply <- admitReply{err: ErrRateLimited}
+		}
+		for _, r := range q.batch {
+			r.reply <- admitReply{err: ErrRateLimited}
+		}
+		delete(sb.queues, t)
+	}
+	sb.rebuildTenants()
+}
+
 // nextWait reports how long until the dispatcher should re-evaluate the queues,
 // and whether any work is pending. It is the soonest of: the bucket having
 // enough tokens for the smallest pending head, and the active cooldown elapsing.
@@ -464,7 +515,7 @@ func (sb *sourceBudget) nextWait() (time.Duration, bool) {
 			continue
 		}
 		req := h.weight
-		if reserve > 0 && !q.tier.drawsReserve() {
+		if reserve > 0 && !h.tier.drawsReserve() {
 			gated := reserve + h.weight
 			if gated > sb.bucket.capacity {
 				gated = sb.bucket.capacity

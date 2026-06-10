@@ -9,25 +9,18 @@ import (
 
 // Fairness + prioritization. The pure ordering primitive (tenantQueue) is tested
 // directly and deterministically; the cross-tenant behavior is tested through the
-// real dispatcher under a bounded pump, asserting only the GUARANTEED safety
-// properties:
+// real dispatcher under a bounded pump. pickNext implements TRUE weighted-fair-
+// queuing (normalized deficit credit), so these assert:
 //
-//   - a free tenant can never delay a paid tenant (the moat promise), and
-//   - every tenant's work eventually completes (completeness — no permanent
-//     starvation when the higher-priority load is finite).
-//
-// NOTE for the adversarial review: pickNext credits each tenant's deficit by its
-// tier WEIGHT (+4 paid) but charges only the GRANTED weight (-1), so under
-// sustained contention paid receives STRICT PRECEDENCE over free rather than a
-// proportional 4:1 share. That satisfies "free cannot starve paid" but is not
-// classic weighted-fair-queuing, and a long-lived paid crawl could starve free.
-// Whether that matches the PRD's "weighted-fair" intent is a design question, not
-// asserted here.
+//   - the long-run grant ratio matches the tier-weight ratio (Paid:Free ≈ 4:1),
+//   - a Free tenant is NOT starved even under a sustained, much larger Paid load
+//     (it keeps making proportional progress), and
+//   - interactive beats batch within a tenant, with everything completing.
 
 // --- pure ordering primitive ---
 
 func TestTenantQueue_PriorityThenFIFO(t *testing.T) {
-	q := &tenantQueue{tier: Paid}
+	q := &tenantQueue{}
 	r := func(seq uint64, p Priority) *admitReq { return &admitReq{seq: seq, priority: p} }
 	b1, b2 := r(1, Batch), r(2, Batch)
 	i3, i4 := r(3, Interactive), r(4, Interactive)
@@ -48,7 +41,7 @@ func TestTenantQueue_PriorityThenFIFO(t *testing.T) {
 }
 
 func TestTenantQueue_RemoveReq(t *testing.T) {
-	q := &tenantQueue{tier: Free}
+	q := &tenantQueue{}
 	a := &admitReq{seq: 1, priority: Batch}
 	b := &admitReq{seq: 2, priority: Interactive}
 	q.batch = append(q.batch, a)
@@ -118,37 +111,82 @@ func countLabels(order []string, label string) int {
 	return n
 }
 
-func TestGovernor_PaidPrecedenceAndFreeCompletes(t *testing.T) {
-	const nPaid, nFree = 40, 40
+func TestGovernor_WeightedFairShareIsProportional(t *testing.T) {
+	// Both fleets stay saturated for the whole measurement window (200 each), so
+	// the grant ratio over the first 100 grants must reflect the 4:1 tier-weight
+	// ratio (Paid weight 4, Free weight 1), NOT strict precedence (~100/0) and NOT
+	// equal sharing (~50/50). ReserveFraction 0 isolates pure WFQ.
+	const nPaid, nFree, window = 200, 200, 100
 	g, clk := newTestGov(t, SourceConfig{SourceID: "s", RPS: 20, Burst: 1, ReserveFraction: 0})
 	mock := newMockUpstream(clk, 0, 0) // never throttles; the Governor alone paces
 	log := &grantLog{}
 	var wg sync.WaitGroup
 	// Drain the burst so the bucket is empty, then enqueue all workers with no
-	// virtual time elapsed — every request is queued before any grant, which is
-	// what makes the ordering deterministic (you cannot un-grant an already-served
-	// request, so priority is only meaningful among concurrently-queued requests).
+	// virtual time elapsed — every request is queued before any grant, so the
+	// scheduler (not goroutine timing) determines the grant ratio.
 	drainBurst(t, g, "s", 1)
 	launchFleet(g, mock, "s", "paid", AcquireOptions{Tenant: "p", Tier: Paid, Priority: Batch}, nPaid, log, &wg)
 	launchFleet(g, mock, "s", "free", AcquireOptions{Tenant: "f", Tier: Free, Priority: Batch}, nFree, log, &wg)
 	awaitQueued(t, g, "s", nPaid+nFree)
 
-	pump(t, clk, func() bool { return log.len() == nPaid+nFree }, 60*time.Second, 100000)
+	pump(t, clk, func() bool { return log.len() == nPaid+nFree }, 120*time.Second, 300000)
 	wg.Wait()
 
 	order := log.snapshot()
-	// Completeness: every request, free and paid, was eventually granted.
-	if got := countLabels(order, "paid"); got != nPaid {
-		t.Fatalf("all paid requests must complete: want %d, got %d", nPaid, got)
+	// Completeness.
+	if countLabels(order, "paid") != nPaid || countLabels(order, "free") != nFree {
+		t.Fatalf("all requests must complete: paid=%d free=%d", countLabels(order, "paid"), countLabels(order, "free"))
 	}
-	if got := countLabels(order, "free"); got != nFree {
-		t.Fatalf("all free requests must complete (no permanent starvation): want %d, got %d", nFree, got)
+	// Proportional sharing over the saturated window: expect ~80 paid / ~20 free
+	// (4:1). A generous band still excludes strict precedence and equal sharing.
+	paidEarly := countLabels(order[:window], "paid")
+	freeEarly := window - paidEarly
+	if paidEarly < 70 || paidEarly > 88 {
+		t.Fatalf("weighted-fair share broken: %d/%d paid in the first %d grants (want ~80, i.e. a 4:1 ratio)", paidEarly, window, window)
 	}
-	// Safety: free cannot delay paid — with everything queued first, all nPaid
-	// grants precede any free grant (allow 1 slack for a record-ordering hair).
-	first := order[:nPaid]
-	if paidEarly := countLabels(first, "paid"); paidEarly < nPaid-1 {
-		t.Fatalf("paid must be served ahead of free: only %d/%d of the first %d grants were paid", paidEarly, nPaid, nPaid)
+	if freeEarly == 0 {
+		t.Fatal("free was starved in the saturated window — that is strict precedence, not weighted-fair queuing")
+	}
+}
+
+func TestGovernor_FreeNotStarvedUnderSustainedPaid(t *testing.T) {
+	// The property true WFQ adds over strict precedence: a small Free workload
+	// behind a MUCH larger sustained Paid load still finishes promptly (it keeps
+	// getting its ~1/5 share) — it does NOT wait for the entire Paid backlog to
+	// drain. Under the old strict-precedence scheme Free would finish LAST.
+	const nPaid, nFree = 300, 30
+	g, clk := newTestGov(t, SourceConfig{SourceID: "s", RPS: 25, Burst: 1, ReserveFraction: 0})
+	mock := newMockUpstream(clk, 0, 0)
+	log := &grantLog{}
+	var wg sync.WaitGroup
+	drainBurst(t, g, "s", 1)
+	launchFleet(g, mock, "s", "paid", AcquireOptions{Tenant: "p", Tier: Paid, Priority: Batch}, nPaid, log, &wg)
+	launchFleet(g, mock, "s", "free", AcquireOptions{Tenant: "f", Tier: Free, Priority: Batch}, nFree, log, &wg)
+	awaitQueued(t, g, "s", nPaid+nFree)
+
+	pump(t, clk, func() bool { return log.len() == nPaid+nFree }, 120*time.Second, 300000)
+	wg.Wait()
+
+	order := log.snapshot()
+	if countLabels(order, "paid") != nPaid || countLabels(order, "free") != nFree {
+		t.Fatal("all requests must complete")
+	}
+	lastFree, lastPaid := -1, -1
+	for i, l := range order {
+		if l == "free" {
+			lastFree = i
+		} else {
+			lastPaid = i
+		}
+	}
+	// Free finishes well before Paid: its ~1/5 share means its 30 requests are done
+	// around grant ~150, long before Paid's 300 finish at ~330. Strict precedence
+	// would put lastFree AFTER lastPaid.
+	if lastFree >= lastPaid {
+		t.Fatalf("free was starved: its last grant (rank %d) came at/after paid's last (rank %d) — WFQ must interleave free", lastFree, lastPaid)
+	}
+	if lastFree > (nPaid+nFree)*2/3 {
+		t.Fatalf("free finished too late (rank %d of %d) — not getting its proportional share", lastFree, nPaid+nFree)
 	}
 }
 
@@ -170,8 +208,10 @@ func TestGovernor_InteractiveBeatsBatchWithinTenant(t *testing.T) {
 	wg.Wait()
 
 	order := log.snapshot()
-	// With both priorities queued, every interactive grant must precede every
-	// batch grant: count batch grants before the last interactive grant.
+	// With both priorities fully queued before any grant, EVERY interactive grant
+	// must precede every batch grant (head() returns interactive first, proven by
+	// TestTenantQueue_PriorityThenFIFO): zero batch grants before the last
+	// interactive grant.
 	lastInter := -1
 	for i, l := range order {
 		if l == "inter" {
@@ -181,16 +221,19 @@ func TestGovernor_InteractiveBeatsBatchWithinTenant(t *testing.T) {
 	if lastInter < 0 {
 		t.Fatal("no interactive grants recorded")
 	}
-	batchBefore := countLabels(order[:lastInter], "batch")
-	if batchBefore > 1 { // allow 1 slack for a record-ordering hair at the boundary
-		t.Fatalf("interactive must drain before batch within a tenant: %d batch grants preceded the last interactive grant", batchBefore)
+	if batchBefore := countLabels(order[:lastInter], "batch"); batchBefore != 0 {
+		t.Fatalf("interactive must fully drain before batch within a tenant: %d batch grants preceded the last interactive grant", batchBefore)
 	}
 	if countLabels(order, "inter") != nInter || countLabels(order, "batch") != nBatch {
 		t.Fatal("all interactive and batch requests must complete")
 	}
 }
 
-func TestGovernor_FreeCannotStarvePaidUnderReserve(t *testing.T) {
+func TestGovernor_ReserveProtectsPaidFromFreeCrawl(t *testing.T) {
+	// The reserved slice is an ADDITIONAL protection on top of WFQ: free heads are
+	// held until tokens exceed the reserve, so a deep free crawl cannot bury a paid
+	// request. With WFQ already favoring paid 4:1, the reserve pushes paid even
+	// earlier. Assert all complete and paid is served overwhelmingly early.
 	const nFree, nPaid = 150, 20
 	g, clk := newTestGov(t, SourceConfig{SourceID: "s", RPS: 10, Burst: 10, ReserveFraction: 0.25})
 	mock := newMockUpstream(clk, 0, 0)
@@ -208,11 +251,9 @@ func TestGovernor_FreeCannotStarvePaidUnderReserve(t *testing.T) {
 	if countLabels(order, "paid") != nPaid || countLabels(order, "free") != nFree {
 		t.Fatal("all requests must complete under a heavy free crawl + reserved paid slice")
 	}
-	// Paid is served first despite a 150-deep free crawl: free heads are held
-	// until tokens exceed the reserve, while paid heads need only their weight, so
-	// all nPaid precede free (1 slack for record ordering).
-	first := order[:nPaid]
-	if paidEarly := countLabels(first, "paid"); paidEarly < nPaid-1 {
-		t.Fatalf("the reserved slice must keep paid from being buried behind free: only %d/%d paid served first", paidEarly, nPaid)
+	// Paid (20) is served overwhelmingly within the first stretch despite a
+	// 150-deep free crawl: WFQ + reserve keep it from being buried.
+	if paidEarly := countLabels(order[:2*nPaid], "paid"); paidEarly < nPaid*9/10 {
+		t.Fatalf("reserve + WFQ must keep paid from being buried behind free: only %d/%d paid in the first %d grants", paidEarly, nPaid, 2*nPaid)
 	}
 }
