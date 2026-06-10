@@ -47,6 +47,19 @@ Driven through the Stage 3 factory after the depth proof. Grouped by access patt
 
 ¹ **ChEMBL (CC-BY-SA)** and **gnomAD (ODbL)** are copyleft — built into the copyleft-isolated namespace, never co-metered, **pending counsel ruling** (DECISIONS).
 
+### 3b. Literature domain (arXiv) — separate spine-tip, not a biology connector
+
+arXiv is **not** a primary biological database and does **not** go through the biology connector
+contract. It is a separate **`literature` domain** — the whole of arXiv converted to markdown with
+content-addressed figures (agents read cheap markdown, fetch an image by `sha256` only when needed) —
+that **reuses the engine spine** (the Stage-0 content-addressed snapshot store, the manifest/`verify`
+service, the Governor, and the Stage-2 IDL→CLI/MCP/REST surfaces) but defines its own document-shaped
+record type. Decision, architecture, per-paper license posture, and cost model: [`ARXIV.md`](./ARXIV.md)
+(DECISIONS F11 / X9). **Sequencing:** after the Stage-1 biology depth proof (it depends on the Stage-0
+snapshot store + Stage-2 surfaces), so it does not dilute the biology mandate — except that a thin
+determinism-demo slice may run early in parallel, since arXiv per-version immutability is the cleanest
+possible `verify()` showcase.
+
 ## 4. What only YOU or counsel can supply (the real "gates")
 
 These are *not* cut — the engine is built right up to each boundary and fenced so it activates when the input arrives. None of them block Stage 0 or Stage 1.

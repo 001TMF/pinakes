@@ -1,0 +1,45 @@
+# RESUME — core-build agent handover (read this first after a compaction)
+
+> You are the **core-build agent** for **Provenir** (working name; see naming below). Your charter: build the engine + biology-database integration + surfaces, to **final state**, **quality over everything** (not speed, not cost). A second agent owns arXiv ingestion + all cloud/hosting (`WORK_DESIGNATION.md`). Resume **full steam, orchestrating with Workflows**.
+
+## What Provenir is (one breath)
+One Go engine that gives AI agents **deterministic, verifiable** access to data across domains. Same query → byte-identical normalized records, **complete-or-fail-loudly**, every result ships a re-runnable provenance **manifest** + `verify()`. **1 engine → 3 surfaces (CLI · MCP · REST, one IDL) → 2 domains (biology = ~60 connector sources; literature = arXiv, its own record type).** North star: Anthropic *"agents in biology"* — the Ebola 106/15/5 failure; viral demo = reproduce it deterministically.
+
+## Read these (in order)
+`DECISIONS.md` (all locked calls F1–F11, X1–X9) · `BUILD_ROADMAP.md` (stages → orchestration primitives) · `CONTRACTS.md` (freeze policy + canonical-serialization spec) · `ARXIV.md` (literature domain) · `WORK_DESIGNATION.md` (the two-agent seam) · `REHOSTING.md` (per-source rehost rights).
+
+## State of the build (update this as you go)
+**Committed on `main`:**
+- Stage 0A — contracts **FROZEN** (`engine/contract`), canonical hasher (`engine/canon`). 59 tests; adversarial review caught+fixed 2 real determinism bugs.
+- Stage 0B(part) — **snapshot store** (`engine/snapshot`): content-addressed + content-defined chunking + GC; passes `-race`. The `Backend` seam is here.
+- **Governor** (`engine/governor`): ~2,000 LOC impl, builds + vets, **but its tests may still be missing/incomplete** — verify status on resume.
+- arXiv integration: `literature/doc.go` (PaperRecord/FigureRef), `ARXIV.md`, F11/X9/§3b.
+
+**NOT done (your critical path, in order):**
+1. **Governor hardening** — write deterministic, BOUNDED tests using its `virtualclock` (token bucket, adaptive 429/Retry-After, per-tenant weighted-fair-queuing, circuit breaker) + a bounded stress test (fixed tenants/requests, virtual clock, completes fast). **LESSON FROM A PRIOR STALL: always `go test ./engine/governor/... -race -timeout 60s`; a test that exceeds the timeout is a *bug in the test* — never wait on real wall-clock or unbounded goroutines.**
+2. **Identifier graph** (`engine/idgraph`) — versioned, snapshot-aware, as-of resolution, hybrid authority + conflict surfacing.
+3. **Resolver + `verify()`** (`engine/resolver`) — complete-or-fail count reconciliation + manifest assembly; prove END-TO-END against a mock connector (query→complete→manifest→verify byte-identical; + failure cases: count mismatch fails, `latest`→reproducible:false, L1 never reproducible, multi-source partial).
+4. **Stage 1 connectors** (depth-first): NCBI Virus, PDB, AlphaFold, Ensembl, UniProt — worktree fan-out, each PAIRED with an independent adversarial verifier. Gate: PDB verifies byte-identical twice.
+5. **Stage 2 surfaces**: CLI/MCP/REST from one IDL + parity test. (cli/mcp/api/idl are empty placeholders now.)
+6. Catalog gen, bench, canaries; then literature engine-wiring; then the later stages per roadmap.
+
+## How to resume (do this)
+1. `export PATH="$PATH:/opt/homebrew/bin"` then `cd` repo; `go build ./... && go test ./... -race -count=1` to confirm green baseline.
+2. **Launch a Workflow** for "Stage 0B remainder": phase 1 Governor-harden (guardrails above), phase 2 idgraph, phase 3 resolver+verify, phase 4 independent adversarial review. Sequential, single trunk (no worktrees — this is the spine). Each phase gated on its own `-race` tests; halt loudly on failure. Commit after the adversarial review passes.
+3. Then Stage 1 connectors as a worktree fan-out with paired adversarial verifiers.
+4. Keep `DECISIONS.md`/`BUILD_ROADMAP.md` current; commit at each green gate with the Co-Authored-By trailer.
+
+## Orchestration doctrine (non-negotiable)
+- **Contract-freeze before fan-out** (engine/contract, idl, schema are read-only).
+- **Author ≠ verifier** for anything correctness-critical.
+- Workflows for orchestration; sequential single-trunk for the spine, worktree fan-out for connectors, standing TeamCreate only at breadth (Stage 3).
+- Determinism bugs are non-local — pin `SerializerVersion`, keep golden fixtures, bisect drift.
+
+## Naming (non-blocking)
+Name is **re-opened, must be DOMAIN-NEUTRAL** (product spans biology + literature + future). Rejected: Operon, Cistron/Regulon/Contig, Provenir, the whole truth/provenance cluster (collision-checked), bio names (Cladon/Phylos/Cladine). Build continues under provisional module path `github.com/provenir-bio/provenir`; **one mechanical rename pass when the founder picks**. Founder makes the final taste call from collision-clean finalists.
+
+## Coordination facts
+- **GitHub: founder's personal account** (not an org). Need the username to add the remote / push.
+- Other agent = arXiv ingestion + all cloud (`WORK_DESIGNATION.md`); do not build hosting/ingest yourself.
+- Founder-ops team (`founder-ops`) is idle, standing by to claim PyPI/npm names once the founder provides tokens.
+- Open founder/counsel gates: X1–X9 in `DECISIONS.md` (none block the engine).
