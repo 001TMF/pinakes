@@ -1,6 +1,6 @@
 package contract
 
-// LicensePosture is how Provenir is permitted to handle a source's data. The
+// LicensePosture is how Pinakes is permitted to handle a source's data. The
 // engine ENFORCES the posture: it gates whether data may be snapshotted and
 // served, must be isolated from any metered proprietary bundle, may only be
 // indexed and proxied, or may never be re-served at all (PRD section 13).
@@ -12,7 +12,7 @@ type LicensePosture uint8
 
 const (
 	// HostServe (permissive): the open license permits redistribution with
-	// attribution, so Provenir may snapshot and serve the data. Examples: PDB
+	// attribution, so Pinakes may snapshot and serve the data. Examples: PDB
 	// (CC0), AlphaFold / UniProt / Reactome / Gene Ontology (CC-BY-4.0),
 	// Ensembl (Apache-2.0). Attribution still travels embedded in exports.
 	HostServe LicensePosture = iota
@@ -27,14 +27,14 @@ const (
 	CopyleftIsolated
 
 	// IndexProxy: the data is free but heavy and/or submitter-IP-encumbered, so
-	// Provenir indexes the metadata and streams/redirects the raw bytes from
+	// Pinakes indexes the metadata and streams/redirects the raw bytes from
 	// source (prefer redirect-not-cache). Examples: SRA, GEO, PRIDE, EMDB, and
 	// NCBI-sourced records (for which we prefer redirect, never cache).
 	IndexProxy
 
 	// GatedPassThrough: controlled-access / DUA data. Authorization is the
 	// user's own, exercised inside the user's own cloud; the data is NEVER
-	// re-served by Provenir. Examples: TCGA controlled, dbGaP-backed.
+	// re-served by Pinakes. Examples: TCGA controlled, dbGaP-backed.
 	//
 	// HARD RULE: gated data never transits multi-tenant infrastructure; no
 	// controlled payload ever lands in cache, logs, or manifests (PRD section

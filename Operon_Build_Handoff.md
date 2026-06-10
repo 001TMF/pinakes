@@ -1,5 +1,5 @@
 > ⚠️ **PARTIALLY SUPERSEDED** — historical build handoff. Reconcile to `DECISIONS.md` (F1–F11, X1–X9) and `WORK_DESIGNATION.md`, which are authoritative where they conflict. Key changes since this was written:
-> - **Name/brand is RE-OPENED and must be DOMAIN-NEUTRAL.** "Operon" is gone; "Provenir" is a working placeholder only. Everything name-derived is PROVISIONAL and may change — the `.bio` TLD, any GitHub org slug, the package suffix, the API-key env var, and the key prefix. Final name is TBD by the founder. Never present any name/domain as final.
+> - **Name/brand → the name is now `Pinakes` (see DECISIONS.md).** "Operon" is gone; the brand is **Pinakes** (locked — domain pinakes.ai, CLI/package `pinakes`, env `PINAKES_API_KEY`, key prefix `pk_live_`, repo on the founder's personal GitHub). The §0 table and `.bio`/`operon` references below are historical.
 > - **Scope is now a deterministic data layer for AI AGENTS across domains**, not "biological data" only. Two domains: **biology** (beachhead; ~60 connector sources behind the frozen Connector contract) and **literature** (arXiv → markdown + content-addressed figures; its own `PaperRecord` type, not the biology connector contract).
 > - **Stack is all-GCP + Cloudflare. NO Supabase.** Metadata DB = GCP Cloud SQL (Postgres); human dashboard auth = Firebase or in-house; machine API-key auth = in-house (the primary auth). **NO Stripe until monetization (Stage 4).**
 > - **Hosting + arXiv ingestion are owned by a separate "ingest-cloud" agent**, not the core/build agent. The founder already has a GCP account with credits. See `WORK_DESIGNATION.md`.
@@ -18,19 +18,19 @@
 
 ## 0. The name
 
-> **SUPERSEDED — name is RE-OPENED and TBD.** "Operon" was the original pick; it is now retired. "Provenir" is a working placeholder only. The brand must be **domain-neutral** (the product is now multi-domain — biology + literature — so a bio-flavored name is wrong). Every value in the table below is **PROVISIONAL** and likely to change; treat nothing here as final. The final name will be chosen by the founder from collision-clean finalists. Do not register `.bio`, claim a `-bio` org/package, or hard-code `op_live_`/`OPERON_API_KEY` as if final.
+> **SUPERSEDED — the name is now `Pinakes` (see DECISIONS.md).** "Operon" was the original pick; it is now retired. The brand is **Pinakes** (locked); it is domain-neutral, fitting the now multi-domain product (biology + literature). The values in the historical table below are stale — the live identity is domain pinakes.ai, CLI/package `pinakes`, env `PINAKES_API_KEY`, key prefix `pk_live_`. Do not register `.bio` or claim a `-bio` org/package, and do not hard-code `op_live_`/`OPERON_API_KEY`.
 
 | Field | Value (PROVISIONAL — placeholder only) |
 |---|---|
-| Brand | "Provenir" (working placeholder; was **Operon**) — final TBD |
+| Brand | "Pinakes" (working placeholder; was **Operon**) — final TBD |
 | Tagline | Deterministic data for agents. (was "biological data") |
 | Positioning | The deterministic data layer for AI agents across domains. |
 | Domain | TBD/domain-neutral (the `.bio` TLD is name-derived and provisional — do NOT register) |
 | CLI command | TBD (was `operon`) |
 | Package name | TBD; the `-bio` suffix is provisional and may change |
 | GitHub | Founder's **personal account** (no org; transfer to an org later if it grows) |
-| API key prefix | provisional (was `op_live_`; truth references `prv_live_` — still name-derived, not final) |
-| Env var | provisional (was `OPERON_API_KEY`; `PROVENIR_API_KEY` is name-derived, not final) |
+| API key prefix | provisional (was `op_live_`; truth references `pk_live_` — still name-derived, not final) |
+| Env var | provisional (was `OPERON_API_KEY`; `PINAKES_API_KEY` is name-derived, not final) |
 
 Original rationale (historical): in genetics an operon is a cluster of genes accessed and regulated through a single control point — which mirrored the product, dozens of databases behind one interface. This rationale no longer holds because the product now spans biology AND literature; a bio-flavored name is wrong and the name search was reopened on that basis.
 
@@ -210,4 +210,4 @@ From PRD §20 — resolve these with the founder first:
 3. **Beachhead domain** — genomics vs. structures for the first deep (L3) push. Recommend genomics; avoid single-cell (CZI's turf).
 4. **Catalog openness** — public (recommended, for discovery/SEO) vs. behind sign-up.
 5. **Copyleft handling** — counsel decision on whether normalized outputs including ChEMBL (CC-BY-SA) / gnomAD (ODbL) are "derivative," and the resulting isolation architecture.
-6. ~~**Register now:** `operon.bio`, and the `operon-bio` handles on PyPI/npm and the `operon-bio` GitHub org.~~ **SUPERSEDED — do NOT register anything name-derived yet.** The name/brand is reopened and TBD (must be domain-neutral); GitHub is the founder's personal account, not an org. Registering `.bio` / `-bio` handles / an `operon-bio` or `provenir-bio` org would lock in a name that is explicitly provisional. Defer all registration until the founder finalizes a collision-clean name.
+6. ~~**Register now:** `operon.bio`, and the `operon-bio` handles on PyPI/npm and the `operon-bio` GitHub org.~~ **SUPERSEDED — do NOT register anything name-derived yet.** The name/brand is reopened and TBD (must be domain-neutral); GitHub is the founder's personal account, not an org. Registering `.bio` / `-bio` handles / an `operon-bio` or `pinakes` org would lock in a name that is explicitly provisional. Defer all registration until the founder finalizes a collision-clean name.

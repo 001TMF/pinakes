@@ -1,7 +1,7 @@
 package contract
 
 // Completeness is the result of the complete-or-fail invariant — the single
-// most important correctness property in Provenir (PRD section 6.2; Build
+// most important correctness property in Pinakes (PRD section 6.2; Build
 // Handoff invariant 3). An agent cannot eyeball a truncated result, so the
 // engine must state, explicitly and honestly, whether the returned record set
 // is the WHOLE answer.

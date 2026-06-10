@@ -25,7 +25,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/provenir-bio/provenir/engine/contract"
+	"github.com/pinakes/pinakes/engine/contract"
 )
 
 // servedFromPrefix is the textual prefix of a snapshot served-from stamp

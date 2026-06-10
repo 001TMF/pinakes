@@ -1,6 +1,6 @@
-# Provenir — Frozen Contracts
+# Pinakes — Frozen Contracts
 
-This document governs the **frozen contract surface** of Provenir and specifies,
+This document governs the **frozen contract surface** of Pinakes and specifies,
 in implementable detail, the **canonical-serialization digest spec** the
 resolver/serializer must implement. It is authoritative. Where it disagrees with
 a code comment, this file and the PRD win; where it disagrees with the PRD on

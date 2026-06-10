@@ -9,10 +9,10 @@ current-truth block this pass was driven from. This file records (a) the truth i
 
 ## (a) Current truth in brief
 
-1. **Name/brand: RE-OPENED, must be DOMAIN-NEUTRAL.** "Operon" is dead; **"Provenir" is a
+1. **Name/brand: RE-OPENED, must be DOMAIN-NEUTRAL.** "Operon" is dead; **"Pinakes" is a
    provisional placeholder only**. Everything name-derived is provisional and may change: the
-   `.bio` TLD, any `provenir-bio`/`operon-bio` GitHub org, the `-bio` package suffix,
-   `PROVENIR_API_KEY`, `prv_live_`. Reopened because the product is now multi-domain. Final
+   `.bio` TLD, any `pinakes`/`operon-bio` GitHub org, the `-bio` package suffix,
+   `PINAKES_API_KEY`, `pk_live_`. Reopened because the product is now multi-domain. Final
    name TBD by the founder. (DECISIONS F3.)
 2. **Scope: a deterministic data layer for AI AGENTS across domains** — not biology-only.
    Two domains: **biology** (beachhead; ~60 connector sources behind the frozen Connector
@@ -57,7 +57,7 @@ current-truth block this pass was driven from. This file records (a) the truth i
 
 - **`WORK_DESIGNATION.md`** — already aligned: two-agent split, the two seam contracts, all
   cloud/hosting/deploy + arXiv ingestion in Stream B (ingest-cloud), quality-over-speed mandate.
-  No contradictions found. (Builds under the provisional "Provenir" name — consistent with the
+  No contradictions found. (Builds under the provisional "Pinakes" name — consistent with the
   name being a working placeholder.)
 
 - **`RESUME.md`** — already aligned: name reopened/domain-neutral, personal GitHub no-org,
@@ -80,15 +80,15 @@ current-truth block this pass was driven from. This file records (a) the truth i
   §4 = personal repo (no org); §5 tap = personal account; §6 = cloud/hosting/ingest is the
   ingest-cloud lane, founder has GCP credits, NO Supabase, GCP-for-Startups demoted to
   reference-only, Cloudflare+DNS is the real founder action; §7 = 5-connector wave; npm
-  scoped-name example neutralized. The literal `provenir`/`.bio` strings remain under the
+  scoped-name example neutralized. The literal `pinakes`/`.bio` strings remain under the
   pending-F3 banner (expected). **One internal tension — see residual #3.**
 
-- **`ARXIV.md`** — flag-only. Top "Name note" banner marks "Provenir" provisional and the
+- **`ARXIV.md`** — flag-only. Top "Name note" banner marks "Pinakes" provisional and the
   product multi-domain. No genuine contradictions; correctly self-authored the multi-domain
   framing, F11/X9-aligned. AWS requester-pays / us-east-1 / R2 references are factual ingest
   detail, not a stack violation.
 
-- **`REHOSTING.md`** — flag-only. One-line note after the H1 marks "Provenir" provisional and
+- **`REHOSTING.md`** — flag-only. One-line note after the H1 marks "Pinakes" provisional and
   the licensing analysis name-independent. No contradictions; R2/S3 object-storage examples are
   licensing mechanics, not a stack decision. The `Operon_PRD.md` cross-references are filename
   pointers, not brand claims.
@@ -98,12 +98,12 @@ current-truth block this pass was driven from. This file records (a) the truth i
   snippets, `operon.bio`, `operon-bio` org links, `OPERON_API_KEY`/`op_live_`, footer) is
   intentionally left for the Stage-2b rebuild and is covered by the comment.
 
-- **`README.md`** (not in the original reconcile list) — already uses "Provenir" and the
+- **`README.md`** (not in the original reconcile list) — already uses "Pinakes" and the
   correct engine/contract framing. Describes the product as "over the world's major biological
   databases" (beachhead-only), but as the project root readme under the provisional name this is
   minor; see residual #4.
 
-- **`outreach/`** — emails and counsel brief use "Provenir" and `provenir.bio` as the sender
+- **`outreach/`** — emails and counsel brief use "Pinakes" and `pinakes.ai` as the sender
   identity and lead with biology-only framing. These are external-facing drafts under the
   provisional name; the biology-only framing is correct for the sources they address (NCBI/EBI,
   copyleft, biosecurity). See residual #4 (low).
@@ -112,7 +112,7 @@ current-truth block this pass was driven from. This file records (a) the truth i
 
 ## (c) Residual contradictions a human should resolve
 
-> Provisional-name placeholders (literal `Provenir`/`provenir.bio`/`prv_live_`/`-bio` strings
+> Provisional-name placeholders (literal `Pinakes`/`pinakes.ai`/`pk_live_`/`-bio` strings
 > retained under a banner) are **expected** and are NOT listed here. The items below are genuine
 > contradictions with the truth or between docs.
 
@@ -134,7 +134,7 @@ current-truth block this pass was driven from. This file records (a) the truth i
    to avoid churn. A human may want an inline `⚠️ domain TBD/domain-neutral` marker. **Severity:
    low** (covered by banner; flagged for completeness).
 
-3. **`FOUNDER_ACTIONS.md` line 67 ("→ Then Claude will: add `provenir.bio` to all generated
+3. **`FOUNDER_ACTIONS.md` line 67 ("→ Then Claude will: add `pinakes.ai` to all generated
    URLs, the OpenAPI `servers` block, the `curl | sh` installer host, the docs/site config …
    and prepare the Cloudflare Pages + R2 bindings so the site and snapshot store deploy")**
    assigns site/Pages/R2 deploy prep to the core agent ("Claude"). The same doc's §6 explicitly
@@ -144,7 +144,7 @@ current-truth block this pass was driven from. This file records (a) the truth i
    OpenAPI servers / installer host) and hand Pages+R2 wiring to ingest-cloud. **Severity: low.**
 
 4. **Cross-doc scope framing lag in `README.md` and `outreach/`.** The root `README.md` describes
-   Provenir as "a deterministic retrieval layer over the world's major biological databases"
+   Pinakes as "a deterministic retrieval layer over the world's major biological databases"
    (biology-only), and the `outreach/` emails/counsel brief lead with "a deterministic retrieval
    layer over public biological databases." Per truth #2 the product is now multi-domain
    (biology beachhead + literature). For the outreach drafts the biology-only framing is
@@ -167,5 +167,5 @@ current-truth block this pass was driven from. This file records (a) the truth i
 name / scope / stack / hosting-ownership / GitHub / first-wave axes. All Supabase and Stripe
 mentions remaining in the corpus are correctly negated ("NO Supabase", "no Stripe until Stage 4")
 or are historical PRD body text under the banner. The provisional Go module path
-`github.com/provenir-bio/provenir` (DECISIONS.md, RESUME.md, WORK_DESIGNATION.md) is consistently
+`github.com/pinakes/pinakes` (DECISIONS.md, RESUME.md, WORK_DESIGNATION.md) is consistently
 flagged as provisional with a planned one-pass mechanical rename — consistent, not a contradiction.

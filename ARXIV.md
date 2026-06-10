@@ -1,10 +1,10 @@
-# ARXIV — A literature domain for Provenir (arXiv → markdown, images by hash)
+# ARXIV — A literature domain for Pinakes (arXiv → markdown, images by hash)
 
-> **Name note:** "Provenir" is a **provisional working placeholder** (the brand is re-opened and TBD — see [`DECISIONS.md`](./DECISIONS.md) F3). This product is now **multi-domain** (biology beachhead **+** this literature/arXiv domain), so the final name must be **domain-neutral**; the `.bio` domain, any `provenir-bio` org/`-bio` package suffix, and `provenir`-derived identifiers are all provisional and name-independent — every decision in this doc turns on architecture and source licensing, not on the name.
+> **Name note:** The brand is **Pinakes** (locked — see [`DECISIONS.md`](./DECISIONS.md) F3). This product is multi-domain (biology beachhead **+** this literature/arXiv domain), and Pinakes is domain-neutral. The name is settled regardless of this doc: every decision here turns on architecture and source licensing, not on the name.
 
 **Question under test:** Should converting the whole of arXiv to markdown — with every figure stored
 content-addressed by hash, agents reading cheap markdown by default and fetching an image only when
-needed — be **the same as Provenir or a separate thing**, and **what would it cost to host**?
+needed — be **the same as Pinakes or a separate thing**, and **what would it cost to host**?
 
 **Status:** Decision + design + cost model. Grounded in this repo's existing doctrine
 ([`REHOSTING.md`](./REHOSTING.md), [`CONTRACTS.md`](./CONTRACTS.md), [`BUILD_ROADMAP.md`](./BUILD_ROADMAP.md))
@@ -21,7 +21,7 @@ same engine primitives and the same brand promise (re-runnable provenance manife
 its **own `literature` domain, its own record type, and its own storage namespace** — *not* forced
 through the biology connector contract. The content-addressed image-by-hash store, the
 markdown-over-PDF economics, the per-source license gate, and the determinism/manifest/`verify`
-machinery are all things Provenir is already building; arXiv reuses them. The biology-specific
+machinery are all things Pinakes is already building; arXiv reuses them. The biology-specific
 normalized-record contract (assembly / ontology-version / units / ambiguities / liftover / count
 reconciliation) is the part it should **not** reuse, because a paper exercises almost none of it.
 
@@ -45,7 +45,7 @@ cannot transfer the authors' copyright.
   ([`CONTRACTS.md`](./CONTRACTS.md) §A).
 - *A fully separate repo/service* is wrong — it would duplicate the manifest + `verify()` +
   content-addressed snapshot store + Governor + signed-binary + IDL→surface codegen, which is precisely
-  Provenir's moat and transfers as-is.
+  Pinakes's moat and transfers as-is.
 
 So arXiv becomes a **sibling `literature` domain** that imports the reusable engine packages and adds
 its own document-shaped record and conversion pipeline.
@@ -53,7 +53,7 @@ its own document-shaped record and conversion pipeline.
 | Force | Pulls toward… | Verdict |
 |---|---|---|
 | Content-addressed image-by-hash = the planned snapshot store (content-defined chunking, R2) | reuse | reuse it |
-| Manifest + `verify()` + signed binary + IDL→surface codegen = Provenir's moat | reuse | reuse it |
+| Manifest + `verify()` + signed binary + IDL→surface codegen = Pinakes's moat | reuse | reuse it |
 | Determinism story: arXiv IDs are **immutable per version** (`2401.12345v2`) — a cleaner "byte-identical every run, `verify()` proves it" demo than live biology APIs | reuse | reuse it |
 | Per-source `LicensePosture` gate (`HostServe`/`IndexProxy`/`CopyleftIsolated`) | reuse | reuse it |
 | `Connector` interface + `NormalizedRecord` are biology-shaped | separate | do **not** force a paper through it |
@@ -73,7 +73,7 @@ flowchart TD
         CONV --> MD["markdown blob<br/>(images replaced by hash refs)"]
         CONV --> IMG["figures &rarr; sha256(bytes)"]
     end
-    subgraph Store["Provenir snapshot store (R2, content-addressed, zero egress)"]
+    subgraph Store["Pinakes snapshot store (R2, content-addressed, zero egress)"]
         MD --> CAS_MD["paper records:<br/>arxiv:ID@version &rarr; md + per-paper license/attribution"]
         IMG --> CAS_IMG["image CAS:<br/>sha256 &rarr; image bytes (deduped)"]
     end
@@ -158,7 +158,7 @@ growth, ~2.6M papers.
 | Ongoing: storage — images (content-addressed, deduped) | ~$90–180/mo | ~6–12TB on R2; PDFs **not** stored (proxied) |
 | Ongoing: serving | ~tens of $/mo | R2 zero egress; markdown-first keeps reads tiny |
 | Ongoing: incremental ingest | ~$50–150/mo | ~100GB / few-thousand papers per month, small worker |
-| **Ongoing total** | **~$200–400/month** | same order as Provenir's biology snapshot layer (~$2,250/mo for the far larger bio corpus) |
+| **Ongoing total** | **~$200–400/month** | same order as Pinakes's biology snapshot layer (~$2,250/mo for the far larger bio corpus) |
 
 Optional cost reducer: register the openly-licensed subset with the **AWS Open Data Sponsorship
 Program** ([`REHOSTING.md`](./REHOSTING.md) §4) — AWS pays its storage and it doubles as a discovery/SEO
@@ -168,7 +168,7 @@ surface.
 
 ## 7. Sequencing
 
-The engine runtime (resolver, snapshot store, Governor) does not exist yet — Provenir is at Stage 0,
+The engine runtime (resolver, snapshot store, Governor) does not exist yet — Pinakes is at Stage 0,
 with only the frozen contract (`engine/contract/`) and the canonical serializer (`engine/canon/`) built
 ([`BUILD_ROADMAP.md`](./BUILD_ROADMAP.md)). The `literature` domain therefore **reuses the Stage-0
 snapshot store and the Stage-2 surfaces** and is sequenced as **the FINAL stage (Stage 6), after ALL

@@ -13,7 +13,7 @@ import (
 	"testing"
 	"testing/quick"
 
-	"github.com/provenir-bio/provenir/engine/contract"
+	"github.com/pinakes/pinakes/engine/contract"
 )
 
 // ----------------------------------------------------------------------------

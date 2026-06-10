@@ -14,7 +14,7 @@
 //
 // # The determinism spine
 //
-// Provenir's entire value is determinism-correctness: the same query returns
+// Pinakes's entire value is determinism-correctness: the same query returns
 // byte-identical normalized logical records every time, retrieval is
 // complete-or-fails-loudly, and every result ships a re-runnable provenance
 // manifest (PRD sections 1, 6). The types here encode that contract directly:

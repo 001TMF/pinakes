@@ -6,11 +6,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/provenir-bio/provenir/connectors"
-	"github.com/provenir-bio/provenir/engine/contract"
+	"github.com/pinakes/pinakes/connectors"
+	"github.com/pinakes/pinakes/engine/contract"
 )
 
-// Governor is Provenir's upstream rate governor (PRD sections 8.1, 8.4, 9.5;
+// Governor is Pinakes's upstream rate governor (PRD sections 8.1, 8.4, 9.5;
 // DECISIONS F7). It is the REAL implementation that the frozen, placeholder
 // contract.Governor adapts to. It owns one per-source scheduler (sourceBudget),
 // each driven by a single dispatcher goroutine, and exposes:

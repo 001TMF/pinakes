@@ -1,6 +1,6 @@
 package contract
 
-// Governor is the upstream rate Governor — Provenir's #1 moat (PRD sections 8.1,
+// Governor is the upstream rate Governor — Pinakes's #1 moat (PRD sections 8.1,
 // 9.5; DECISIONS F7). It caps the aggregate call rate to each upstream source
 // with per-tenant weighted-fair-queuing and a reserved slice for paid tiers, so
 // a free user crawling NCBI cannot stall paying customers. On 429/outage it

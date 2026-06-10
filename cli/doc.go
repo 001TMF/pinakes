@@ -1,4 +1,4 @@
-// Package cli implements the `provenir` command — a thin client over the
+// Package cli implements the `pinakes` command — a thin client over the
 // engine. In hosted mode it talks to the REST API; for offline `verify` and
 // BYO-cloud it links the engine directly and runs against pinned snapshots.
 //

@@ -1,5 +1,5 @@
 // Package literature is the arXiv-backed LITERATURE domain — a separate
-// spine-tip that reuses Provenir's engine primitives (the content-addressed
+// spine-tip that reuses Pinakes's engine primitives (the content-addressed
 // snapshot store, the canonical hasher in engine/canon, the manifest/verify
 // service, the Governor, and the IDL->CLI/MCP/REST surfaces) WITHOUT going
 // through the biology connector contract.
@@ -18,7 +18,7 @@
 // schema/manifest.schema.json). It is a sibling domain, not contract code.
 //
 // This is a Stage-appropriate SKELETON: the engine runtime it plugs into does
-// not exist yet (Provenir is at Stage 0). The types here capture the record
+// not exist yet (Pinakes is at Stage 0). The types here capture the record
 // shape so the conversion pipeline and surfaces can be built against a fixed
 // target later; there is no retrieval/conversion logic yet.
 package literature

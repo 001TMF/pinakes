@@ -21,7 +21,7 @@
 
 Dear Ensembl Helpdesk / EMBL-EBI team,
 
-I am writing on behalf of **Provenir** ([founder name], [title]), a small team building a deterministic retrieval layer over public biological databases. Provenir is a single interface (CLI / API) that retrieves public data on behalf of researchers and their software agents, and ships every result with a re-runnable provenance manifest so a query can be reproduced byte-for-byte. **Ensembl** and **UniProt** are in our first wave of sources.
+I am writing on behalf of **Pinakes** ([founder name], [title]), a small team building a deterministic retrieval layer over public biological databases. Pinakes is a single interface (CLI / API) that retrieves public data on behalf of researchers and their software agents, and ships every result with a re-runnable provenance manifest so a query can be reproduced byte-for-byte. **Ensembl** and **UniProt** are in our first wave of sources.
 
 We want to be a well-behaved client before we serve anyone, so we are building in a politeness posture from day one:
 
@@ -41,5 +41,5 @@ We are happy to share our governor design and adapt to whatever posture you pref
 
 Best regards,
 [Founder name]
-[Title], Provenir
-[email] · [phone] · provenir.bio
+[Title], Pinakes
+[email] · [phone] · pinakes.ai

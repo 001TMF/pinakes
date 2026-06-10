@@ -1,4 +1,4 @@
-module github.com/provenir-bio/provenir
+module github.com/pinakes/pinakes
 
 go 1.26
 

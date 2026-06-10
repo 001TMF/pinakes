@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://provenir.bio/schema/manifest/1.0.0/manifest.schema.json",
-  "title": "Provenir Manifest",
-  "description": "FROZEN CONTRACT. The re-runnable provenance record that ships with every Provenir result and that verify() executes against (PRD sections 6.1, 9.2). This schema is the JSON contract for the Go type github.com/provenir-bio/provenir/engine/contract.Manifest; the two are frozen together (see CONTRACTS.md). The reproducibility anchor (logical_record_hash) is a SHA-256 over the canonical NDJSON logical record set, NOT over the Parquet/export bytes.",
+  "$id": "https://pinakes.ai/schema/manifest/1.0.0/manifest.schema.json",
+  "title": "Pinakes Manifest",
+  "description": "FROZEN CONTRACT. The re-runnable provenance record that ships with every Pinakes result and that verify() executes against (PRD sections 6.1, 9.2). This schema is the JSON contract for the Go type github.com/pinakes/pinakes/engine/contract.Manifest; the two are frozen together (see CONTRACTS.md). The reproducibility anchor (logical_record_hash) is a SHA-256 over the canonical NDJSON logical record set, NOT over the Parquet/export bytes.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -28,7 +28,7 @@
     },
     "engine_version": {
       "type": "string",
-      "description": "Provenir engine version that produced the result; a client/server engine mismatch is detectable from this (PRD section 8.5)."
+      "description": "Pinakes engine version that produced the result; a client/server engine mismatch is detectable from this (PRD section 8.5)."
     },
     "connector_spec_version": {
       "type": "string",

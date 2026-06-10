@@ -2,7 +2,7 @@
 
 > **Above all: quality, not speed.** No shortcuts, no stubs-that-lie, no "good enough." Every unit ships with tests that pass under `-race`, and correctness-critical code is adversarially verified (author ≠ verifier). Time is not a constraint; correctness is the only constraint.
 
-Two agents build Provenir in parallel against a **frozen contract seam**. They never edit each other's packages; they meet only at two Go interfaces.
+Two agents build Pinakes in parallel against a **frozen contract seam**. They never edit each other's packages; they meet only at two Go interfaces.
 
 ## The two streams
 

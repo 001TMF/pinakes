@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/provenir-bio/provenir/connectors"
+	"github.com/pinakes/pinakes/connectors"
 )
 
 // Priority classifies a unit of work as interactive or batch. Interactive work

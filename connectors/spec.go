@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/provenir-bio/provenir/engine/contract"
+	"github.com/pinakes/pinakes/engine/contract"
 )
 
 // Spec is the declarative part of a connector — the uniform configuration that

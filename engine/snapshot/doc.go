@@ -1,4 +1,4 @@
-// Package snapshot implements Provenir's content-addressed snapshot store: the
+// Package snapshot implements Pinakes's content-addressed snapshot store: the
 // L3 materialization layer that is the core scaling mechanism, not a post-GA
 // nicety (PRD sections 6.1, 7.6, 8.1; Build Handoff invariant 1). Querying a
 // pinned snapshot bypasses the upstream rate ceiling entirely (PRD section 9.5),

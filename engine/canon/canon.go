@@ -1,5 +1,5 @@
 // Package canon implements the canonical serializer and the logical-record
-// hasher that are the byte-identity foundation of Provenir's reproducibility
+// hasher that are the byte-identity foundation of Pinakes's reproducibility
 // guarantee (PRD section 6.1; Build Handoff invariant 2). It is the
 // authoritative implementation of the canonical-serialization digest spec
 // frozen in CONTRACTS.md section B.
@@ -43,7 +43,7 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
-	"github.com/provenir-bio/provenir/engine/contract"
+	"github.com/pinakes/pinakes/engine/contract"
 )
 
 // SerializerVersion is the version of THIS canonical serializer. Any change to

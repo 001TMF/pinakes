@@ -1,14 +1,14 @@
-# Founder Actions — Provenir *(name provisional)*
+# Founder Actions — Pinakes
 
-> ⚠️ **The brand name is NOT final.** "Provenir" is a **working placeholder** (was "Operon"); per `DECISIONS.md` **F3 the name is RE-OPENED and must be domain-neutral** — the product is now **multi-domain** (biology **+** literature/arXiv, extensible), so a bio-flavored name is wrong. **Everything name-derived below is provisional and may change**: the `.bio` TLD, the `provenir` package name, the `prv_live_` API-key prefix, and the repo/path names. Where this doc says "register `provenir`", read it as "**register the chosen name once F3 lands**" — the *mechanics* (registrars, PyPI/npm flow, GitHub steps) are correct and reusable for whatever the final name is; only the literal string is pending. **Do not present any name or domain as final.** Defer the actual purchases/claims that lock a string until the founder picks the final domain-neutral name from collision-clean finalists (F3).
+> ✅ **The name is Pinakes — go ahead.** The brand is **locked** (`DECISIONS.md` F3): from the Greek *Pínakes*, the catalogue of the **Library of Alexandria**, the first index of all knowledge — fitting for a deterministic, verifiable catalogue of knowledge for agents. It is domain-neutral, which fits the multi-domain product (biology **+** literature/arXiv). Everything below is final: register `pinakes.ai`, claim `pinakes` on PyPI + npm, use the `pk_live_` API-key prefix and `PINAKES_API_KEY` env var, and create the repo on your personal GitHub. The squatting-sensitive claims (PyPI/npm/domain) can happen now — go.
 
 A step-by-step action pack for standing up the identity surface: domain, package slots, GitHub repo, Homebrew tap, cloud accounts, and the one human gate that lets a data source be promoted above L1.
 
-Provisional identity (all pending F3 — placeholder strings only): brand **Provenir** · domain **provenir.bio** · CLI `provenir` · package `provenir` (PyPI + npm) · GitHub repo on the **founder's personal account** (no org for now) · Homebrew tap `<user>/homebrew-tap` · API-key prefix `prv_live_`.
+Final identity: brand **Pinakes** · domain **pinakes.ai** (`.com` is taken) · CLI `pinakes` · package `pinakes` (PyPI + npm, both free) · env `PINAKES_API_KEY` · API-key prefix `pk_live_` · GitHub repo on the **founder's personal account** (no org for now) · Homebrew tap `<user>/homebrew-tap`.
 
 Read this top-to-bottom once, then work the checklist. Each numbered section ends with **"→ Then Claude will: …"** — what I automate the moment your part is done. These map to the open external items **X1, X2, X6, X7, X8** in `DECISIONS.md`.
 
-> **Why this exists now:** none of these block the engine build (Stage 0 / Stage 1 proceed regardless), but they *do* block distribution, the hosted service, and source go-live. The squatting-sensitive items — package names and the repo — are 🔴 do-now precisely because someone else can take them while you wait. **Caveat:** the package/domain names depend on F3 (the name is re-opened). Don't lock a literal string into PyPI/npm/a domain until the final domain-neutral name is chosen; the founder's **personal GitHub repo**, by contrast, can be created now and trivially renamed/transferred later (GitHub auto-redirects).
+> **Why this exists now:** none of these block the engine build (Stage 0 / Stage 1 proceed regardless), but they *do* block distribution, the hosted service, and source go-live. The squatting-sensitive items — package names and the repo — are 🔴 do-now precisely because someone else can take them while you wait. The name is locked (F3 = Pinakes), so there is no reason to hold: claim `pinakes` on PyPI/npm and register `pinakes.ai` now. The founder's **personal GitHub repo** can be created now and trivially renamed/transferred later if the project ever moves to an org (GitHub auto-redirects).
 
 ---
 
@@ -16,9 +16,9 @@ Read this top-to-bottom once, then work the checklist. Each numbered section end
 
 | # | Item | Priority | Owner | Blocks | Est. time / cost |
 |---|------|----------|-------|--------|------------------|
-| 1 | Register **provenir.bio** (defensive: provenir.com, provenir.ai) | 🔴 now | Founder | Site, hosted API, signup URLs, all branded links | ~10 min · **~$5.66 yr-1 / ~$58/yr renew** (.bio) + ~$11/yr (.com) + ~$83/yr (.ai) |
-| 2 | **PyPI** account + 2FA + scoped API token; claim `provenir` | 🔴 now | Founder → Claude | `pip install provenir`; name squatting | ~10 min · free |
-| 3 | **npm** account + 2FA; claim `provenir` | 🔴 now | Founder → Claude | `npm i -g provenir`; name squatting | ~10 min · free |
+| 1 | Register **pinakes.ai** (the brand domain; `.com` is taken — defensive `.bio`/`.dev` optional) | 🔴 now | Founder | Site, hosted API, signup URLs, all branded links | ~10 min · **~$70–100/yr** (.ai; confirm at checkout) |
+| 2 | **PyPI** account + 2FA + scoped API token; claim `pinakes` | 🔴 now | Founder → Claude | `pip install pinakes`; name squatting | ~10 min · free |
+| 3 | **npm** account + 2FA; claim `pinakes` | 🔴 now | Founder → Claude | `npm i -g pinakes`; name squatting | ~10 min · free |
 | 4 | Create a repo on the **founder's personal GitHub account** + push the working repo | 🔴 now | Founder → Claude | CI, release pipeline, repo home, tap | ~10 min · free |
 | 5 | Create empty **`<user>/homebrew-tap`** repo (under personal account) | 🔴 now | Founder | `brew install` channel (formula lands later) | ~2 min · free |
 | 6 | **Cloudflare** account + domain DNS (GCP cloud/hosting is the *ingest-cloud* agent's lane) | ⚪ later | Founder | Site hosting (Stage 2b); hosted service (Stage 4) handled by ingest-cloud | ~15 min · $0 now |
@@ -28,29 +28,29 @@ Counsel-track items (X3 copyleft, X4 biosecurity/IBBIS, X5 controlled-access) an
 
 ---
 
-## 1. Domain registration — `provenir.bio` (+ defensive `.com` / `.ai`) 🔴
+## 1. Domain registration — `pinakes.ai` (+ optional defensive `.bio` / `.dev`) 🔴
 
-> **Pending F3 — name + TLD are provisional.** The exact string `provenir` and the `.bio` TLD are placeholders. Because the product is now multi-domain (biology + literature), a **domain-neutral name on `.com`/`.ai`** is the likely endgame and **`.bio` may be dropped entirely**. The registrar mechanics below are correct for whatever name/TLD you land on; **hold the actual purchase until the final name is chosen** (F3), then register that name's `.com`/`.ai` (+ `.bio` only if it still fits). The `.bio`-specific pricing notes below apply only if `.bio` survives.
+> **The name is locked — register now.** The brand domain is **`pinakes.ai`**. The `.com` is **taken**, which is why `.ai` is the brand domain (and `.ai` reads well for an agent-era product anyway). This is a go: no need to wait on anything.
 
-**The price reality:** `.bio` is **not** a cheap TLD to hold. The headline ~$5 you see is a first-year promo; the **renewal is ~$58/yr**. Budget for the renewal, not the teaser. Across ~100 registrars the floor is roughly $4.66 first-year with renewals in the $56–60 range ([TLD-List .bio](https://tld-list.com/tld/bio)).
+**The price reality:** `.ai` is pricier than typical TLDs — budget roughly **$70–100/yr** (it renews at about the registration rate, so no first-year-teaser trap). Confirm the exact figure at checkout.
 
-**Registrar recommendation: Porkbun.** It sells `.bio`, the pricing is transparent, and it hands you the nameserver control you need to delegate DNS to Cloudflare for Pages + R2 later.
+**Registrar recommendation: Porkbun.** Pricing is transparent and it hands you the nameserver control you need to delegate DNS to Cloudflare for Pages + R2 later.
 
-Current Porkbun pricing (verified at [porkbun.com/products/domains](https://porkbun.com/products/domains)):
+Current Porkbun pricing (verify at [porkbun.com/products/domains](https://porkbun.com/products/domains)):
 
 | TLD | Register (yr 1) | Renewal | Notes |
 |-----|-----------------|---------|-------|
-| `.bio` | **$5.66** (sale; list $58.19) | **$58.19/yr** | The brand domain — register first. |
-| `.com` | $11.08 | $11.08/yr | Defensive — cheap, grab it. |
-| `.ai` | $82.70 | $82.70/yr | Defensive — expensive; optional, decide on budget. |
+| `.ai` | **~$82** | ~$82/yr | The brand domain — register first. (`.com` is taken.) |
+| `.bio` | ~$5.66 (sale; list ~$58) | ~$58/yr | Optional defensive — note the steep renewal if you grab it. |
+| `.dev` | ~$11 | ~$11/yr | Optional defensive — cheap. |
 
-**Note on Cloudflare Registrar:** I checked — **Cloudflare Registrar does not support `.bio`** ([Cloudflare TLD policies](https://www.cloudflare.com/tld-policies/); there's an open [feature request for .bio](https://community.cloudflare.com/t/bio-domain/785129)). So you cannot register the brand domain there. The plan is therefore: **register at Porkbun, then delegate DNS to Cloudflare** (free) for Pages + R2. Cloudflare Registrar sells at-cost but only for the ~400 TLDs it supports — `.bio` isn't one of them. Namecheap (~$5.98 yr-1) and Dynadot (~$5.57 yr-1) also carry `.bio` if you prefer ([Namecheap .bio](https://www.namecheap.com/domains/registration/gtld/bio/), [Dynadot .bio](https://www.dynadot.com/domain/bio)) — same renewal-cost caveat applies everywhere.
+**Note on Cloudflare Registrar:** Cloudflare Registrar sells at-cost but only for the ~400 TLDs it supports — confirm `.ai` is covered before relying on it ([Cloudflare TLD policies](https://www.cloudflare.com/tld-policies/)). The safe plan: **register at Porkbun, then delegate DNS to Cloudflare** (free) for Pages + R2. Namecheap and Dynadot also carry `.ai` if you prefer.
 
 ### Steps
 
 1. Go to [porkbun.com](https://porkbun.com), create an account, enable 2FA on it (Account → Security).
-2. Search `provenir` — **confirm availability at checkout** (we verified `.bio` looked free via registry checks, but the registrar checkout is the only authoritative confirmation; race conditions happen).
-3. Add to cart: `provenir.bio` (required), `provenir.com` (recommended — $11 is cheap insurance), `provenir.ai` (optional — only if the $83/yr is worth it to you defensively).
+2. Search `pinakes.ai` — **confirm availability and the exact price at checkout** (the registrar checkout is the only authoritative confirmation; race conditions happen).
+3. Add to cart: `pinakes.ai` (required). Optionally add a defensive `pinakes.bio`/`pinakes.dev` if you want the cheap insurance — neither is needed for launch.
 4. **Decline** the upsells you don't need yet (you'll use Cloudflare for DNS/email-routing, so skip Porkbun's paid DNS/email add-ons). Keep WHOIS privacy (Porkbun includes free WHOIS privacy).
 5. Complete purchase.
 
@@ -58,43 +58,43 @@ Current Porkbun pricing (verified at [porkbun.com/products/domains](https://pork
 
 You don't need Cloudflare configured today, but do this once you're ready for the site (Stage 2b):
 
-1. Create a free Cloudflare account (see §6), **Add a site** → enter `provenir.bio`, choose the **Free** plan ([Cloudflare onboard a domain](https://developers.cloudflare.com/fundamentals/manage-domains/add-site/)).
+1. Create a free Cloudflare account (see §6), **Add a site** → enter `pinakes.ai`, choose the **Free** plan ([Cloudflare onboard a domain](https://developers.cloudflare.com/fundamentals/manage-domains/add-site/)).
 2. Cloudflare assigns you **two nameservers** (shown in onboarding / zone Overview).
-3. In Porkbun: Domain Management → `provenir.bio` → **Authoritative Nameservers** → replace Porkbun's with the two Cloudflare ones, copied exactly ([Cloudflare change nameservers](https://developers.cloudflare.com/dns/zone-setups/full-setup/setup/)).
+3. In Porkbun: Domain Management → `pinakes.ai` → **Authoritative Nameservers** → replace Porkbun's with the two Cloudflare ones, copied exactly ([Cloudflare change nameservers](https://developers.cloudflare.com/dns/zone-setups/full-setup/setup/)).
 4. **If Porkbun shows DNSSEC enabled, turn it OFF before switching nameservers** — switching with DNSSEC active can make the domain unreachable ([Cloudflare update-nameservers](https://developers.cloudflare.com/dns/nameservers/update-nameservers/)).
 5. Propagation takes up to 24h; Cloudflare emails you when the zone goes active.
 
-→ **Then:** the core agent wires the final domain (TBD/domain-neutral — `provenir.bio` is a provisional placeholder) into the generated URLs, the OpenAPI `servers` block, the `curl | sh` installer host, and the docs/site config; the **ingest-cloud agent** (`WORK_DESIGNATION.md`) owns the actual Cloudflare Pages + R2 deploy/bindings once the zone is active.
+→ **Then:** the core agent wires the brand domain (`pinakes.ai`) into the generated URLs, the OpenAPI `servers` block, the `curl | sh` installer host, and the docs/site config; the **ingest-cloud agent** (`WORK_DESIGNATION.md`) owns the actual Cloudflare Pages + R2 deploy/bindings once the zone is active.
 
 ---
 
-## 2. PyPI `provenir` 🔴
+## 2. PyPI `pinakes` 🔴
 
-> **Pending F3 — package name provisional.** `provenir` is a placeholder; the real PyPI/npm name is whatever the final domain-neutral brand turns out to be. The PyPI account + 2FA + token setup below is name-independent and worth doing now; **defer the actual placeholder *publish* (the step that claims the literal string) until the name is chosen** so you don't squat-then-abandon a name you won't use. (Account-scoped tokens cost nothing and carry over.)
+> **The name is Pinakes — go ahead.** `pinakes` is free on PyPI and is the locked name (F3), so claim it now: set up the account + 2FA + token, and the placeholder publish that claims `pinakes` can run as soon as you hand over a token. (Account-scoped tokens cost nothing and carry over.)
 
-**Name-reservation reality (important):** **PyPI does not reserve names without an upload.** There is no "reserve this name" button. You claim `provenir` by **publishing a minimal package** under that name; first valid upload owns it ([Reserve a name on PyPI](https://philipkiely.com/code/pypi_name); confirmed on [Python.org Packaging discussion](https://discuss.python.org/t/is-it-possible-to-protect-or-reserve-a-package-name-on-pypi/5598)). PEP 752 (namespace prefix reservation) is still a proposal, not available. So the play is: **you create the account + a scoped token, I publish a 10-minute placeholder** that legitimately claims the slot (we will ship the real client, so this is not name-squatting). Note also the community norm: hold a name only if you'll actually publish — we will, so we're clear.
+**Name-reservation reality (important):** **PyPI does not reserve names without an upload.** There is no "reserve this name" button. You claim `pinakes` by **publishing a minimal package** under that name; first valid upload owns it ([Reserve a name on PyPI](https://philipkiely.com/code/pypi_name); confirmed on [Python.org Packaging discussion](https://discuss.python.org/t/is-it-possible-to-protect-or-reserve-a-package-name-on-pypi/5598)). PEP 752 (namespace prefix reservation) is still a proposal, not available. So the play is: **you create the account + a scoped token, I publish a 10-minute placeholder** that legitimately claims the slot (we will ship the real client, so this is not name-squatting). Note also the community norm: hold a name only if you'll actually publish — we will, so we're clear.
 
 ### Steps (founder)
 
 1. Create an account at [pypi.org/account/register](https://pypi.org/account/register/) (use a durable, role-style address you control long-term, not a personal throwaway).
 2. Verify your email.
 3. **Enable 2FA** — Account settings → "Add 2FA with authentication application" → scan the QR / enter the TOTP secret into your authenticator. PyFound recommends provisioning **two** methods plus **recovery codes** ([PyPI 2FA help](https://pypi.org/help/)). 2FA is mandatory for uploads.
-4. **Generate a scoped API token** — Account settings → API tokens → "Add API token." Since the project doesn't exist yet, create an **account-scoped** token now (name it e.g. `provenir-bootstrap`). The token can only upload, not log in or delete ([Start using 2FA and API tokens on PyPI](https://pyfound.blogspot.com/2020/01/start-using-2fa-and-api-tokens-on-pypi.html)). It is shown **once** — copy it immediately.
+4. **Generate a scoped API token** — Account settings → API tokens → "Add API token." Since the project doesn't exist yet, create an **account-scoped** token now (name it e.g. `pinakes-bootstrap`). The token can only upload, not log in or delete ([Start using 2FA and API tokens on PyPI](https://pyfound.blogspot.com/2020/01/start-using-2fa-and-api-tokens-on-pypi.html)). It is shown **once** — copy it immediately.
 5. **Hand the token to me safely** — never paste it into a file that gets committed. Either:
    - export it locally for the upload session: `export TWINE_PASSWORD='pypi-AgE...'` and `export TWINE_USERNAME='__token__'`, or
    - drop it in `~/.pypirc` (chmod 600), which is git-ignored by default and not in this repo.
    The repo `.gitignore` already excludes secrets; I will never write the token to a tracked file.
-6. (Optional, recommended for the long run) After the first publish creates the project, **scope the token down to the `provenir` project** and delete the broad account token, or migrate to **Trusted Publishing** from GitHub Actions so no long-lived token exists at all ([PyPI Trusted Publishers](https://docs.pypi.org/trusted-publishers/)).
+6. (Optional, recommended for the long run) After the first publish creates the project, **scope the token down to the `pinakes` project** and delete the broad account token, or migrate to **Trusted Publishing** from GitHub Actions so no long-lived token exists at all ([PyPI Trusted Publishers](https://docs.pypi.org/trusted-publishers/)).
 
-→ **Then Claude will:** once the final name lands (F3), script the placeholder build (a minimal `pyproject.toml` + stub package with the real description and project URLs pointing at the brand domain / the founder's personal GitHub repo), build the sdist+wheel, and run `twine upload` using `__token__` + your token from the env var — claiming the name within ~10 minutes. The real thin Python REST client (per `DECISIONS.md` F2) replaces the stub in Stage 2b. After publish I'll wire a GitHub Actions Trusted Publisher so future releases need no stored token.
+→ **Then Claude will:** as soon as you hand over a token, script the placeholder build (a minimal `pyproject.toml` + stub package named `pinakes` with the real description and project URLs pointing at the brand domain / the founder's personal GitHub repo), build the sdist+wheel, and run `twine upload` using `__token__` + your token from the env var — claiming `pinakes` within ~10 minutes. The real thin Python REST client (per `DECISIONS.md` F2) replaces the stub in Stage 2b. After publish I'll wire a GitHub Actions Trusted Publisher so future releases need no stored token.
 
 ---
 
-## 3. npm `provenir` 🔴
+## 3. npm `pinakes` 🔴
 
-> **Pending F3 — package name provisional.** As with PyPI (§2), `provenir` is a placeholder. Create the account + 2FA now; **hold the actual publish** that claims the literal name until the final brand name is chosen.
+> **The name is Pinakes — go ahead.** As with PyPI (§2), `pinakes` is the locked name and is free on npm. Create the account + 2FA, then the publish that claims `pinakes` can run as soon as you're authenticated or hand over a token.
 
-**Name-claim reality:** publishing an **unscoped** package named `provenir` claims the global name — first publisher owns it ([npm: creating and publishing unscoped public packages](https://docs.npmjs.com/creating-and-publishing-unscoped-public-packages/)). We want the bare top-level name (e.g. `provenir`), not a scoped `@scope/name`, so this is an unscoped publish. `npm view provenir` returning a 404 means the name is still free; package details mean it's taken.
+**Name-claim reality:** publishing an **unscoped** package named `pinakes` claims the global name — first publisher owns it ([npm: creating and publishing unscoped public packages](https://docs.npmjs.com/creating-and-publishing-unscoped-public-packages/)). We want the bare top-level name (e.g. `pinakes`), not a scoped `@scope/name`, so this is an unscoped publish. `npm view pinakes` returning a 404 means the name is still free; package details mean it's taken.
 
 ### Steps (founder)
 
@@ -108,20 +108,20 @@ You don't need Cloudflare configured today, but do this once you're ready for th
 
 For a one-time name claim, `npm login` + you tapping the 2FA prompt is the least-secret-exposure path. The Automation token only matters once we're publishing real releases from CI — and even then npm's **Trusted Publishing** (OIDC from GitHub Actions) is the no-token endgame ([npm tokens / trusted publishing](https://docs.npmjs.com/cli/v11/commands/npm-publish/)).
 
-→ **Then Claude will:** once the name lands (F3), scaffold a minimal placeholder `package.json` (the final name, the real description, `homepage`/`repository`/`bugs` pointing at the brand domain and the founder's personal GitHub repo, a stub `bin` or README explaining the package is the CLI/JS shim) and run `npm publish --access public` once you've run `npm login` or provided an automation token — claiming the name immediately. The real npm artifact (the JS shim that fetches the signed binary, per the single-static-binary distribution plan) replaces the stub in Stage 2b.
+→ **Then Claude will:** scaffold a minimal placeholder `package.json` (name `pinakes`, the real description, `homepage`/`repository`/`bugs` pointing at the brand domain and the founder's personal GitHub repo, a stub `bin` or README explaining the package is the CLI/JS shim) and run `npm publish --access public` once you've run `npm login` or provided an automation token — claiming `pinakes` immediately. The real npm artifact (the JS shim that fetches the signed binary, per the single-static-binary distribution plan) replaces the stub in Stage 2b.
 
 ---
 
 ## 4. GitHub repo — founder's **personal account** (no org) 🔴
 
-Per `DECISIONS.md` **X2**, the repo lives on your **personal GitHub account** for now — **no organization**. Reasons: it's simpler, costs nothing, and avoids prematurely committing to an org name that (like the package/domain names) is name-derived and pending F3. **Transferring to an org later is easy and lossless:** GitHub auto-redirects the old URL (clones, `git remote`s, and links keep working) when you transfer the repo. So: personal repo now, org only if/when the project grows.
+Per `DECISIONS.md` **X2**, the repo lives on your **personal GitHub account** for now — **no organization**. Reasons: it's simpler, costs nothing, and an org isn't worth committing to until the project is bigger. **Transferring to an org later is easy and lossless:** GitHub auto-redirects the old URL (clones, `git remote`s, and links keep working) when you transfer the repo. So: personal repo now, org only if/when the project grows.
 
-> **Heads-up on the repo name:** since the brand name is provisional (F3), you can name the repo whatever you like now — even a neutral placeholder like `provenir` or `engine` — and rename it later (GitHub also redirects on rename). Don't agonize over it; it's the one identity string here that's cheap to change.
+> **Heads-up on the repo name:** name the repo `pinakes` (matching the locked brand). GitHub redirects on rename if you ever change it, so it's the cheapest identity string to adjust later — but `pinakes` is the right name now.
 
 ### Create the repo (founder)
 
 1. Go to [github.com/new](https://github.com/new) (or **+** menu → **New repository**) while signed in to **your personal account**.
-2. **Owner:** your personal username (the default). **Repository name:** `provenir` (provisional — rename freely later).
+2. **Owner:** your personal username (the default). **Repository name:** `pinakes`.
 3. Visibility: **Private** until launch is the safe default (you can flip to Public anytime); Public is also fine if you're comfortable building in the open.
 4. **Create it empty** — no README, license, or `.gitignore` from GitHub; we already have content locally and I'll add the right license per the copyleft analysis (X3). A non-empty repo would just cause a push conflict.
 5. (Hygiene, not blocking) Make sure **2FA is enabled on your personal account** (Settings → Password and authentication) — it protects the repo and is required for some publishing flows.
@@ -134,9 +134,9 @@ This local repo at `/Users/tristanfarmer/Projects/operon` is already a git repo 
 
 ```bash
 # HTTPS (uses a GitHub PAT or gh auth):
-git remote add origin https://github.com/<user>/provenir.git
+git remote add origin https://github.com/<user>/pinakes.git
 # — or SSH, if you have keys set up:
-# git remote add origin git@github.com:<user>/provenir.git
+# git remote add origin git@github.com:<user>/pinakes.git
 
 git branch -M main
 git push -u origin main
@@ -150,11 +150,11 @@ If `origin` already exists, use `git remote set-url origin <url>` instead of `ad
 
 ## 5. Homebrew tap — `<user>/homebrew-tap` 🔴
 
-Create the repo now (under your **personal account**, same as §4), empty; the formula is generated later in the build (Stage 2b, with the signed release). Homebrew resolves `brew install <user>/tap/provenir` to the GitHub repo literally named `homebrew-tap` under your account, so the repo must exist and be **public** for the tap to work. Create it at [github.com/new](https://github.com/new) named exactly **`homebrew-tap`**, public, with a one-line README ("Homebrew tap for Provenir *(name provisional)* — `brew install <user>/tap/provenir`"). That's all for now.
+Create the repo now (under your **personal account**, same as §4), empty; the formula is generated later in the build (Stage 2b, with the signed release). Homebrew resolves `brew install <user>/tap/pinakes` to the GitHub repo literally named `homebrew-tap` under your account, so the repo must exist and be **public** for the tap to work. Create it at [github.com/new](https://github.com/new) named exactly **`homebrew-tap`**, public, with a one-line README ("Homebrew tap for Pinakes — `brew install <user>/tap/pinakes`"). That's all for now.
 
-> Both the tap path (`<user>/...`) and the formula/CLI name (`provenir`) are provisional pending F3; if the brand name changes, the formula name and the tap install string change with it. The repo name `homebrew-tap` itself is fixed by Homebrew convention and doesn't change.
+> The formula/CLI name is `pinakes` (the locked brand). The repo name `homebrew-tap` is fixed by Homebrew convention; the tap path `<user>/...` just uses your GitHub username.
 
-→ **Then Claude will:** generate the `Formula/provenir.rb` (pointing at the signed release artifacts + checksums) and the tap README during the Stage 2b release work, and open it as a PR against this repo so `brew install <user>/tap/provenir` works at launch.
+→ **Then Claude will:** generate the `Formula/pinakes.rb` (pointing at the signed release artifacts + checksums) and the tap README during the Stage 2b release work, and open it as a PR against this repo so `brew install <user>/tap/pinakes` works at launch.
 
 ---
 

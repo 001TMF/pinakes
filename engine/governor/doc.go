@@ -1,4 +1,4 @@
-// Package governor implements Provenir's upstream rate Governor — the engine's
+// Package governor implements Pinakes's upstream rate Governor — the engine's
 // #1 moat and its trickiest concurrency component (PRD sections 8.1, 8.4, 9.5;
 // DECISIONS F7; Build Handoff invariant 3). It caps the aggregate call rate to
 // every upstream biological database, fairly shares that scarce budget across
@@ -7,7 +7,7 @@
 //
 // # Why this is the moat
 //
-// The real scaling bottleneck in Provenir is not compute or storage but the
+// The real scaling bottleneck in Pinakes is not compute or storage but the
 // shared upstream rate budget: NCBI E-utilities allow ~3 rps (10 with a key),
 // Ensembl REST ~15 rps, and some sources (UniProt) publish no hard rps at all
 // (PRD section 8.4). A single large "complete pagination" job can monopolize a

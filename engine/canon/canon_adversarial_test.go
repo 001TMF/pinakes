@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/provenir-bio/provenir/engine/contract"
+	"github.com/pinakes/pinakes/engine/contract"
 )
 
 // ============================================================================

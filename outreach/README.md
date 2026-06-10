@@ -11,4 +11,4 @@ Ready-to-send drafts supporting **DECISIONS.md X6** (written NCBI/EBI pooled-key
 **Notes**
 - Recipient addresses and the policy facts cited were verified via web research on 2026-06-10; each draft carries its source URLs at the top. No addresses were invented.
 - EMBL-EBI routes data-resource support through a **web form**, not a published email — the EBI/UniProt questions in `email-ebi.md` should be submitted there (topic: UniProt); the Ensembl REST questions go to `helpdesk@ensembl.org`.
-- Tone is intentionally short and respectful; both emails lead with Provenir's politeness posture (governor, caching, attribution) before asking for anything.
+- Tone is intentionally short and respectful; both emails lead with Pinakes's politeness posture (governor, caching, attribution) before asking for anything.

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/provenir-bio/provenir/engine/contract"
+	"github.com/pinakes/pinakes/engine/contract"
 )
 
 func newTestStore(t *testing.T) *Store {

@@ -1,8 +1,8 @@
 # RESUME — core-build agent handover (read this first after a compaction)
 
-> You are the **core-build agent** for **Provenir** (working name; see naming below). Your charter: build the engine + biology-database integration + surfaces, to **final state**, **quality over everything** (not speed, not cost). A second agent owns arXiv ingestion + all cloud/hosting (`WORK_DESIGNATION.md`). Resume **full steam, orchestrating with Workflows**.
+> You are the **core-build agent** for **Pinakes** (name LOCKED; see naming below). Your charter: build the engine + biology-database integration + surfaces, to **final state**, **quality over everything** (not speed, not cost). A second agent owns arXiv ingestion + all cloud/hosting (`WORK_DESIGNATION.md`). Resume **full steam, orchestrating with Workflows**.
 
-## What Provenir is (one breath)
+## What Pinakes is (one breath)
 One Go engine that gives AI agents **deterministic, verifiable** access to data across domains. Same query → byte-identical normalized records, **complete-or-fail-loudly**, every result ships a re-runnable provenance **manifest** + `verify()`. **1 engine → 3 surfaces (CLI · MCP · REST, one IDL) → 2 domains (biology = ~60 connector sources; literature = arXiv, its own record type).** North star: Anthropic *"agents in biology"* — the Ebola 106/15/5 failure; viral demo = reproduce it deterministically.
 
 ## Read these (in order)
@@ -35,8 +35,8 @@ One Go engine that gives AI agents **deterministic, verifiable** access to data 
 - Workflows for orchestration; sequential single-trunk for the spine, worktree fan-out for connectors, standing TeamCreate only at breadth (Stage 3).
 - Determinism bugs are non-local — pin `SerializerVersion`, keep golden fixtures, bisect drift.
 
-## Naming (non-blocking)
-Name is **re-opened, must be DOMAIN-NEUTRAL** (product spans biology + literature + future). Rejected: Operon, Cistron/Regulon/Contig, Provenir, the whole truth/provenance cluster (collision-checked), bio names (Cladon/Phylos/Cladine). Build continues under provisional module path `github.com/provenir-bio/provenir`; **one mechanical rename pass when the founder picks**. Founder makes the final taste call from collision-clean finalists.
+## Naming (LOCKED)
+Name is **Pinakes** — from the Greek *Pínakes*, the catalogue of the **Library of Alexandria**, the first index of all knowledge — fitting for a deterministic, verifiable catalogue of knowledge for agents. It is domain-neutral (product spans biology + literature + future). Identity: domain **pinakes.ai** (`.com` taken) · CLI/pkg `pinakes` (free on PyPI + npm) · env `PINAKES_API_KEY` · key prefix `pk_live_` · **founder's personal GitHub** (no org) · Go module `github.com/pinakes/pinakes`. The code rename is **done**. Rejected along the way: Operon, Cistron/Regulon/Contig, Provenir, the truth/provenance cluster (collision-checked), the bio names (Cladon/Phylos/Cladine), and runner-up Pinakon (had the `.com`; Pinakes won on meaning).
 
 ## Coordination facts
 - **GitHub: founder's personal account** (not an org). Need the username to add the remote / push.

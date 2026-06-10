@@ -8,7 +8,7 @@ const ManifestSchemaVersion = "1.0.0"
 
 // Manifest is the re-runnable provenance record that ships with every result —
 // the artifact verify() executes against (PRD sections 6.1, 9.2). It is the
-// product's #3 moat: "a reproducible bio dataset is a Provenir manifest"
+// product's #3 moat: "a reproducible bio dataset is a Pinakes manifest"
 // (DECISIONS, PRD section 17.1). The JSON encoding of this type is the contract
 // validated by schema/manifest.schema.json; the two are frozen together.
 //
@@ -36,7 +36,7 @@ type Manifest struct {
 	// JSON Schema). Always set to ManifestSchemaVersion when emitting.
 	ManifestSchemaVersion string `json:"manifest_schema_version" yaml:"manifest_schema_version"`
 
-	// EngineVersion is the Provenir engine version that produced the result. A
+	// EngineVersion is the Pinakes engine version that produced the result. A
 	// client/server engine mismatch is detectable from this (PRD section 8.5).
 	EngineVersion string `json:"engine_version" yaml:"engine_version"`
 
