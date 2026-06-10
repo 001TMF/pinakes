@@ -655,6 +655,11 @@ func (sb *sourceBudget) snapshot() SourceStats {
 	now := sb.clk.Now()
 	cooling, rem := sb.adapt.coolingDown(now)
 	sb.bucket.refill(now)
+	if sb.freeCap != nil {
+		// Keep both buckets refilled symmetrically so any future freeCap telemetry
+		// reads a current value, not a stale one.
+		sb.freeCap.refill(now)
+	}
 	queued := 0
 	for _, q := range sb.queues {
 		queued += len(q.interactive) + len(q.batch)

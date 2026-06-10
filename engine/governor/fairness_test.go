@@ -3,6 +3,7 @@ package governor
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -224,11 +225,138 @@ func TestGovernor_ReserveProtectsPaidFromFreeHorde(t *testing.T) {
 	if testing.Verbose() {
 		t.Logf("16 free tenants vs 1 paid, reserve=0.25: paid got %d/%d (%.0f%%) early; bare WFQ ceiling = 20%%", paidEarly, window, 100*float64(paidEarly)/float64(window))
 	}
-	// Paid clears its bare-WFQ ceiling of 20% (48/240): the reserve is protecting
-	// the paying customer from the free horde. (Without the reserve, paid would sit
-	// at ~20%.)
-	if paidEarly < 54 { // 22.5% — comfortably above the 20% WFQ-only ceiling
-		t.Fatalf("reserve failed to protect paid from a 16-free-tenant horde: paid only %d/%d (%.0f%%), expected >~25%%", paidEarly, window, 100*float64(paidEarly)/float64(window))
+	// Paid must reach ~its f=25% reserve (60/240), decisively clearing the 20%
+	// bare-WFQ ceiling (48/240). The implementation deterministically lands ~26%
+	// (63/240), so a 24% bar is tight yet has margin.
+	if paidEarly < 58 { // 24.2%: well above the 20% WFQ ceiling, near the 25% guarantee
+		t.Fatalf("reserve failed to protect paid from a 16-free-tenant horde: paid only %d/%d (%.0f%%), expected ~25%%", paidEarly, window, 100*float64(paidEarly)/float64(window))
+	}
+}
+
+func TestGovernor_ReserveIsWorkConservingForFreeOnly(t *testing.T) {
+	// Work-conservation, the property the free-class cap must NOT violate: with NO
+	// paid tenant present, a free-only workload must use the FULL rate, not (1-f)R.
+	// We measure the peak grant rate from dispatcher-stamped grant times: it must
+	// reach the full burst+rps budget, not the throttled 0.75·rps the cap would
+	// impose if it (wrongly) bound when no paid is contending.
+	const n, rps, burst = 200, 10, 5
+	g, clk := newTestGov(t, SourceConfig{SourceID: "s", RPS: rps, Burst: burst, ReserveFraction: 0.25})
+	mock := newMockUpstream(clk, 100000, 0)
+	grants := make([]time.Time, n)
+	var finished int64
+	for i := 0; i < n; i++ {
+		idx := i
+		go func() {
+			p, err := g.Acquire(context.Background(), "s", 1, AcquireOptions{Tenant: "f", Tier: Free, Priority: Batch})
+			if err == nil {
+				grants[idx] = p.grantedAt
+				o, ra := mock.Call()
+				p.Report(o, ra)
+			}
+			atomic.AddInt64(&finished, 1)
+		}()
+	}
+	pump(t, clk, func() bool { return atomic.LoadInt64(&finished) == int64(n) }, 120*time.Second, 200000)
+	for i, gt := range grants {
+		if gt.IsZero() {
+			t.Fatalf("free worker %d never granted", i)
+		}
+	}
+	peak := peakPerWindow(grants, time.Second)
+	// Full budget is burst+rps=15. The cap (0.75·rps≈7.5) would hold peak well
+	// below 12 if it wrongly bound; work-conservation must let free reach ~15.
+	if peak < 12 {
+		t.Fatalf("reserve is NOT work-conserving: free-only peak %d/s, expected near full budget %d (the free-class cap must not bind with no paid present)", peak, burst+rps)
+	}
+}
+
+func TestGovernor_ReserveDoesNotBindForSingleFree(t *testing.T) {
+	// With a reserve set but only ONE free tenant, the free class's natural WFQ
+	// share (1/5) is below the (1-f)=0.75 cap, so the cap does not bind: the ratio
+	// stays at the plain 4:1, NOT skewed further toward paid. (Contrast with the
+	// horde case, where the cap binds.)
+	const nPaid, nFree, window = 200, 200, 100
+	g, clk := newTestGov(t, SourceConfig{SourceID: "s", RPS: 20, Burst: 1, ReserveFraction: 0.25})
+	mock := newMockUpstream(clk, 0, 0)
+	log := &grantLog{}
+	var wg sync.WaitGroup
+	drainBurst(t, g, "s", 1)
+	launchFleet(g, mock, "s", "paid", AcquireOptions{Tenant: "p", Tier: Paid, Priority: Batch}, nPaid, log, &wg)
+	launchFleet(g, mock, "s", "free", AcquireOptions{Tenant: "f", Tier: Free, Priority: Batch}, nFree, log, &wg)
+	awaitQueued(t, g, "s", nPaid+nFree)
+
+	pump(t, clk, func() bool { return log.len() == nPaid+nFree }, 120*time.Second, 300000)
+	wg.Wait()
+
+	order := log.snapshot()
+	if countLabels(order, "paid") != nPaid || countLabels(order, "free") != nFree {
+		t.Fatal("all must complete")
+	}
+	// ~4:1 (80 paid in 100) — the reserve cap is not binding for a single free tenant.
+	paidEarly := countLabels(order[:window], "paid")
+	if paidEarly < 70 || paidEarly > 90 {
+		t.Fatalf("single-free + reserve should stay ~4:1 (cap not binding): paid=%d/%d (want ~80)", paidEarly, window)
+	}
+}
+
+func TestGovernor_ReserveWithMultiplePaidTenants(t *testing.T) {
+	// The reserve protects the paid CLASS, not a single tenant: two paid tenants
+	// behind a free horde must TOGETHER clear the bare-WFQ ceiling. With 2 paid
+	// (weight 4 each) + 12 free (weight 1), bare WFQ gives the paid class
+	// 8/(8+12)=40%... so to exercise the reserve we use enough free that bare WFQ
+	// would drop the paid class below f: 2 paid + 40 free → bare WFQ paid class
+	// 8/48≈17%; the reserve must lift it toward 25%.
+	const nFreeTenants, perFree, perPaid, window = 40, 12, 120, 240
+	g, clk := newTestGov(t, SourceConfig{SourceID: "s", RPS: 40, Burst: 40, ReserveFraction: 0.25})
+	mock := newMockUpstream(clk, 0, 0)
+	log := &grantLog{}
+	var wg sync.WaitGroup
+	drainBurst(t, g, "s", 40)
+	launchFleet(g, mock, "s", "paid", AcquireOptions{Tenant: "p1", Tier: Paid, Priority: Batch}, perPaid, log, &wg)
+	launchFleet(g, mock, "s", "paid", AcquireOptions{Tenant: "p2", Tier: Paid, Priority: Batch}, perPaid, log, &wg)
+	totalFree := nFreeTenants * perFree
+	for i := 0; i < nFreeTenants; i++ {
+		launchFleet(g, mock, "s", "free", AcquireOptions{Tenant: "free-" + string(rune('a'+i)), Tier: Free, Priority: Batch}, perFree, log, &wg)
+	}
+	awaitQueued(t, g, "s", 2*perPaid+totalFree)
+
+	pump(t, clk, func() bool { return log.len() == 2*perPaid+totalFree }, 180*time.Second, 700000)
+	wg.Wait()
+
+	order := log.snapshot()
+	if countLabels(order, "paid") != 2*perPaid || countLabels(order, "free") != totalFree {
+		t.Fatalf("all must complete: paid=%d free=%d", countLabels(order, "paid"), countLabels(order, "free"))
+	}
+	paidEarly := countLabels(order[:window], "paid")
+	if testing.Verbose() {
+		t.Logf("2 paid vs 40 free, reserve=0.25: paid class got %d/%d (%.0f%%); bare WFQ ≈ 17%%", paidEarly, window, 100*float64(paidEarly)/float64(window))
+	}
+	// The paid CLASS clears its ~17% bare-WFQ ceiling toward the 25% reserve.
+	if paidEarly < 52 { // ~21.6%, decisively above 17% (≈41/240)
+		t.Fatalf("reserve must protect the paid CLASS (2 tenants) from the free horde: paid only %d/%d (%.0f%%)", paidEarly, window, 100*float64(paidEarly)/float64(window))
+	}
+}
+
+func TestGovernor_ReserveWithBurstOne(t *testing.T) {
+	// Edge: Burst=1 with a reserve makes the free-cap capacity (0.75) fall below 1
+	// and hit the floor-to-1, so a weight-1 free request is never frozen by
+	// capacity. Verify a free horde + paid all complete (no capacity deadlock).
+	const nFreeTenants, perFree, nPaid = 8, 10, 40
+	g, clk := newTestGov(t, SourceConfig{SourceID: "s", RPS: 10, Burst: 1, ReserveFraction: 0.25})
+	mock := newMockUpstream(clk, 0, 0)
+	log := &grantLog{}
+	var wg sync.WaitGroup
+	launchFleet(g, mock, "s", "paid", AcquireOptions{Tenant: "p", Tier: Paid, Priority: Batch}, nPaid, log, &wg)
+	totalFree := nFreeTenants * perFree
+	for i := 0; i < nFreeTenants; i++ {
+		launchFleet(g, mock, "s", "free", AcquireOptions{Tenant: "free-" + string(rune('a'+i)), Tier: Free, Priority: Batch}, perFree, log, &wg)
+	}
+	pump(t, clk, func() bool { return log.len() == nPaid+totalFree }, 180*time.Second, 400000)
+	wg.Wait()
+
+	order := log.snapshot()
+	if countLabels(order, "paid") != nPaid || countLabels(order, "free") != totalFree {
+		t.Fatalf("Burst=1 with reserve must not deadlock free: paid=%d free=%d (want %d/%d)", countLabels(order, "paid"), countLabels(order, "free"), nPaid, totalFree)
 	}
 }
 
