@@ -1,6 +1,6 @@
 # Build Roadmap — Final State
 
-> Brand: **Provenir** (`provenir.bio` · CLI `provenir` · package `provenir`). Supersedes the working name "Operon" in the source docs. This document drives the build of the **entire** PRD vision to final state, not a lean MVP.
+> **Brand/domain: REOPENED — provisional, must be DOMAIN-NEUTRAL.** Working placeholder only: **Provenir** (was "Operon"). Everything name-derived is PROVISIONAL and may change — the `.bio` TLD, the CLI/package name, any `provenir-bio`/`operon-bio` GitHub org, the `-bio` package suffix, `PROVENIR_API_KEY`, the `prv_live_` key prefix. Reason reopened: the product is now **multi-domain** (biology + literature), so a bio-flavored name is wrong. Final name TBD by the founder from collision-clean finalists; never treat any name/domain here as final. This document drives the build of the **entire** PRD vision to final state, not a lean MVP.
 >
 > **Mandate (founder, this session):** reach final state; all primary databases; quality-first, no shortcuts; viral initial product.
 >
@@ -23,22 +23,22 @@ The product's entire value is determinism-correctness. Two rules govern the whol
 
 | Stage | Goal | Primitive | Parallelism / gate |
 |---|---|---|---|
-| **−1 Setup & decisions** | Lock founder decisions → `DECISIONS.md`; reserve `<name>-bio` on PyPI/npm + GitHub org; resolve domain; start NCBI/EBI key + counsel outreach; regenerate missing `docs.html` + cost model | manual-human + 1 agent | No code-producing stage starts until `DECISIONS.md` has no open *founder* items |
+| **−1 Setup & decisions** | Lock founder decisions → `DECISIONS.md`; finalize the (domain-neutral) name and reserve it on PyPI/npm in the founder's **personal GitHub** (no org — transfer later if it grows); resolve domain; start NCBI/EBI key + counsel outreach; regenerate missing `docs.html`. *(Cost model is now the ingest-cloud agent's lane — see §5 and `WORK_DESIGNATION.md`.)* | manual-human + 1 agent | No code-producing stage starts until `DECISIONS.md` has no open *founder* items |
 | **0 Platform spine** | Author + **freeze** contracts; build canonical serializer + logical-record hasher (exhaustive property tests); snapshot store (content-defined chunking, retention, R2/S3); resolver (complete-or-fail + count reconciliation); Governor (static budgets **+ adaptive 429/Retry-After mode** + per-tenant fair-queuing); identifier graph (versioned, snapshot-aware, hybrid authority); manifest service + `verify()` | **Workflow** (strictly sequential, single trunk, NO worktrees) | Serializer property suite 100% green; Governor passes 10× synthetic load + 429-storm sim; contracts committed read-only. **This gate unlocks all parallelism.** |
-| **1 Reference connectors (depth-first)** | Ensembl + UniProt + PDB at L2–L3 with golden manifests; prove the differentiator | **worktree fan-out** | 3 author worktrees, each paired with an independent adversarial verifier. **Hard gate: Stage 1 done only when one source (PDB) verifies byte-identical on a 2nd run** (Handoff §7) |
+| **1 Reference connectors (depth-first)** | First wave of **5** — **NCBI Virus + PDB + AlphaFold + Ensembl + UniProt** — at L2–L3 with golden manifests; prove the differentiator (viral Ebola demo + structural byte-identical L3 proof + genomics cross-identifier). (DECISIONS F4.) | **worktree fan-out** | 5 author worktrees, each paired with an independent adversarial verifier. **Hard gate: Stage 1 done only when one source (PDB) verifies byte-identical on a 2nd run** (Handoff §7) |
 | **2 Surfaces** | CLI + MCP + REST generated from one IDL; eight verbs; typed did-you-mean errors; cursor/pagination | single-agent (sequential) | `make test-parity` regenerates all three surfaces and diffs golden fixtures; MCP integration-tested via the Anthropic SDK |
 | **2b Catalog + site + signed release** | Generate `/catalog` from specs (no drift); rebuild `docs.html`; build `/pricing` `/signup` `/status`; deploy to Cloudflare Pages; Sigstore + SBOM + auto-update-OFF + `curl\|sh` installer; bioconda/pip/brew | **background-agent** (parallel, touches `web/`+`release/` only) | Design system intact (no neon/gradients/Times New Roman); release signed; auto-update OFF |
 | **2c Adversarial regression harness** | Nightly re-run all golden manifests, git-bisect any hash drift; semantic canaries on a cadence with our-regression-vs-source-changed triage | **background-agent (cron)** | Injected serializer change is caught + bisected within one run; simulated upstream count change trips the canary |
 | **3 Breadth connector factory** | **All remaining primary databases**, usage-prioritized, L1→L2→L3; biosecurity-fenced | **TeamCreate** (standing connector-factory + canary + bench teams) | Each PR passes bench + attack suite; dispatcher refuses biosecurity-deny-list sources until the IBBIS screening unit exists + passes pattern tests |
-| **4 Hosted service + revenue** | Accounts (Supabase Auth), machine API-key auth, metering, Stripe, Free/Developer/Team tiers, partial-failure + async jobs + idempotency hardened | Workflow → background-agents | Tier limits enforced; metering events emitted; breakeven path live |
+| **4 Hosted service + revenue** | Accounts on **GCP Cloud SQL (Postgres)** with **Firebase Auth or in-house** for the human dashboard; **in-house machine API-key auth (the primary auth)**, metering, Free/Developer/Team tiers, partial-failure + async jobs + idempotency hardened. **NO Stripe until monetization** (this stage); no Supabase anywhere. | Workflow → background-agents | Tier limits enforced; metering events emitted; breakeven path live |
 | **5 Enterprise + compliance** | Controlled-access BYO-cloud gated pass-through; biosecurity content screening live; SSO/RBAC/SCIM; SOC 2; tamper-evident WORM audit log; continue L2→L3 by usage | TeamCreate + manual-human (counsel/auditor) | Controlled payload never in cache/log/manifest (code-enforced); SOC 2 control matrix attested |
 
 ## 3. All primary databases (the breadth target)
 
 Driven through the Stage 3 factory after the depth proof. Grouped by access pattern (PRD §7.5):
 
-- **Wave 0 (reference, Stage 1):** Ensembl, UniProt, PDB. *(PubChem → Wave 1; see DECISIONS.)*
-- **Wave 1 — REST genomics/structures/drugs:** NCBI E-utilities/datasets, AlphaFold, PubChem, ChEMBL¹, OpenFDA, ClinicalTrials.gov, cBioPortal.
+- **Wave 0 — first wave (reference, Stage 1):** **NCBI Virus, PDB, AlphaFold, Ensembl, UniProt** (5). The viral Ebola demo + structural byte-identical L3 proof + genomics cross-identifier. (DECISIONS F4.) *(PubChem → Wave 1; see DECISIONS.)*
+- **Wave 1 — REST genomics/structures/drugs:** NCBI E-utilities/datasets (general, beyond Virus), PubChem, ChEMBL¹, OpenFDA, ClinicalTrials.gov, cBioPortal.
 - **Wave 2 — bulk-file + ontology:** GTEx, DepMap, Reactome, Gene Ontology, HPO, MSigDB, JASPAR.
 - **Wave 3 — graph / KG:** Open Targets, Monarch, STRING, PrimeKG, Human Protein Atlas.
 - **Wave 4a — bulk-throughput proxy (L1):** SRA, GEO, gnomAD¹ (bulk), PRIDE, EMDB.
@@ -64,6 +64,8 @@ possible `verify()` showcase.
 
 These are *not* cut — the engine is built right up to each boundary and fenced so it activates when the input arrives. None of them block Stage 0 or Stage 1.
 
+> **Two-agent split (`WORK_DESIGNATION.md`).** This roadmap is the **core/build** agent's plan. **All cloud / hosting / deploy and the arXiv ingestion+conversion pipeline are owned by a SEPARATE "ingest-cloud" agent, NOT this build.** The founder already has a **GCP account with credits**. The only coupling points are two frozen Go contracts: `snapshot.Backend` (`engine/snapshot/backend.go`) and `literature.PaperRecord` (`literature/doc.go`). Anywhere this doc names cloud accounts, the R2/S3 backend, GCP hosting, or arXiv ingestion as work, read it as the ingest-cloud agent's lane.
+
 | Input | Owner | Blocks | Agent builds in the meantime |
 |---|---|---|---|
 | Core language = Go confirm | founder | everything (30-sec call) | — |
@@ -72,12 +74,13 @@ These are *not* cut — the engine is built right up to each boundary and fenced
 | Biosecurity posture + IBBIS screening spec/patterns | counsel/IBBIS | sensitive-source go-live | screening *hooks* + deny-list dispatcher fence |
 | Controlled-access DUA/HIPAA scope | counsel | TCGA/dbGaP go-live (Stage 5) | gated-source cache/log/manifest hard-block |
 | NCBI/EBI written pooled-key permission | founder (email) | sensitive-source go-live | per-tenant attribution code |
-| Cloud accounts (GCP/AWS/Cloudflare), Stripe, SOC 2 auditor | founder | hosting, billing, attestation | all code that consumes them |
+| Cloud (all-**GCP** Cloud Run/Cloud SQL + **Cloudflare** R2/Pages — founder already has GCP credits), SOC 2 auditor | founder + **ingest-cloud agent** (hosting/deploy) | hosting, attestation | all code that consumes them (core); hosting itself is ingest-cloud's lane |
+| Stripe / billing integration | founder | **billing only — Stage 4 monetization, not before** | metering + tier code (billing wires in at Stage 4) |
 | Domain purchase + bioconda/PyPI/npm publish creds | founder | distribution | installer + packaging |
 | Biomedical QA owner (ground-truth sign-off) | founder (hire/contract) | flipping any source above L1 | UI-capture harness + candidate ground truth |
 
 ## 5. Missing artifacts to regenerate (from the docs, by agents)
 
-- `Operon_Cost_Model.xlsx` — rebuild from documented figures (50.7 PB raw, 5.4 TB single-copy, 13.7 TB w/ retention+cache, ≈$2,250/mo MVP, ≈$9,150/mo growth) to set snapshot-retention budgets against R2 per-op billing.
+- `Operon_Cost_Model.xlsx` (filename predates the name reopening) — still missing; rebuild from documented figures (50.7 PB raw, 5.4 TB single-copy, 13.7 TB w/ retention+cache, ≈$2,250/mo MVP, ≈$9,150/mo growth) to set snapshot-retention budgets against R2 per-op billing. **Now the ingest-cloud agent's lane** (it owns cloud/cost — `WORK_DESIGNATION.md`), not this build agent's.
 - `docs.html` — rebuild to the `index.html` design tokens (Stage 2b).
 - Manifest JSON Schema, `Connector` interface + types, the IDL, the canonical-serialization spec, golden reproducibility fixtures, BioRetrievalBench v0 suites, the Ensembl assembly/liftover matrix — all produced in Stage 0/1.

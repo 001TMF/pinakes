@@ -1,12 +1,14 @@
-# Founder Actions — Provenir
+# Founder Actions — Provenir *(name provisional)*
 
-A step-by-step action pack for standing up the **Provenir** identity surface: domain, package slots, GitHub org, Homebrew tap, cloud accounts, and the one human gate that lets a data source be promoted above L1.
+> ⚠️ **The brand name is NOT final.** "Provenir" is a **working placeholder** (was "Operon"); per `DECISIONS.md` **F3 the name is RE-OPENED and must be domain-neutral** — the product is now **multi-domain** (biology **+** literature/arXiv, extensible), so a bio-flavored name is wrong. **Everything name-derived below is provisional and may change**: the `.bio` TLD, the `provenir` package name, the `prv_live_` API-key prefix, and the repo/path names. Where this doc says "register `provenir`", read it as "**register the chosen name once F3 lands**" — the *mechanics* (registrars, PyPI/npm flow, GitHub steps) are correct and reusable for whatever the final name is; only the literal string is pending. **Do not present any name or domain as final.** Defer the actual purchases/claims that lock a string until the founder picks the final domain-neutral name from collision-clean finalists (F3).
 
-Brand: **Provenir** · domain **provenir.bio** · CLI `provenir` · package `provenir` (PyPI + npm) · GitHub org `provenir-bio` · Homebrew tap `provenir-bio/homebrew-tap` · API-key prefix `prv_live_`.
+A step-by-step action pack for standing up the identity surface: domain, package slots, GitHub repo, Homebrew tap, cloud accounts, and the one human gate that lets a data source be promoted above L1.
+
+Provisional identity (all pending F3 — placeholder strings only): brand **Provenir** · domain **provenir.bio** · CLI `provenir` · package `provenir` (PyPI + npm) · GitHub repo on the **founder's personal account** (no org for now) · Homebrew tap `<user>/homebrew-tap` · API-key prefix `prv_live_`.
 
 Read this top-to-bottom once, then work the checklist. Each numbered section ends with **"→ Then Claude will: …"** — what I automate the moment your part is done. These map to the open external items **X1, X2, X6, X7, X8** in `DECISIONS.md`.
 
-> **Why this exists now:** none of these block the engine build (Stage 0 / Stage 1 proceed regardless), but they *do* block distribution, the hosted service, and source go-live. The two that are squatting-sensitive — package names and the GitHub org — are 🔴 do-now precisely because someone else can take them while you wait.
+> **Why this exists now:** none of these block the engine build (Stage 0 / Stage 1 proceed regardless), but they *do* block distribution, the hosted service, and source go-live. The squatting-sensitive items — package names and the repo — are 🔴 do-now precisely because someone else can take them while you wait. **Caveat:** the package/domain names depend on F3 (the name is re-opened). Don't lock a literal string into PyPI/npm/a domain until the final domain-neutral name is chosen; the founder's **personal GitHub repo**, by contrast, can be created now and trivially renamed/transferred later (GitHub auto-redirects).
 
 ---
 
@@ -17,9 +19,9 @@ Read this top-to-bottom once, then work the checklist. Each numbered section end
 | 1 | Register **provenir.bio** (defensive: provenir.com, provenir.ai) | 🔴 now | Founder | Site, hosted API, signup URLs, all branded links | ~10 min · **~$5.66 yr-1 / ~$58/yr renew** (.bio) + ~$11/yr (.com) + ~$83/yr (.ai) |
 | 2 | **PyPI** account + 2FA + scoped API token; claim `provenir` | 🔴 now | Founder → Claude | `pip install provenir`; name squatting | ~10 min · free |
 | 3 | **npm** account + 2FA; claim `provenir` | 🔴 now | Founder → Claude | `npm i -g provenir`; name squatting | ~10 min · free |
-| 4 | Create GitHub org **provenir-bio** + push working repo | 🔴 now | Founder → Claude | CI, release pipeline, repo home, tap | ~10 min · free |
-| 5 | Create empty **provenir-bio/homebrew-tap** repo | 🔴 now | Founder | `brew install` channel (formula lands later) | ~2 min · free |
-| 6 | **GCP for Startups** credit + **Cloudflare** account | ⚪ later | Founder | Hosted service (Stage 4), site hosting (Stage 2b) | ~30 min apply · $0 now (credit-funded) |
+| 4 | Create a repo on the **founder's personal GitHub account** + push the working repo | 🔴 now | Founder → Claude | CI, release pipeline, repo home, tap | ~10 min · free |
+| 5 | Create empty **`<user>/homebrew-tap`** repo (under personal account) | 🔴 now | Founder | `brew install` channel (formula lands later) | ~2 min · free |
+| 6 | **Cloudflare** account + domain DNS (GCP cloud/hosting is the *ingest-cloud* agent's lane) | ⚪ later | Founder | Site hosting (Stage 2b); hosted service (Stage 4) handled by ingest-cloud | ~15 min · $0 now |
 | 7 | Recruit a **Biomedical QA / ground-truth owner** | 🟡 counsel-adjacent | Founder (hire/contract) | Promoting any source above L1 (Stage 1+) | Ongoing · part-time/contract |
 
 Counsel-track items (X3 copyleft, X4 biosecurity/IBBIS, X5 controlled-access) and the NCBI/EBI pooled-key permission emails (**X6**) are covered separately in `outreach/email-ncbi.md`, `outreach/email-ebi.md`, and `outreach/counsel-brief.md` — section 7 below and item §6 cross-reference them where they intersect.
@@ -27,6 +29,8 @@ Counsel-track items (X3 copyleft, X4 biosecurity/IBBIS, X5 controlled-access) an
 ---
 
 ## 1. Domain registration — `provenir.bio` (+ defensive `.com` / `.ai`) 🔴
+
+> **Pending F3 — name + TLD are provisional.** The exact string `provenir` and the `.bio` TLD are placeholders. Because the product is now multi-domain (biology + literature), a **domain-neutral name on `.com`/`.ai`** is the likely endgame and **`.bio` may be dropped entirely**. The registrar mechanics below are correct for whatever name/TLD you land on; **hold the actual purchase until the final name is chosen** (F3), then register that name's `.com`/`.ai` (+ `.bio` only if it still fits). The `.bio`-specific pricing notes below apply only if `.bio` survives.
 
 **The price reality:** `.bio` is **not** a cheap TLD to hold. The headline ~$5 you see is a first-year promo; the **renewal is ~$58/yr**. Budget for the renewal, not the teaser. Across ~100 registrars the floor is roughly $4.66 first-year with renewals in the $56–60 range ([TLD-List .bio](https://tld-list.com/tld/bio)).
 
@@ -60,11 +64,13 @@ You don't need Cloudflare configured today, but do this once you're ready for th
 4. **If Porkbun shows DNSSEC enabled, turn it OFF before switching nameservers** — switching with DNSSEC active can make the domain unreachable ([Cloudflare update-nameservers](https://developers.cloudflare.com/dns/nameservers/update-nameservers/)).
 5. Propagation takes up to 24h; Cloudflare emails you when the zone goes active.
 
-→ **Then Claude will:** add `provenir.bio` to all generated URLs, the OpenAPI `servers` block, the `curl | sh` installer host, the docs/site config, and the signup/status endpoints; and prepare the Cloudflare Pages + R2 bindings so the site and snapshot store deploy onto the zone once it's active.
+→ **Then:** the core agent wires the final domain (TBD/domain-neutral — `provenir.bio` is a provisional placeholder) into the generated URLs, the OpenAPI `servers` block, the `curl | sh` installer host, and the docs/site config; the **ingest-cloud agent** (`WORK_DESIGNATION.md`) owns the actual Cloudflare Pages + R2 deploy/bindings once the zone is active.
 
 ---
 
 ## 2. PyPI `provenir` 🔴
+
+> **Pending F3 — package name provisional.** `provenir` is a placeholder; the real PyPI/npm name is whatever the final domain-neutral brand turns out to be. The PyPI account + 2FA + token setup below is name-independent and worth doing now; **defer the actual placeholder *publish* (the step that claims the literal string) until the name is chosen** so you don't squat-then-abandon a name you won't use. (Account-scoped tokens cost nothing and carry over.)
 
 **Name-reservation reality (important):** **PyPI does not reserve names without an upload.** There is no "reserve this name" button. You claim `provenir` by **publishing a minimal package** under that name; first valid upload owns it ([Reserve a name on PyPI](https://philipkiely.com/code/pypi_name); confirmed on [Python.org Packaging discussion](https://discuss.python.org/t/is-it-possible-to-protect-or-reserve-a-package-name-on-pypi/5598)). PEP 752 (namespace prefix reservation) is still a proposal, not available. So the play is: **you create the account + a scoped token, I publish a 10-minute placeholder** that legitimately claims the slot (we will ship the real client, so this is not name-squatting). Note also the community norm: hold a name only if you'll actually publish — we will, so we're clear.
 
@@ -80,13 +86,15 @@ You don't need Cloudflare configured today, but do this once you're ready for th
    The repo `.gitignore` already excludes secrets; I will never write the token to a tracked file.
 6. (Optional, recommended for the long run) After the first publish creates the project, **scope the token down to the `provenir` project** and delete the broad account token, or migrate to **Trusted Publishing** from GitHub Actions so no long-lived token exists at all ([PyPI Trusted Publishers](https://docs.pypi.org/trusted-publishers/)).
 
-→ **Then Claude will:** script the placeholder build (a minimal `pyproject.toml` + stub `provenir` package with the real description and project URLs pointing at `provenir.bio` / the GitHub org), build the sdist+wheel, and run `twine upload` using `__token__` + your token from the env var — claiming the name within ~10 minutes. The real thin Python REST client (per `DECISIONS.md` F2) replaces the stub in Stage 2b. After publish I'll wire a GitHub Actions Trusted Publisher so future releases need no stored token.
+→ **Then Claude will:** once the final name lands (F3), script the placeholder build (a minimal `pyproject.toml` + stub package with the real description and project URLs pointing at the brand domain / the founder's personal GitHub repo), build the sdist+wheel, and run `twine upload` using `__token__` + your token from the env var — claiming the name within ~10 minutes. The real thin Python REST client (per `DECISIONS.md` F2) replaces the stub in Stage 2b. After publish I'll wire a GitHub Actions Trusted Publisher so future releases need no stored token.
 
 ---
 
 ## 3. npm `provenir` 🔴
 
-**Name-claim reality:** publishing an **unscoped** package named `provenir` claims the global name — first publisher owns it ([npm: creating and publishing unscoped public packages](https://docs.npmjs.com/creating-and-publishing-unscoped-public-packages/)). We want the bare `provenir`, not `@provenir-bio/provenir`, so this is an unscoped publish. `npm view provenir` returning a 404 means the name is still free; package details mean it's taken.
+> **Pending F3 — package name provisional.** As with PyPI (§2), `provenir` is a placeholder. Create the account + 2FA now; **hold the actual publish** that claims the literal name until the final brand name is chosen.
+
+**Name-claim reality:** publishing an **unscoped** package named `provenir` claims the global name — first publisher owns it ([npm: creating and publishing unscoped public packages](https://docs.npmjs.com/creating-and-publishing-unscoped-public-packages/)). We want the bare top-level name (e.g. `provenir`), not a scoped `@scope/name`, so this is an unscoped publish. `npm view provenir` returning a 404 means the name is still free; package details mean it's taken.
 
 ### Steps (founder)
 
@@ -100,83 +108,73 @@ You don't need Cloudflare configured today, but do this once you're ready for th
 
 For a one-time name claim, `npm login` + you tapping the 2FA prompt is the least-secret-exposure path. The Automation token only matters once we're publishing real releases from CI — and even then npm's **Trusted Publishing** (OIDC from GitHub Actions) is the no-token endgame ([npm tokens / trusted publishing](https://docs.npmjs.com/cli/v11/commands/npm-publish/)).
 
-→ **Then Claude will:** scaffold a minimal placeholder `package.json` (name `provenir`, the real description, `homepage`/`repository`/`bugs` pointing at `provenir.bio` and the GitHub org, a stub `bin` or README explaining the package is the Provenir CLI/JS shim) and run `npm publish --access public` once you've run `npm login` or provided an automation token — claiming `provenir` immediately. The real npm artifact (the JS shim that fetches the signed `provenir` binary, per the single-static-binary distribution plan) replaces the stub in Stage 2b.
+→ **Then Claude will:** once the name lands (F3), scaffold a minimal placeholder `package.json` (the final name, the real description, `homepage`/`repository`/`bugs` pointing at the brand domain and the founder's personal GitHub repo, a stub `bin` or README explaining the package is the CLI/JS shim) and run `npm publish --access public` once you've run `npm login` or provided an automation token — claiming the name immediately. The real npm artifact (the JS shim that fetches the signed binary, per the single-static-binary distribution plan) replaces the stub in Stage 2b.
 
 ---
 
-## 4. GitHub org `provenir-bio` 🔴
+## 4. GitHub repo — founder's **personal account** (no org) 🔴
 
-You said you'll create the org. Here's the exact path plus the repos to stand up and how to give me a home for the working repo.
+Per `DECISIONS.md` **X2**, the repo lives on your **personal GitHub account** for now — **no organization**. Reasons: it's simpler, costs nothing, and avoids prematurely committing to an org name that (like the package/domain names) is name-derived and pending F3. **Transferring to an org later is easy and lossless:** GitHub auto-redirects the old URL (clones, `git remote`s, and links keep working) when you transfer the repo. So: personal repo now, org only if/when the project grows.
 
-### Create the org (founder)
+> **Heads-up on the repo name:** since the brand name is provisional (F3), you can name the repo whatever you like now — even a neutral placeholder like `provenir` or `engine` — and rename it later (GitHub also redirects on rename). Don't agonize over it; it's the one identity string here that's cheap to change.
 
-1. Go to [github.com/account/organizations/new](https://github.com/account/organizations/new) (or profile picture → **Your organizations** → **New organization**).
-2. Choose the **Free** plan — it gives unlimited public repos with the full feature set, which is all we need ([GitHub: creating a new organization](https://docs.github.com/en/organizations/collaborating-with-groups-in-organizations/creating-a-new-organization-from-scratch)).
-3. Organization name: **`provenir-bio`** (this becomes `github.com/provenir-bio`). Billing email: a durable address you control.
-4. Skip inviting members for now (add me/teammates later as needed).
-5. In org **Settings → enable 2FA requirement** for members once collaborators join (good hygiene; not blocking).
+### Create the repo (founder)
 
-### Recommended initial repos
+1. Go to [github.com/new](https://github.com/new) (or **+** menu → **New repository**) while signed in to **your personal account**.
+2. **Owner:** your personal username (the default). **Repository name:** `provenir` (provisional — rename freely later).
+3. Visibility: **Private** until launch is the safe default (you can flip to Public anytime); Public is also fine if you're comfortable building in the open.
+4. **Create it empty** — no README, license, or `.gitignore` from GitHub; we already have content locally and I'll add the right license per the copyleft analysis (X3). A non-empty repo would just cause a push conflict.
+5. (Hygiene, not blocking) Make sure **2FA is enabled on your personal account** (Settings → Password and authentication) — it protects the repo and is required for some publishing flows.
 
-| Repo | Purpose | Visibility |
-|------|---------|------------|
-| `provenir-bio/provenir` | Main monorepo — the Go engine, CLI, MCP, REST, connectors (this working repo). | Public (or private until launch, your call) |
-| `provenir-bio/homebrew-tap` | Homebrew tap (see §5). | Public (required for `brew`) |
-| `provenir-bio/.github` | Org-wide community health files — README, issue/PR templates, SECURITY.md, funding. | Public |
-
-Create `provenir` and `.github` as **empty** (no README/license — we already have content locally and I'll add the right license per the copyleft analysis). Create `homebrew-tap` per §5.
+> **Community-health files** (SECURITY.md, issue/PR templates, funding) — on a personal account these live **inside the repo itself** (in `.github/` and/or the repo root), not in a separate `.github` org repo. I'll add them there. If you move to an org later, you can split them into an org-wide `.github` repo at that point.
 
 ### Give Claude / the working repo a home
 
-This local repo at `/Users/tristanfarmer/Projects/operon` is already a git repo with our build artifacts. Once the org and an **empty** `provenir-bio/provenir` repo exist, push it. From the repo root:
+This local repo at `/Users/tristanfarmer/Projects/operon` is already a git repo with our build artifacts. Once the **empty** personal repo exists, push it. From the repo root, substituting **your GitHub username** for `<user>`:
 
 ```bash
 # HTTPS (uses a GitHub PAT or gh auth):
-git remote add origin https://github.com/provenir-bio/provenir.git
+git remote add origin https://github.com/<user>/provenir.git
 # — or SSH, if you have keys set up:
-# git remote add origin git@github.com:provenir-bio/provenir.git
+# git remote add origin git@github.com:<user>/provenir.git
 
 git branch -M main
 git push -u origin main
 ```
 
-If `origin` already exists, use `git remote set-url origin <url>` instead of `add`. Authenticate first with `gh auth login` (GitHub CLI) or a Personal Access Token.
+If `origin` already exists, use `git remote set-url origin <url>` instead of `add`. Authenticate first with `gh auth login` (GitHub CLI) or a Personal Access Token. **I need your GitHub username** to fill in `<user>` (per X2).
 
-→ **Then Claude will:** once the remote is live, wire CI (the contract-freeze guard that rejects connector PRs touching `engine/`/`idl/` per `DECISIONS.md` F8, plus the parity/test gates), add `CODEOWNERS`, populate `.github` with SECURITY.md (pointing at the biosecurity posture once it lands) + issue/PR templates, and stand up the signed-release workflow (Sigstore/cosign + syft SBOM + Trusted Publishing to PyPI/npm) targeting this org. I will not push to your GitHub or change remote settings without you doing the `git push` / auth step yourself.
-
----
-
-## 5. Homebrew tap — `provenir-bio/homebrew-tap` 🔴
-
-Create the repo now, empty; the formula is generated later in the build (Stage 2b, with the signed release). Homebrew resolves `brew install provenir-bio/tap/provenir` to the GitHub repo literally named `homebrew-tap` under the `provenir-bio` org, so the repo must exist and be **public** for the tap to work. Create it at [github.com/organizations/provenir-bio/repositories/new](https://github.com/organizations/provenir-bio/repositories/new) named exactly **`homebrew-tap`**, public, with a one-line README ("Homebrew tap for Provenir — `brew install provenir-bio/tap/provenir`"). That's all for now.
-
-→ **Then Claude will:** generate the `Formula/provenir.rb` (pointing at the signed release artifacts + checksums) and the tap README during the Stage 2b release work, and open it as a PR against this repo so `brew install provenir-bio/tap/provenir` works at launch.
+→ **Then Claude will:** once the remote is live, wire CI (the contract-freeze guard that rejects connector PRs touching `engine/`/`idl/` per `DECISIONS.md` F8, plus the parity/test gates), add `CODEOWNERS`, add in-repo `.github/` community-health files — SECURITY.md (pointing at the biosecurity posture once it lands) + issue/PR templates — and stand up the signed-release workflow (Sigstore/cosign + syft SBOM + Trusted Publishing to PyPI/npm) targeting this repo. I will not push to your GitHub or change remote settings without you doing the `git push` / auth step yourself.
 
 ---
 
-## 6. Cloud accounts — GCP credit + Cloudflare ⚪ later
+## 5. Homebrew tap — `<user>/homebrew-tap` 🔴
 
-Neither blocks the engine (Stage 0/1). They're prerequisites for the **hosted service** (Stage 4) and the **site/snapshot store** (Stage 2b). Apply early, though — GCP review takes 7–21 days.
+Create the repo now (under your **personal account**, same as §4), empty; the formula is generated later in the build (Stage 2b, with the signed release). Homebrew resolves `brew install <user>/tap/provenir` to the GitHub repo literally named `homebrew-tap` under your account, so the repo must exist and be **public** for the tap to work. Create it at [github.com/new](https://github.com/new) named exactly **`homebrew-tap`**, public, with a one-line README ("Homebrew tap for Provenir *(name provisional)* — `brew install <user>/tap/provenir`"). That's all for now.
 
-### GCP for Startups (the build bootstraps on the credit)
+> Both the tap path (`<user>/...`) and the formula/CLI name (`provenir`) are provisional pending F3; if the brand name changes, the formula name and the tap install string change with it. The repo name `homebrew-tap` itself is fixed by Homebrew convention and doesn't change.
 
-The plan runs the hosted service on **Cloud Run + Cloud SQL**, funded by the Google for Startups Cloud Program credit. Tiers, current as of the [Startups program benefits page](https://cloud.google.com/startup/benefits):
+→ **Then Claude will:** generate the `Formula/provenir.rb` (pointing at the signed release artifacts + checksums) and the tap README during the Stage 2b release work, and open it as a PR against this repo so `brew install <user>/tap/provenir` works at launch.
 
-- **Start tier** — for companies **< 5 years old that have *not* taken institutional VC**: **$2,000 credit for 12 months** + $200 training credits. **This is almost certainly your tier** at this stage — it requires no funding and is the right fit to bootstrap Cloud Run + Cloud SQL.
-- **Scale tier** — VC-backed (seed–Series A): up to **$200,000** over two years.
-- **AI tier** — for startups building on Gemini/Vertex as the core product: up to **$350,000** over two years (Year 1 covers 100% of eligible usage up to $250k).
+---
 
-**Apply:** [cloud.google.com/startup](https://cloud.google.com/startup) → complete the application (company, funding status, cloud needs). Google matches you to a tier; approval typically 7–21 days, then credits land on your billing account. If/when Provenir takes funding or leans harder on Vertex, re-apply to Scale or AI tier for the larger envelope.
+## 6. Cloud accounts — Cloudflare (+ domain DNS) ⚪ later
 
-### Cloudflare (R2 + Pages, free)
+> **Scope note — this section is mostly handled elsewhere now.** Per `WORK_DESIGNATION.md`, **all cloud / hosting / deploy / arXiv ingestion is owned by the separate "ingest-cloud" agent, not the core build agent (me).** That includes **GCP** (Cloud Run + Cloud SQL), the snapshot-store cloud backend, AWS Open Data registration, and the CI/CD infra. And the **founder already has a GCP account with credits**, so the "apply for GCP for Startups" step below is no longer a blocking founder action — it's recorded for reference only. What's genuinely left for the founder here is the **Cloudflare account + delegating the domain's DNS** (which the founder controls because it's tied to the registrar in §1). None of this blocks the engine (Stage 0/1).
 
-Create a free account at [dash.cloudflare.com/sign-up](https://dash.cloudflare.com/sign-up). The free tier covers **Pages** (the marketing/docs site) and gets us into **R2** (snapshot store / object storage — no egress fees, which matters for the cost model). Add `provenir.bio` as a zone once §1 is done (the nameserver delegation steps are in §1).
+### Cloudflare (R2 + Pages, free) — *founder action*
 
-### Later — AWS Open Data Sponsorship Program
+Create a free account at [dash.cloudflare.com/sign-up](https://dash.cloudflare.com/sign-up). The free tier covers **Pages** (the marketing/docs site) and gets us into **R2** (snapshot store / object storage — no egress fees, which matters for the cost model). Add the brand domain as a zone once §1 is done (the nameserver delegation steps are in §1). The ingest-cloud agent wires R2/Pages *to* this account; you just need the account to exist and the domain delegated.
 
-This is the path for hosting **Provenir's own open datasets/snapshots** publicly, *not* for running the service. The [AWS Open Data Sponsorship Program](https://aws.amazon.com/opendata/open-data-sponsorship-program/) covers storage + egress for high-value, cloud-optimized public datasets for **2 years (renewable)**. It requires a data dictionary/README, a tutorial notebook, and a **dedicated AWS account used only for the dataset** ([apply here](https://application.opendata.aws/)). File this for when we have a published snapshot worth registering on the Registry of Open Data — it's a cost-saver, not a launch dependency.
+### GCP — *already handled (ingest-cloud lane)*
 
-→ **Then Claude will:** once the GCP project + billing (on credit) exist, author the Cloud Run service + Cloud SQL schema/migrations and the deploy config; and once the Cloudflare account + zone are active, wire R2 bindings for the snapshot store and a Pages project for the site/docs. All of this code (per `DECISIONS.md` X7 and `BUILD_ROADMAP.md` §4) is built ahead of time so it activates the moment the accounts land.
+The hosted service runs on **Cloud Run + Cloud SQL** (all-GCP + Cloudflare; **no Supabase** — Cloud SQL/Postgres is the metadata DB, with in-house machine API-key auth as the primary auth and Firebase Auth or in-house for the human dashboard). **You already have a GCP account with credits, and the ingest-cloud agent owns the GCP build-out**, so there's no founder cloud-provisioning action required here. *(For reference only, if the credit ever needs topping up:* the [Google for Startups Cloud Program](https://cloud.google.com/startup) offers a Start tier — ~$2,000/12mo for sub-5-year, non-VC-backed companies — and larger Scale/AI tiers for funded startups; re-apply there if the existing credit runs short.)*
+
+### Later — AWS Open Data Sponsorship Program *(ingest-cloud lane)*
+
+This is the path for hosting **the project's own open datasets/snapshots** publicly, *not* for running the service, and it sits in the ingest-cloud agent's lane. The [AWS Open Data Sponsorship Program](https://aws.amazon.com/opendata/open-data-sponsorship-program/) covers storage + egress for high-value, cloud-optimized public datasets for **2 years (renewable)**. It requires a data dictionary/README, a tutorial notebook, and a **dedicated AWS account used only for the dataset** ([apply here](https://application.opendata.aws/)). File this for when there's a published snapshot worth registering on the Registry of Open Data — it's a cost-saver, not a launch dependency.
+
+→ **Then Claude (core) will:** nothing cloud-side — the Cloud Run service, Cloud SQL schema/migrations, R2 bindings, and Pages project are the **ingest-cloud agent's** deliverables (`WORK_DESIGNATION.md`; `DECISIONS.md` X7; `BUILD_ROADMAP.md` Stage 2b/4). On the core side I just keep the snapshot-store interface (`snapshot.Backend`) clean so the R2/S3 backend drops in. Once the Cloudflare account + zone are active, the ingest-cloud agent wires R2 + Pages onto it.
 
 ---
 
@@ -187,7 +185,7 @@ This is the path for hosting **Provenir's own open datasets/snapshots** publicly
 ### Role brief
 
 - **Scope:** capture and sign off the UI/source-of-truth ground truth for each connector (e.g., "this NCBI Virus web query genuinely returns N Ebola sequences with these filter semantics"), so the engine's count-reconciled, complete-or-fail output can be validated against reality. Approve/deny each source's promotion above L1.
-- **Commitment:** part-time / contract — it's per-connector review, not full-time, especially during the depth-first Stage 1 (Ensembl, UniProt, PDB) and the Stage 3 breadth factory.
+- **Commitment:** part-time / contract — it's per-connector review, not full-time, especially during the depth-first Stage 1 (NCBI Virus, PDB, AlphaFold, Ensembl, UniProt — the 5-connector first wave) and the Stage 3 breadth factory.
 - **Background:** biology / bioinformatics literacy — comfortable with NCBI/Ensembl/UniProt/PDB web UIs, query semantics, and identifier systems. Does **not** need to code; needs to judge biological correctness.
 - **Why it's the gate:** this directly addresses the north-star Ebola failure (identical query → 106/15/5 sequences). The engine guarantees byte-identical *reproducibility*; this person guarantees the thing being reproduced is *correct*. Without them, "deterministic" risks meaning "consistently wrong."
 
@@ -205,6 +203,6 @@ Promoting NCBI-sourced data above L1 also depends on the **NCBI/EBI written pool
 - Cloudflare Registrar (no .bio): [TLD policies](https://www.cloudflare.com/tld-policies/) · [.bio request](https://community.cloudflare.com/t/bio-domain/785129) · DNS setup: [add a site](https://developers.cloudflare.com/fundamentals/manage-domains/add-site/) · [change nameservers](https://developers.cloudflare.com/dns/zone-setups/full-setup/setup/) · [update nameservers / DNSSEC](https://developers.cloudflare.com/dns/nameservers/update-nameservers/)
 - PyPI: [name reservation reality](https://philipkiely.com/code/pypi_name) · [packaging discussion](https://discuss.python.org/t/is-it-possible-to-protect-or-reserve-a-package-name-on-pypi/5598) · [2FA + tokens](https://pyfound.blogspot.com/2020/01/start-using-2fa-and-api-tokens-on-pypi.html) · [help/2FA](https://pypi.org/help/) · [Trusted Publishers](https://docs.pypi.org/trusted-publishers/)
 - npm: [unscoped publish](https://docs.npmjs.com/creating-and-publishing-unscoped-public-packages/) · [npm publish / 2FA / tokens](https://docs.npmjs.com/cli/v11/commands/npm-publish/)
-- GitHub org: [create an organization](https://docs.github.com/en/organizations/collaborating-with-groups-in-organizations/creating-a-new-organization-from-scratch)
-- GCP: [Startups program benefits/tiers](https://cloud.google.com/startup/benefits) · [apply](https://cloud.google.com/startup)
+- GitHub: [create a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-new-repository) · [transferring a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/transferring-a-repository) (lossless, auto-redirects — for the personal-repo→org move later)
+- GCP (reference only — ingest-cloud lane; founder already has credits): [Startups program benefits/tiers](https://cloud.google.com/startup/benefits) · [apply](https://cloud.google.com/startup)
 - AWS Open Data: [Sponsorship Program](https://aws.amazon.com/opendata/open-data-sponsorship-program/) · [application](https://application.opendata.aws/)

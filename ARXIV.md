@@ -1,5 +1,7 @@
 # ARXIV — A literature domain for Provenir (arXiv → markdown, images by hash)
 
+> **Name note:** "Provenir" is a **provisional working placeholder** (the brand is re-opened and TBD — see [`DECISIONS.md`](./DECISIONS.md) F3). This product is now **multi-domain** (biology beachhead **+** this literature/arXiv domain), so the final name must be **domain-neutral**; the `.bio` domain, any `provenir-bio` org/`-bio` package suffix, and `provenir`-derived identifiers are all provisional and name-independent — every decision in this doc turns on architecture and source licensing, not on the name.
+
 **Question under test:** Should converting the whole of arXiv to markdown — with every figure stored
 content-addressed by hash, agents reading cheap markdown by default and fetching an image only when
 needed — be **the same as Provenir or a separate thing**, and **what would it cost to host**?

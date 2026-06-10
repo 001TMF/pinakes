@@ -1,10 +1,23 @@
+> ⚠️ **PARTIALLY SUPERSEDED — historical product spec.** This PRD predates several founder decisions. **`DECISIONS.md` (F1–F11, X1–X9) is authoritative;** where this doc conflicts, DECISIONS.md and the items below win. Specifically:
+>
+> - **Name/brand → TBD, domain-neutral.** "Operon" is dead; "**Provenir**" is a *provisional placeholder only* and may change. Treat everything name-derived as provisional and non-final: the `.bio` TLD, any `*-bio` GitHub org, the `-bio` package suffix, the API-key env var, and the key prefix. Do not read the "name lockup" line or `operon.bio` / `operon-bio` references below as final.
+> - **Scope → multi-domain, not "biological data only."** Provenir is a **deterministic data layer for AI agents across domains.** Biology is the *beachhead* (~60 connector sources behind the frozen Connector contract); **literature** is a second domain (arXiv → markdown + content-addressed figures) with its own `literature.PaperRecord` type — NOT the biology connector contract. One engine → 3 surfaces (CLI, MCP, REST; one IDL) → 2 domains. Read "biological data / bio databases" framing below as "the biology beachhead."
+> - **Stack → all-GCP + Cloudflare; NO Supabase.** Use GCP **Cloud SQL (Postgres)** for the metadata DB, **Firebase Auth or in-house** for the human dashboard, and **in-house machine API-key auth** (the primary auth). Ignore every "Supabase Auth / Supabase Postgres" recommendation below (§8.3, §14.3, §14.4). **No Stripe until monetization (Stage 4)** — early-Stripe framing is stale.
+> - **Hosting + arXiv ingestion → a separate "ingest-cloud" agent,** NOT the core/build agent. The founder already has a GCP account with credits. See `WORK_DESIGNATION.md`. Any text implying the core/build agent (or "Claude") provisions cloud/hosting/ingest is stale.
+> - **GitHub → the founder's PERSONAL account** (no org yet; transfer to an org later if it grows). Any "create the operon-bio / provenir-bio org" instruction is stale → personal repo.
+> - **First connector wave → 5 sources: NCBI Virus + PDB + AlphaFold + Ensembl + UniProt** (viral Ebola demo + structural L3 byte-identical proof + genomics cross-identifier). The "Wave 0 = Ensembl + UniProt + PubChem (3)" set below (§7.5, §19) is superseded → use the 5.
+>
+> Doctrine is unchanged and still holds: contract-freeze before fan-out; author ≠ verifier for correctness-critical code; complete-or-fail-loudly; snapshot-pinned reproducibility; manifest + `verify()`; per-source LicensePosture gate; agent-only traffic is not a redistribution basis (`REHOSTING.md`). The body below is retained as historical context; only the items above and `DECISIONS.md` reflect current truth.
+
+---
+
 # Operon — Product Requirements Document
 
 **Deterministic biological data for agents — CLI · MCP · API**
 
 **Version 0.3 · Draft for build · Confidential**
 
-**Name lockup:** brand **Operon** · domain **operon.bio** · command `operon` · package `operon-bio` · positioning *"the data layer for agentic science."*
+**Name lockup:** ⚠️ *superseded — see banner.* The brand/domain/command/package are **TBD and domain-neutral**; "Operon" is retired and "Provenir" is only a provisional placeholder. Positioning is now *"the deterministic data layer for AI agents"* (multi-domain, not bio-only).
 
 > **Scope.** Defines the product, the machine-first (headless) access model, the plan to make all 60 target datasets reachable, the migration pipeline, the backend architecture, hosting and its real cost, the API and rate-limiting design, security, licensing, the web/account surface, pricing, the moat/distribution/bootstrapping strategy, and what makes Operon agent-first.
 >
@@ -28,7 +41,7 @@ Full review traceability is in Appendix D.
 
 ## 1. Overview, goals & non-goals
 
-Operon is a **deterministic retrieval layer** that lets agents and pipelines query the world's major biological databases through one interface and get the same correct, reproducible result, with a provenance manifest. It ships as three surfaces over one engine — a **CLI**, an **MCP server**, and a **REST API** — and is explicitly **headless**: there is no interactive web data portal for humans to click through.
+Operon is a **deterministic retrieval layer for AI agents across domains** that lets agents and pipelines query through one interface and get the same correct, reproducible result, with a provenance manifest. ⚠️ *Per the banner, scope is multi-domain:* **biology is the beachhead** (the world's major biological databases, described throughout this doc), and **literature** is a second domain (arXiv → markdown + content-addressed figures, with its own `PaperRecord` type, not the biology connector contract). It ships as three surfaces over one engine — a **CLI**, an **MCP server**, and a **REST API** — and is explicitly **headless**: there is no interactive web data portal for humans to click through.
 
 ### 1.1 Goals
 
@@ -217,7 +230,7 @@ Graph/KG sources (OpenTargets GraphQL, Monarch, STRING, PrimeKG), SOMA/TileDB si
 
 | Wave | Sources | Why grouped | Target |
 |---|---|---|---|
-| 0 | Framework plus 3 reference connectors (Ensembl, UniProt, PubChem) | Validate spec, pipeline, governor, manifest on clean REST sources | L2–L3 |
+| 0 | ⚠️ *Superseded — see banner.* Framework plus the **5-connector first wave: NCBI Virus + PDB + AlphaFold + Ensembl + UniProt** (was "Ensembl, UniProt, PubChem") | Validate spec, pipeline, governor, manifest; deliver the viral Ebola demo + structural L3 byte-identical proof + genomics cross-identifier | L2–L3 |
 | 1 | REST genomics/structures/drugs (NCBI, PDB, AlphaFold, ChEMBL, OpenFDA, ClinicalTrials, cBioPortal) | Shared retrieval pattern | L1 → L2 |
 | 2 | Bulk-file and ontology (GTEx, DepMap, Reactome, GO, HPO, MSigDB, JASPAR) | Parsing-heavy; snapshot-friendly; license-checked | L1 → L3 |
 | 3 | Graph / KG (OpenTargets, Monarch, STRING, PrimeKG, HPA) | Plugin code, not config | L1 → L2 |
@@ -268,7 +281,7 @@ Graph/KG sources (OpenTargets GraphQL, Monarch, STRING, PrimeKG), SOMA/TileDB si
 |---|---|
 | Core engine plus CLI | **Go** — single static binary, strong concurrency for the governor. Engine is a shared library; the hosted API and the CLI both link it. |
 | Connectors | Declarative YAML plus typed Go plugins; Python workers for heavy parsing, emitting canonical Arrow/NDJSON across a clean serialization boundary. |
-| Metadata DB | Postgres (Neon/Aurora, or Supabase Postgres — §14) — accounts, keys, connector registry, manifest index, billing, identifier graph. |
+| Metadata DB | ⚠️ *Per banner: use **GCP Cloud SQL (Postgres)**.* (Original text read "Postgres (Neon/Aurora, or Supabase Postgres)"; Supabase is dropped.) Holds accounts, keys, connector registry, manifest index, billing, identifier graph. |
 | Object storage | Cloudflare R2 (egress-free) for cache/snapshots/binaries; S3 mirror for AWS-Open-Data locality. |
 | Search / columnar | Typesense/OpenSearch for metadata text; DuckDB plus Parquet on object storage for analytical slices. |
 | Cache / counters | Redis / Cloudflare KV for hot metadata plus rate-limit token buckets. |
@@ -420,7 +433,7 @@ Pooling one shared NCBI/EBI key plus IP across all tenants creates a shared-ban 
 
 - Auto-update defaults OFF for the MCP server; MCP config pins by digest; releases use staged rollout plus a published revocation mechanism.
 - Keyless (Sigstore) or HSM-backed signing, SBOM per release, SLSA build L3, reproducible builds, and a documented key-rotation/compromise runbook.
-- Reserve package names across PyPI/Homebrew/npm (`operon-bio` and variants); pin transitive deps; publish one canonical install source with checksums.
+- Reserve package names across PyPI/Homebrew/npm (⚠️ *name TBD per banner — `operon-bio` is dead and the `-bio` suffix is provisional; reserve under the final domain-neutral name once chosen*); pin transitive deps; publish one canonical install source with checksums.
 
 ### 12.7 Threat model additions
 
@@ -458,7 +471,7 @@ The website is purely for humans — agents use the MCP server and machine catal
 
 ### 14.1 The landing page
 
-A single static site on Cloudflare Pages (free). Sections: hero plus the determinism promise; install commands above the fold; a three-command quickstart that returns a real result plus manifest; links to the public catalog, pricing, sign-up, and status. The design is deliberately **anti-"vibe-coded"**: editorial serif (Times New Roman), near-monochrome, no gradients, no emoji, no identical feature-card grid, real working commands, proper meta tags, and a real custom domain (operon.bio) — never a `*.pages.dev` subdomain. Scaffolded in `index.html`.
+A single static site on Cloudflare Pages (free). Sections: hero plus the determinism promise; install commands above the fold; a three-command quickstart that returns a real result plus manifest; links to the public catalog, pricing, sign-up, and status. The design is deliberately **anti-"vibe-coded"**: near-monochrome, **no Times New Roman** (use the system sans stack per the Build Handoff design system, which is the visual-design authority), no gradients, no emoji, no identical feature-card grid, real working commands, proper meta tags, and a real custom domain (TBD/domain-neutral; not `operon.bio`) — never a `*.pages.dev` subdomain. Scaffolded in `index.html`.
 
 ### 14.2 Accounts — deferred until there is something to gate
 
@@ -466,13 +479,13 @@ For the OSS v0 proxying public data, there is nothing to meter or bill, so it la
 
 ### 14.3 Auth — two different auths
 
-- **Human dashboard login** (a person managing keys/usage/billing) → **Supabase Auth** (or Firebase/Clerk) handles email, OAuth, magic links. Supabase Postgres can double as the accounts/metadata DB.
-- **Machine auth** (the API key the CLI/MCP/agents send) → built in-house: generate a key, store a hash in Postgres, validate in the API middleware. This is the primary auth, since agents are the main users, and is roughly fifty lines, not a framework.
-- **Billing** → Stripe (metered).
+- **Human dashboard login** (a person managing keys/usage/billing) → ⚠️ *Per banner: **Firebase Auth or in-house**, NOT Supabase Auth.* (Original text recommended "Supabase Auth"; dropped.) Handles email, OAuth, magic links. The accounts/metadata DB is **GCP Cloud SQL Postgres**, not Supabase Postgres.
+- **Machine auth** (the API key the CLI/MCP/agents send) → built in-house: generate a key, store a hash in Postgres, validate in the API middleware. This is the **primary auth**, since agents are the main users, and is roughly fifty lines, not a framework.
+- **Billing** → ⚠️ *Per banner: **no Stripe until monetization (Stage 4)**.* Stripe (metered) is the eventual choice but is deferred, not part of the early build.
 
 ### 14.4 The GCP-credit path
 
-The available Google Cloud credit funds the v0 cleanly: **Cloud Run** (API/MCP, scales to zero), **Cloud SQL** Postgres, a **Cloud Storage** bucket for two or three materialized sources, and **BigQuery** to prototype against public datasets (1 TB/month of queries free). At true v0 scale this is roughly $80–150/month, so the credit is roughly a year of runway. Keep heavy data-serving off Cloud Storage to the internet (GCP egress is about $0.12/GB) — move serving to egress-free R2 when traffic grows. Supabase's free tier covers auth without drawing down the credit; alternatively go all-GCP with Cloud SQL plus Firebase Auth.
+⚠️ *Per banner: hosting/provisioning is owned by the separate **ingest-cloud** agent (see `WORK_DESIGNATION.md`), not the core/build agent; the founder already has a GCP account with credits. The decision is **all-GCP** — Cloud SQL plus Firebase Auth (or in-house), **no Supabase**.* The available Google Cloud credit funds the v0 cleanly: **Cloud Run** (API/MCP, scales to zero), **Cloud SQL** Postgres, a **Cloud Storage** bucket for two or three materialized sources, and **BigQuery** to prototype against public datasets (1 TB/month of queries free). At true v0 scale this is roughly $80–150/month, so the credit is roughly a year of runway. Keep heavy data-serving off Cloud Storage to the internet (GCP egress is about $0.12/GB) — move serving to egress-free R2 when traffic grows. (Original text floated Supabase's free tier for auth; that option is dropped — go all-GCP with Cloud SQL plus Firebase Auth.)
 
 ---
 
@@ -548,7 +561,7 @@ Product-market signal is reachable for under $5,000 total. The scarce resource i
 | Phase | Goal | Scope | Depends on |
 |---|---|---|---|
 | **P0 — Foundations** | The factory plus the guarantees | Connector framework (config plus plugin), resolver, versioned identifier graph, governor with per-tenant fairness, manifest plus serialization spec, auth, edge plus R2, snapshot store with chunking/retention. | — |
-| **P1 — Reference plus API** | Prove the guarantee end-to-end | Wave-0 connectors at L2–L3; REST plus CLI plus MCP from one IDL; per-source JSON Schema; semantic-canary; public catalog plus landing page; BioRetrievalBench with documented ground-truth provenance. | P0 |
+| **P1 — Reference plus API** | Prove the guarantee end-to-end | Wave-0 connectors at L2–L3 (⚠️ *now the **5-source first wave**: NCBI Virus + PDB + AlphaFold + Ensembl + UniProt — see banner/§7.5*); REST plus CLI plus MCP from one IDL; per-source JSON Schema; semantic-canary; public catalog plus landing page; BioRetrievalBench with documented ground-truth provenance. | P0 |
 | **P2 — Breadth plus revenue** | All sources reachable; first paid usage | Waves 1–3 reachable (L1 or higher, honestly labeled); priority sources driven to L3; metering plus Free/Developer/Team tiers; partial-failure plus async jobs plus idempotency hardened; a minimal controlled-access pass-through plus one BYO-cloud design partner (the fundability proof point). | P1 |
 | **P3 — Enterprise plus depth** | The defensible motion | Controlled-access gating at scale; biosecurity content screening live; SSO/RBAC; SOC 2; continue L2 → L3 by usage. | P2 |
 

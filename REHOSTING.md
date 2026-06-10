@@ -1,5 +1,7 @@
 # REHOSTING — Can Provenir rehost these datasets on its own object storage and serve them?
 
+> **Note:** "Provenir" is a provisional working name (the project's name/brand is re-opened and TBD). This licensing analysis is entirely name-independent — every verdict turns on the source's own license, not on the product's name, domain, or branding.
+
 **Question under test:** May Provenir snapshot each public biological dataset onto its OWN object storage (Cloudflare R2 / AWS S3) and serve it to users and agents — in part to reduce load on the upstream providers?
 
 **Status:** Definitive synthesis over five verified license-bucket reports. Every claim below was verified against PRIMARY sources (actual license text + each provider's data-usage / redistribution page); citation URLs are inline. This supersedes any implicit "all listed open sources are rehostable" reading of `Operon_PRD.md` §13 / Appendix C.

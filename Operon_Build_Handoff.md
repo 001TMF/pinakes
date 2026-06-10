@@ -1,3 +1,15 @@
+> ⚠️ **PARTIALLY SUPERSEDED** — historical build handoff. Reconcile to `DECISIONS.md` (F1–F11, X1–X9) and `WORK_DESIGNATION.md`, which are authoritative where they conflict. Key changes since this was written:
+> - **Name/brand is RE-OPENED and must be DOMAIN-NEUTRAL.** "Operon" is gone; "Provenir" is a working placeholder only. Everything name-derived is PROVISIONAL and may change — the `.bio` TLD, any GitHub org slug, the package suffix, the API-key env var, and the key prefix. Final name is TBD by the founder. Never present any name/domain as final.
+> - **Scope is now a deterministic data layer for AI AGENTS across domains**, not "biological data" only. Two domains: **biology** (beachhead; ~60 connector sources behind the frozen Connector contract) and **literature** (arXiv → markdown + content-addressed figures; its own `PaperRecord` type, not the biology connector contract).
+> - **Stack is all-GCP + Cloudflare. NO Supabase.** Metadata DB = GCP Cloud SQL (Postgres); human dashboard auth = Firebase or in-house; machine API-key auth = in-house (the primary auth). **NO Stripe until monetization (Stage 4).**
+> - **Hosting + arXiv ingestion are owned by a separate "ingest-cloud" agent**, not the core/build agent. The founder already has a GCP account with credits. See `WORK_DESIGNATION.md`.
+> - **GitHub = the founder's PERSONAL account** (no org; transfer later if it grows).
+> - **First connector wave (Stage 1, depth-first) is 5 sources: NCBI Virus + PDB + AlphaFold + Ensembl + UniProt** — not "Ensembl + UniProt + PubChem/PDB" (3).
+>
+> The design system (§4), the hard invariants (§3), and the doctrine remain intact. Targeted fixes below; consult `DECISIONS.md` for anything not patched.
+
+---
+
 # Operon — Build Handoff
 
 **A single entry point for the engineering agent.** Read this first, then the canonical PRD. This document carries the name and lockup, the design system, the website spec, the tech stack, and the build order. Depth lives in `Operon_PRD.md`.
@@ -6,21 +18,21 @@
 
 ## 0. The name
 
-The product is **Operon**.
+> **SUPERSEDED — name is RE-OPENED and TBD.** "Operon" was the original pick; it is now retired. "Provenir" is a working placeholder only. The brand must be **domain-neutral** (the product is now multi-domain — biology + literature — so a bio-flavored name is wrong). Every value in the table below is **PROVISIONAL** and likely to change; treat nothing here as final. The final name will be chosen by the founder from collision-clean finalists. Do not register `.bio`, claim a `-bio` org/package, or hard-code `op_live_`/`OPERON_API_KEY` as if final.
 
-| Field | Value |
+| Field | Value (PROVISIONAL — placeholder only) |
 |---|---|
-| Brand | **Operon** |
-| Tagline | Deterministic biological data for agents. |
-| Positioning | The data layer for agentic science. |
-| Domain | **operon.bio** (confirm and register; `.bio` is open, about $6/year) |
-| CLI command | `operon` |
-| Package name | `operon-bio` (PyPI and npm; Homebrew formula `operon`) |
-| GitHub org | `operon-bio` |
-| API key prefix | `op_live_` |
-| Env var | `OPERON_API_KEY` |
+| Brand | "Provenir" (working placeholder; was **Operon**) — final TBD |
+| Tagline | Deterministic data for agents. (was "biological data") |
+| Positioning | The deterministic data layer for AI agents across domains. |
+| Domain | TBD/domain-neutral (the `.bio` TLD is name-derived and provisional — do NOT register) |
+| CLI command | TBD (was `operon`) |
+| Package name | TBD; the `-bio` suffix is provisional and may change |
+| GitHub | Founder's **personal account** (no org; transfer to an org later if it grows) |
+| API key prefix | provisional (was `op_live_`; truth references `prv_live_` — still name-derived, not final) |
+| Env var | provisional (was `OPERON_API_KEY`; `PROVENIR_API_KEY` is name-derived, not final) |
 
-Why the name: in genetics an operon is a cluster of genes accessed and regulated through a single control point — which is the product, dozens of databases behind one interface. (Verified clear of the AI/bio company collisions that ruled out "Mendel"; the bare `operon` PyPI slot is taken, hence the `operon-bio` package name while the command stays `operon`.)
+Original rationale (historical): in genetics an operon is a cluster of genes accessed and regulated through a single control point — which mirrored the product, dozens of databases behind one interface. This rationale no longer holds because the product now spans biology AND literature; a bio-flavored name is wrong and the name search was reopened on that basis.
 
 ---
 
@@ -40,7 +52,7 @@ If the PRD and this handoff ever disagree on *product behaviour*, the PRD wins. 
 
 ## 2. Product in one page
 
-Operon is a **deterministic retrieval layer** over the major biological databases (60 sources; see PRD Appendix C). Three surfaces, one engine:
+The product is a **deterministic data layer for AI agents across domains** (not biology-only). One engine → 3 surfaces (CLI, MCP, REST; one IDL) → 2 domains: **biology** (the beachhead — a deterministic retrieval layer over ~60 biological sources behind the frozen Connector contract; see PRD Appendix C) and **literature** (arXiv → markdown + content-addressed figures, with its own `PaperRecord` type, not the biology connector contract). Three surfaces, one engine:
 
 - **CLI** (`operon`) — a single signed Go binary.
 - **MCP server** (`operon mcp`) — the same engine exposed to agents as typed tools.
@@ -108,7 +120,7 @@ The accent appears only on: the wordmark square, terminal prompts, and an occasi
 
 ## 5. Website / pages spec
 
-Static site, hosted on **Cloudflare Pages**, custom domain **operon.bio** (never a `*.pages.dev` URL). Humans-only; no data browser. Build with plain static HTML or Astro/Next static export — but match the design system exactly.
+Static site, hosted on **Cloudflare Pages**, on the final custom domain (never a `*.pages.dev` URL). Humans-only; no data browser. Build with plain static HTML or Astro/Next static export — but match the design system exactly. *(The domain shown elsewhere as `operon.bio` is name-derived and provisional — see §0; the real domain is TBD and must be domain-neutral. Deployment is owned by the ingest-cloud agent — `WORK_DESIGNATION.md`.)*
 
 | Route | Status | Purpose / content |
 |---|---|---|
@@ -132,11 +144,11 @@ Landing copy is final in `index.html`. Reuse the exact palette and components on
 | Core engine + CLI | **Go** — single static binary; concurrency for the upstream governor. The engine is a shared library; the API and CLI both link it. |
 | MCP server | `operon mcp` — wraps the same engine. |
 | Connectors | Declarative YAML spec + typed Go plugin per source. Python workers only where heavy parsing needs it (emit canonical Arrow/NDJSON). |
-| Metadata DB | Postgres (Supabase Postgres is fine, and doubles as auth — §6.4). |
+| Metadata DB | **GCP Cloud SQL (Postgres). NO Supabase.** Auth is separate, not bundled with the DB — see §6.4. |
 | Object storage | Cloudflare R2 (egress-free) for cache, snapshots, binaries. |
 | Search / columnar | Typesense/OpenSearch for metadata; DuckDB + Parquet on object storage for analytical slices. |
 | Cache / counters | Redis (or Cloudflare KV) for hot metadata and rate-limit token buckets. |
-| Compute (bootstrap) | **GCP Cloud Run + Cloud SQL + Cloud Storage + BigQuery** on the existing $2K credit; migrate serving to R2 at scale (GCP egress is expensive). |
+| Compute (bootstrap) | **all-GCP + Cloudflare** — GCP Cloud Run + Cloud SQL + Cloud Storage + BigQuery on the founder's existing GCP credits; migrate serving to R2 at scale (GCP egress is expensive). Note: hosting/deployment is owned by the separate **ingest-cloud** agent, not the core/build agent (see `WORK_DESIGNATION.md`). |
 
 ### 6.2 Suggested repo (monorepo)
 
@@ -156,12 +168,12 @@ operon/
 ### 6.3 Build order (sequenced, no timelines)
 
 1. **Connector framework + manifest spec + snapshot store.** Define the YAML spec, the `Connector` Go interface (`Plan / Retrieve / Normalize / FilterSemantics`), and the manifest format (PRD §6, §7.1).
-2. **Three reference connectors** at L2–L3: Ensembl, UniProt, PubChem (clean REST sources).
+2. **First connector wave (Stage 1, depth-first): the 5 sources — NCBI Virus + PDB + AlphaFold + Ensembl + UniProt** (the viral Ebola demo + structural L3 byte-identical proof + genomics cross-identifier). *(Superseded: this previously named only three reference connectors — Ensembl, UniProt, PubChem; use the 5 per `DECISIONS.md`.)*
 3. **Resolver + determinism:** snapshot pinning, logical-record hashing, complete-or-fail with count reconciliation, `served_from` stamping.
-4. **CLI** over those three: `catalog`, `search`, `get`, `export`, `verify` (plus `estimate`, `resolve`, `jobs`).
+4. **CLI** over the first wave: `catalog`, `search`, `get`, `export`, `verify` (plus `estimate`, `resolve`, `jobs`).
 5. **MCP server** wrapping the same engine; publish per-source JSON Schema in the catalog.
 6. **Generate the public `/catalog`** (human page + `GET /v1/catalog`) from the specs.
-7. **Deploy the static site** (landing + docs already built) to Cloudflare Pages on operon.bio.
+7. **Deploy the static site** (landing + docs already built) to Cloudflare Pages on the final domain (TBD/domain-neutral; not `operon.bio`). *(Deployment is owned by the ingest-cloud agent — `WORK_DESIGNATION.md`.)*
 8. **BioRetrievalBench v0** + semantic canaries as the gate for flipping any source live.
 9. **Accounts, metering, tiers** — only when turning on the hosted/paid service (§6.4).
 
@@ -169,9 +181,9 @@ operon/
 
 The OSS v0 proxying public data needs **no accounts**. Add them only when issuing API keys / metering / billing:
 
-- **Human dashboard login** → Supabase Auth (or Firebase/Clerk).
-- **Machine auth** (the API key agents send) → build in-house: generate, store a hash in Postgres, validate in API middleware. Roughly fifty lines. This is the primary auth.
-- **Billing** → Stripe (metered).
+- **Human dashboard login** → **Firebase Auth or in-house. NO Supabase Auth.**
+- **Machine auth** (the API key agents send) → build in-house: generate, store a hash in **GCP Cloud SQL (Postgres)**, validate in API middleware. Roughly fifty lines. **This is the primary auth.**
+- **Billing** → **NO Stripe until monetization (Stage 4).** When that stage arrives, Stripe (metered) is the intended choice; do not wire it in early.
 
 ---
 
@@ -179,12 +191,12 @@ The OSS v0 proxying public data needs **no accounts**. Add them only when issuin
 
 The first build is done when all of these hold:
 
-- A user runs `operon get ensembl …` (or pdb/uniprot/pubchem) and receives a complete result plus a manifest.
+- A user runs `get ensembl …` (or ncbi-virus/pdb/alphafold/uniprot — the 5-source first wave) and receives a complete result plus a manifest. *(CLI command name is TBD/provisional — was `operon`.)*
 - `operon verify <manifest>` reproduces the exact normalized record set (hash match) against the pinned snapshot; a second run is byte-identical.
 - An L1 source's manifest is correctly flagged `reproducible: false`; an L3 source's is `true`.
 - A cache-miss that can't reconcile against an authoritative count fails or returns `best-effort` — never a false `complete`.
 - The MCP server exposes `catalog/search/get/export/verify`; an agent can fetch a source's JSON Schema and form a valid query without scraping.
-- `/` and `/docs` deploy on operon.bio with the design system intact (no neon, no gradients, no Times New Roman); code blocks have working copy buttons.
+- `/` and `/docs` deploy on the final domain (TBD/domain-neutral; not `operon.bio`) with the design system intact (no neon, no gradients, no Times New Roman); code blocks have working copy buttons.
 - CLI release is Sigstore-signed with an SBOM; auto-update defaults off.
 
 ---
@@ -198,4 +210,4 @@ From PRD §20 — resolve these with the founder first:
 3. **Beachhead domain** — genomics vs. structures for the first deep (L3) push. Recommend genomics; avoid single-cell (CZI's turf).
 4. **Catalog openness** — public (recommended, for discovery/SEO) vs. behind sign-up.
 5. **Copyleft handling** — counsel decision on whether normalized outputs including ChEMBL (CC-BY-SA) / gnomAD (ODbL) are "derivative," and the resulting isolation architecture.
-6. **Register now:** `operon.bio`, and the `operon-bio` handles on PyPI/npm and the `operon-bio` GitHub org, before someone else does.
+6. ~~**Register now:** `operon.bio`, and the `operon-bio` handles on PyPI/npm and the `operon-bio` GitHub org.~~ **SUPERSEDED — do NOT register anything name-derived yet.** The name/brand is reopened and TBD (must be domain-neutral); GitHub is the founder's personal account, not an org. Registering `.bio` / `-bio` handles / an `operon-bio` or `provenir-bio` org would lock in a name that is explicitly provisional. Defer all registration until the founder finalizes a collision-clean name.
