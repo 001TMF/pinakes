@@ -1,0 +1,31 @@
+# Build artifacts
+bin/
+dist/
+*.exe
+*.test
+*.out
+
+# Go
+vendor/
+
+# Env & secrets
+.env
+.env.*
+*.key
+*_API_KEY
+
+# Data: snapshots, cache, exports (never commit)
+snapshots/
+cache/
+exports/
+*.parquet
+*.cif
+*.fasta.gz
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Local Claude settings (per-machine, not shared)
+.claude/settings.local.json
