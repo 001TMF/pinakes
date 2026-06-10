@@ -19,9 +19,9 @@ One Go engine that gives AI agents **deterministic, verifiable** access to data 
 1. **Governor hardening** — write deterministic, BOUNDED tests using its `virtualclock` (token bucket, adaptive 429/Retry-After, per-tenant weighted-fair-queuing, circuit breaker) + a bounded stress test (fixed tenants/requests, virtual clock, completes fast). **LESSON FROM A PRIOR STALL: always `go test ./engine/governor/... -race -timeout 60s`; a test that exceeds the timeout is a *bug in the test* — never wait on real wall-clock or unbounded goroutines.**
 2. **Identifier graph** (`engine/idgraph`) — versioned, snapshot-aware, as-of resolution, hybrid authority + conflict surfacing.
 3. **Resolver + `verify()`** (`engine/resolver`) — complete-or-fail count reconciliation + manifest assembly; prove END-TO-END against a mock connector (query→complete→manifest→verify byte-identical; + failure cases: count mismatch fails, `latest`→reproducible:false, L1 never reproducible, multi-source partial).
-4. **Stage 1 connectors** (depth-first): NCBI Virus, PDB, AlphaFold, Ensembl, UniProt — worktree fan-out, each PAIRED with an independent adversarial verifier. Gate: PDB verifies byte-identical twice.
+4. **Stage 1 connectors** (depth-first, first wave = **10** per F4: NCBI Virus, NCBI E-utilities, PDB, AlphaFold, Ensembl, UniProt, PubChem, ClinVar, ChEMBL [copyleft-isolated], gnomAD [ODbL/proxy]) — prove the pattern + adversarial harness on the first 2–3, then worktree fan-out the rest, each PAIRED with an independent adversarial verifier. Gate: PDB verifies byte-identical twice.
 5. **Stage 2 surfaces**: CLI/MCP/REST from one IDL + parity test. (cli/mcp/api/idl are empty placeholders now.)
-6. Catalog gen, bench, canaries; then literature engine-wiring; then the later stages per roadmap.
+6. Catalog gen, bench, canaries (2b/2c) → Stage 3 breadth factory → Stage 4 hosted/revenue → Stage 5 enterprise/compliance → **Stage 6 (LAST): literature/arXiv domain** (full-corpus rehost; ingest-cloud agent does conversion+hosting, core does the record-type + engine wiring). **arXiv ships LAST — never before biology.**
 
 ## How to resume (do this)
 1. `export PATH="$PATH:/opt/homebrew/bin"` then `cd` repo; `go build ./... && go test ./... -race -count=1` to confirm green baseline.

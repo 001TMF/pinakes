@@ -171,10 +171,11 @@ surface.
 The engine runtime (resolver, snapshot store, Governor) does not exist yet — Provenir is at Stage 0,
 with only the frozen contract (`engine/contract/`) and the canonical serializer (`engine/canon/`) built
 ([`BUILD_ROADMAP.md`](./BUILD_ROADMAP.md)). The `literature` domain therefore **reuses the Stage-0
-snapshot store and the Stage-2 surfaces** and is sequenced **after the Stage-1 biology depth proof** so
-it does not dilute the founder's biology mandate. One exception worth flagging: because arXiv
-per-version immutability is the cleanest possible `verify()` demo, a thin slice of it could run **early,
-in parallel**, as a determinism showcase without waiting for the full biology stack.
+snapshot store and the Stage-2 surfaces** and is sequenced as **the FINAL stage (Stage 6), after ALL
+biology stages complete**, so it never dilutes the founder's biology mandate. There is **no early
+slice** — arXiv per-version immutability remains the cleanest possible `verify()` demo, but it is saved
+for last. (The ingest-cloud agent may prototype the converter + R2 backend in parallel earlier per
+[`WORK_DESIGNATION.md`](./WORK_DESIGNATION.md), but the literature domain ships last.)
 
 The buildable-now artifacts (this document, the `DECISIONS.md`/`BUILD_ROADMAP.md` entries, and the
 `literature/` skeleton) capture the decision and the design without touching any frozen path

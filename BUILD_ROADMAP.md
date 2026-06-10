@@ -32,6 +32,7 @@ The product's entire value is determinism-correctness. Two rules govern the whol
 | **3 Breadth connector factory** | **All remaining primary databases**, usage-prioritized, L1→L2→L3; biosecurity-fenced | **TeamCreate** (standing connector-factory + canary + bench teams) | Each PR passes bench + attack suite; dispatcher refuses biosecurity-deny-list sources until the IBBIS screening unit exists + passes pattern tests |
 | **4 Hosted service + revenue** | Accounts on **GCP Cloud SQL (Postgres)** with **Firebase Auth or in-house** for the human dashboard; **in-house machine API-key auth (the primary auth)**, metering, Free/Developer/Team tiers, partial-failure + async jobs + idempotency hardened. **NO Stripe until monetization** (this stage); no Supabase anywhere. | Workflow → background-agents | Tier limits enforced; metering events emitted; breakeven path live |
 | **5 Enterprise + compliance** | Controlled-access BYO-cloud gated pass-through; biosecurity content screening live; SSO/RBAC/SCIM; SOC 2; tamper-evident WORM audit log; continue L2→L3 by usage | TeamCreate + manual-human (counsel/auditor) | Controlled payload never in cache/log/manifest (code-enforced); SOC 2 control matrix attested |
+| **6 Literature domain (arXiv) — THE FINAL STAGE** | Whole-corpus arXiv → markdown + content-addressed figures as the `literature` domain (own `PaperRecord` type; reuses the engine spine + Stage-2 surfaces, **not** the biology connector contract). Full-corpus rehost, licenses secured (F11/X9). | core (record type + engine wiring) + **ingest-cloud agent** (conversion + hosting) | Built **last**, after every biology stage, so it never dilutes the biology mandate; `get(arxiv:ID)`/`asset(sha256)` verify byte-identical; per-paper attribution embedded |
 
 ## 3. All primary databases (the breadth target)
 
@@ -55,10 +56,11 @@ content-addressed figures (agents read cheap markdown, fetch an image by `sha256
 that **reuses the engine spine** (the Stage-0 content-addressed snapshot store, the manifest/`verify`
 service, the Governor, and the Stage-2 IDL→CLI/MCP/REST surfaces) but defines its own document-shaped
 record type. Decision, architecture, per-paper license posture, and cost model: [`ARXIV.md`](./ARXIV.md)
-(DECISIONS F11 / X9). **Sequencing:** after the Stage-1 biology depth proof (it depends on the Stage-0
-snapshot store + Stage-2 surfaces), so it does not dilute the biology mandate — except that a thin
-determinism-demo slice may run early in parallel, since arXiv per-version immutability is the cleanest
-possible `verify()` showcase.
+(DECISIONS F11 / X9). **Sequencing: the FINAL stage (Stage 6)** — built after **all** biology stages
+complete, so it never dilutes the biology mandate. No early slice. arXiv per-version immutability still
+makes it the cleanest possible `verify()` showcase — it's just saved for last. *(The ingest-cloud agent
+may prototype the converter + R2 backend in parallel earlier — see `WORK_DESIGNATION.md` — but the
+literature domain ships last.)*
 
 ## 4. What only YOU or counsel can supply (the real "gates")
 
