@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"strconv"
 
@@ -193,6 +194,13 @@ func normalizeEdge(e Edge) (Edge, error) {
 			return e, fmt.Errorf("%w: %s is empty", ErrInvalidEdge, f.name)
 		}
 	}
+	// Reject non-finite confidence FIRST: NaN/Inf would slip past the range check
+	// below (every comparison with NaN is false), then break the total-order sort
+	// and canon serialization downstream. This mirrors engine/canon's strict
+	// non-finite-float rejection.
+	if math.IsNaN(e.Confidence) || math.IsInf(e.Confidence, 0) {
+		return e, fmt.Errorf("%w: confidence must be finite, got %v", ErrInvalidEdge, e.Confidence)
+	}
 	if e.Confidence < 0 || e.Confidence > 1 {
 		return e, fmt.Errorf("%w: confidence %g out of [0,1]", ErrInvalidEdge, e.Confidence)
 	}
@@ -278,12 +286,23 @@ func (g *Graph) buildIndex() {
 // asOf is an ISO-8601 date; an empty asOf means "latest" — no temporal filtering,
 // which is NOT reproducible (the caller is responsible for flagging that). If the
 // pair's policy has AllowConflict=false, only the single winner is returned.
-func (g *Graph) Resolve(fromID, fromNamespace, toNamespace, asOf string) Resolution {
+//
+// A non-empty asOf that is not a valid ISO-8601 calendar date is a hard error: a
+// malformed date would otherwise mis-filter silently under lexicographic
+// comparison ("2024/01/01" sorts after "2024-12-31"), returning wrong mappings
+// with no signal. A no-match (unknown id / nothing valid as-of) is the empty
+// Resolution, not an error.
+func (g *Graph) Resolve(fromID, fromNamespace, toNamespace, asOf string) (Resolution, error) {
 	fromID, fromNamespace, toNamespace, asOf = nfc(fromID), nfc(fromNamespace), nfc(toNamespace), nfc(asOf)
+	if asOf != "" {
+		if err := validateDate(asOf); err != nil {
+			return Resolution{}, fmt.Errorf("as-of: %w", err)
+		}
+	}
 	p := Pair{From: fromNamespace, To: toNamespace}
 	idxs := g.index[p][fromID]
 	if len(idxs) == 0 {
-		return Resolution{}
+		return Resolution{}, nil
 	}
 	policy, ok := g.policies[p]
 	if !ok {
@@ -297,7 +316,7 @@ func (g *Graph) Resolve(fromID, fromNamespace, toNamespace, asOf string) Resolut
 		}
 	}
 	if len(matched) == 0 {
-		return Resolution{}
+		return Resolution{}, nil
 	}
 	sortByAuthority(matched, policy)
 	if !policy.AllowConflict {
@@ -317,7 +336,7 @@ func (g *Graph) Resolve(fromID, fromNamespace, toNamespace, asOf string) Resolut
 		}
 		distinct[e.ToID] = struct{}{}
 	}
-	return Resolution{Candidates: cands, ResolvedBy: matched[0].Source, Ambiguous: len(distinct) > 1}
+	return Resolution{Candidates: cands, ResolvedBy: matched[0].Source, Ambiguous: len(distinct) > 1}, nil
 }
 
 // edgeValidAsOf reports whether an edge's validity window contains asOf. An empty
@@ -429,7 +448,7 @@ func (g *Graph) canonical() canonGraph {
 			FromNamespace: e.FromNamespace, FromID: e.FromID,
 			ToNamespace: e.ToNamespace, ToID: e.ToID,
 			Source: e.Source, SourceVersion: e.SourceVersion,
-			Confidence: strconv.FormatFloat(e.Confidence, 'e', -1, 64),
+			Confidence: canonFloat(e.Confidence),
 			ValidFrom:  e.ValidFrom, ValidUntil: e.ValidUntil,
 		}
 	}
@@ -510,23 +529,97 @@ func Load(data []byte, wantVersion string) (*Graph, error) {
 // same logical string always has the same bytes.
 func nfc(s string) string { return norm.NFC.String(s) }
 
-// validateDate checks s is a canonical ISO-8601 calendar date "YYYY-MM-DD".
+// canonFloat formats a finite float exactly as engine/canon does: shortest 'e'
+// form with a normalized exponent (no '+', no leading zeros), so idgraph's
+// confidence encoding is byte-identical to canon's. Non-finite values are
+// rejected upstream at Build, so they never reach here.
+func canonFloat(f float64) string {
+	return normalizeExponent(strconv.FormatFloat(f, 'e', -1, 64))
+}
+
+// normalizeExponent strips the '+' sign and leading zeros from a strconv 'e'-form
+// exponent ("9e-01" -> "9e-1", "1e+02" -> "1e2", "3e+00" -> "3e0"), matching
+// canon.normalizeExponent byte-for-byte.
+func normalizeExponent(s string) string {
+	ei := -1
+	for i := 0; i < len(s); i++ {
+		if s[i] == 'e' {
+			ei = i
+			break
+		}
+	}
+	if ei < 0 {
+		return s
+	}
+	mantissa, exp := s[:ei], s[ei+1:]
+	neg := false
+	switch {
+	case len(exp) > 0 && exp[0] == '+':
+		exp = exp[1:]
+	case len(exp) > 0 && exp[0] == '-':
+		neg = true
+		exp = exp[1:]
+	}
+	i := 0
+	for i < len(exp)-1 && exp[i] == '0' {
+		i++
+	}
+	exp = exp[i:]
+	var b []byte
+	b = append(b, mantissa...)
+	b = append(b, 'e')
+	if neg && exp != "0" {
+		b = append(b, '-')
+	}
+	b = append(b, exp...)
+	return string(b)
+}
+
+// daysInMonth returns the number of days in the given month, accounting for leap
+// years (Gregorian: divisible by 4, except centuries not divisible by 400).
+func daysInMonth(year, month int) int {
+	switch month {
+	case 4, 6, 9, 11:
+		return 30
+	case 2:
+		if year%400 == 0 || (year%4 == 0 && year%100 != 0) {
+			return 29
+		}
+		return 28
+	default:
+		return 31
+	}
+}
+
+// validateDate checks s is a real ISO-8601 calendar date "YYYY-MM-DD" — including
+// month-specific day bounds and leap years, so impossible dates (2024-02-30,
+// 2023-02-29, 2024-04-31) are rejected, not just out-of-range ones.
 func validateDate(s string) error {
 	if len(s) != 10 || s[4] != '-' || s[7] != '-' {
 		return fmt.Errorf("%w: %q", ErrInvalidDate, s)
 	}
-	for i, c := range s {
+	for i := 0; i < len(s); i++ {
 		if i == 4 || i == 7 {
 			continue
 		}
-		if c < '0' || c > '9' {
+		if s[i] < '0' || s[i] > '9' {
 			return fmt.Errorf("%w: %q", ErrInvalidDate, s)
 		}
 	}
+	yr := atoi4(s[0:4])
 	mo := (int(s[5]-'0'))*10 + int(s[6]-'0')
 	da := (int(s[8]-'0'))*10 + int(s[9]-'0')
-	if mo < 1 || mo > 12 || da < 1 || da > 31 {
-		return fmt.Errorf("%w: %q", ErrInvalidDate, s)
+	if mo < 1 || mo > 12 {
+		return fmt.Errorf("%w: %q (month)", ErrInvalidDate, s)
+	}
+	if da < 1 || da > daysInMonth(yr, mo) {
+		return fmt.Errorf("%w: %q (day)", ErrInvalidDate, s)
 	}
 	return nil
+}
+
+// atoi4 parses exactly four ASCII digits (the year); callers have already
+// verified the digits.
+func atoi4(s string) int {
+	return int(s[0]-'0')*1000 + int(s[1]-'0')*100 + int(s[2]-'0')*10 + int(s[3]-'0')
 }
