@@ -3,6 +3,8 @@ package governor
 import (
 	"context"
 	"fmt"
+	"runtime"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -16,26 +18,23 @@ import (
 // rate budget is respected, all in a few hundred milliseconds of wall time under
 // -race. The bounded pump fails loudly the instant it stops making progress, so a
 // regression surfaces as a clear failure, never a hang.
+//
+// Rate is measured the FAITHFUL way — from dispatcher-stamped Permit.grantedAt
+// times (the rate the upstream sees in production), not the mock's CALL times,
+// which the discrete virtual-clock pump skews above the true grant rate under
+// load. uniprot is the exception: its mock self-caps successes at its hidden
+// trueRPS, so its observed peak is already skew-free.
 func TestGovernor_Stress(t *testing.T) {
 	const perTenant = 20
 
 	type srcCfg struct {
 		cfg     SourceConfig
 		trueRPS float64
-		// peakBound is a GROSS-RUNAWAY sanity bound on the mock's observed call rate
-		// (not the tight rate-budget proof). The mock measures CALL times, which the
-		// discrete virtual-clock pump skews above the true grant rate (calls granted
-		// across a >1s span can bunch into a sub-1s observed window). The tight,
-		// faithful per-window rate invariant is proven from dispatcher-stamped grant
-		// times in TestGovernor_NeverExceedsRateBudget; here we only assert the
-		// Governor is not wildly unbounded. (uniprot's mock self-caps successes at
-		// its hidden trueRPS, so its bound stays tight.)
-		peakBound int
 	}
 	srcs := map[string]srcCfg{
-		"ncbi":    {SourceConfig{SourceID: "ncbi", RPS: 3, Burst: 1}, 100000, 3 * (3 + 1)},
-		"ensembl": {SourceConfig{SourceID: "ensembl", RPS: 15, Burst: 5}, 100000, 3 * (15 + 5)},
-		"uniprot": {SourceConfig{SourceID: "uniprot", RPS: 0, Burst: 5}, 8, 8 + 1}, // unpublished; hidden ceiling 8, self-capped
+		"ncbi":    {SourceConfig{SourceID: "ncbi", RPS: 3, Burst: 1}, 100000},
+		"ensembl": {SourceConfig{SourceID: "ensembl", RPS: 15, Burst: 5}, 100000},
+		"uniprot": {SourceConfig{SourceID: "uniprot", RPS: 0, Burst: 5}, 8}, // unpublished; hidden ceiling 8
 	}
 	order := []string{"ncbi", "ensembl", "uniprot"}
 
@@ -55,6 +54,35 @@ func TestGovernor_Stress(t *testing.T) {
 	}
 	// Add 429 pressure on a PUBLISHED source too: a 1-second storm on ensembl.
 	mocks["ensembl"].programStorm(clk.Now(), time.Second)
+
+	// Per-source faithful grant timestamps (skew-free, dispatcher-stamped).
+	var gmu sync.Mutex
+	grantTimes := map[string][]time.Time{}
+	recordGrant := func(src string, ts time.Time) {
+		gmu.Lock()
+		grantTimes[src] = append(grantTimes[src], ts)
+		gmu.Unlock()
+	}
+	// worker drives one retrieval to completion, recording EVERY grant (including
+	// retries after a 429) so the faithful grant rate can be measured.
+	worker := func(src string, m *mockUpstream, opt AcquireOptions) workerOutcome {
+		for attempt := 1; ; attempt++ {
+			p, err := g.Acquire(context.Background(), src, 1, opt)
+			if err != nil {
+				return workerOutcome{served: servedError, err: err, attempts: attempt}
+			}
+			recordGrant(src, p.grantedAt)
+			o, ra := m.Call()
+			p.Report(o, ra)
+			if o == Success {
+				return workerOutcome{served: servedSuccess, attempts: attempt}
+			}
+			if attempt >= 2000 {
+				return workerOutcome{served: servedGaveUp, attempts: attempt}
+			}
+			runtime.Gosched()
+		}
+	}
 
 	tenants := []struct {
 		id   string
@@ -80,7 +108,7 @@ func TestGovernor_Stress(t *testing.T) {
 			o := idx
 			m := mocks[src]
 			go func() {
-				outcomes[o] = runWorker(context.Background(), g, m, src, opt, 2000)
+				outcomes[o] = worker(src, m, opt)
 				atomic.AddInt64(&finished, 1)
 			}()
 			idx++
@@ -97,19 +125,32 @@ func TestGovernor_Stress(t *testing.T) {
 		}
 	}
 
-	// Every source's GLOBAL rate budget (across ALL tenants) was respected.
-	for name, s := range srcs {
-		calls, successes, throttles, failures, peak := mocks[name].counts()
+	// Faithful per-source GLOBAL rate budget (across ALL tenants), measured from
+	// grant times: a published source can never grant more than rps+burst in any
+	// 1s window — a hard token-bucket invariant, so this is deterministic.
+	faithfulBound := map[string]int{"ncbi": 3 + 1, "ensembl": 15 + 5}
+	for name, bound := range faithfulBound {
+		gmu.Lock()
+		times := append([]time.Time(nil), grantTimes[name]...)
+		gmu.Unlock()
+		if peak := peakPerWindow(times, time.Second); peak > bound {
+			t.Fatalf("source %s: GLOBAL grant-rate budget exceeded — %d grants/s > rps+burst (%d)", name, peak, bound)
+		}
+	}
+	// uniprot's mock self-caps successes at its hidden ceiling (8), so its observed
+	// peak is already skew-free.
+	if _, _, _, _, peak := mocks["uniprot"].counts(); peak > 8+1 {
+		t.Fatalf("uniprot: global rate exceeded its hidden ceiling — peak %d > 9", peak)
+	}
+
+	for name := range srcs {
+		_, successes, _, failures, _ := mocks[name].counts()
 		if failures != 0 {
 			t.Fatalf("source %s: no outages were programmed, but saw %d hard failures", name, failures)
 		}
 		if successes == 0 {
-			t.Fatalf("source %s: expected successful calls, got 0 (calls=%d)", name, calls)
+			t.Fatalf("source %s: expected successful calls, got 0", name)
 		}
-		if peak > s.peakBound {
-			t.Fatalf("source %s: GLOBAL rate budget exceeded — peak %d calls/s > bound %d", name, peak, s.peakBound)
-		}
-		_ = throttles
 	}
 	// The storm source and the unpublished source must each have thrown 429s.
 	if _, _, thr, _, _ := mocks["ensembl"].counts(); thr == 0 {
@@ -120,8 +161,11 @@ func TestGovernor_Stress(t *testing.T) {
 	}
 	if testing.Verbose() {
 		for _, name := range order {
-			c, s, thr, f, peak := mocks[name].counts()
-			fmt.Printf("  %-8s calls=%-4d ok=%-4d 429=%-4d fail=%-2d peak=%d\n", name, c, s, thr, f, peak)
+			c, s, thr, f, mpeak := mocks[name].counts()
+			gmu.Lock()
+			gp := peakPerWindow(grantTimes[name], time.Second)
+			gmu.Unlock()
+			fmt.Printf("  %-8s calls=%-4d ok=%-4d 429=%-4d fail=%-2d grant-peak=%d mock-peak=%d\n", name, c, s, thr, f, gp, mpeak)
 		}
 	}
 }

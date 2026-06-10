@@ -81,15 +81,18 @@ func pump(t *testing.T, clk *virtualClock, done func() bool, maxVirtual time.Dur
 			t.Fatalf("pump: exceeded virtual-time ceiling %v at step %d without completing — this is a stall bug, not a slow test", maxVirtual, step)
 		}
 		if dl, ok := clk.nextDeadline(); ok {
+			// A dispatcher is waiting on a future deadline: jump straight to it.
 			adv := dl.Sub(clk.Now())
 			if adv <= 0 {
 				adv = time.Microsecond
 			}
 			clk.Advance(adv)
-		} else {
-			// No timer armed this instant; advance a hair and re-evaluate.
-			clk.Advance(time.Millisecond)
 		}
+		// No armed timer: do NOT advance virtual time — there is nothing to fire, so
+		// advancing would only inflate virtual time toward the ceiling while we wait
+		// (under load) for in-flight workers to report. Just loop and yield again; a
+		// dispatcher with pending work always arms a timer, so a real deadline
+		// reappears, while a genuine stall is still caught by the step cap below.
 	}
 	t.Fatalf("pump: exceeded %d steps without completing — this is a stall bug, not a slow test", maxSteps)
 }
