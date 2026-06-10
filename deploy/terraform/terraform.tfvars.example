@@ -1,0 +1,22 @@
+# Copy to terraform.tfvars and fill in. Do NOT commit terraform.tfvars.
+# Secrets are passed via environment instead of this file:
+#   export TF_VAR_db_password=...        # Cloud SQL app-user password
+#   export CLOUDFLARE_API_TOKEN=...      # R2 + Pages edit token
+
+project_id            = "REPLACE_WITH_GCP_PROJECT_ID"
+region                = "us-east1"
+environment           = "prod"
+
+cloudflare_account_id = "REPLACE_WITH_CLOUDFLARE_ACCOUNT_ID"
+r2_location           = "ENAM"
+site_domain           = "pinakes.ai"
+
+# Optional — defaults to project_id (Firebase in the same GCP project):
+# firebase_project_id = "REPLACE_WITH_FIREBASE_PROJECT_ID"
+
+# Cloud SQL sizing (v0 defaults are fine):
+# db_tier = "db-g1-small"
+
+# Until core's api/ binary ships, leave api_image at its hello-world default
+# (the service stays at min 0 instances = no idle cost):
+# api_image = "us-east1-docker.pkg.dev/REPLACE_WITH_GCP_PROJECT_ID/pinakes/api:latest"
