@@ -445,19 +445,42 @@ func (sb *sourceBudget) nextWait() (time.Duration, bool) {
 		// Re-evaluate when the open window may transition to half-open.
 		return sb.cfg.Breaker.OpenFor, true
 	}
-	// Soonest time the bucket can satisfy the smallest pending head weight.
-	minWeight := -1.0
+	// Soonest time the bucket can satisfy the smallest DISPATCHABLE pending head.
+	// This must mirror pickNext's admission rule, not just the token weight: a
+	// free (non-reserve-drawing) head is gated until tokens exceed the reserved
+	// slice, so waking merely when `weight` tokens exist would busy-spin —
+	// pickNext would refuse the grant and nextWait would immediately re-arm a
+	// ~0 timer. We therefore require a free head to wait until the bucket holds
+	// reserve + weight tokens, so the grant both clears the reserve gate and
+	// leaves the reserved slice intact (free is served only from the unreserved
+	// remainder, PRD 9.5). The threshold is clamped to capacity so an
+	// over-large reserve can never make the wait unsatisfiable.
+	reserve := sb.cfg.ReserveFraction * sb.bucket.capacity
+	need := -1.0
 	for _, t := range sb.tenants {
-		if h := sb.queues[t].head(); h != nil {
-			if minWeight < 0 || h.weight < minWeight {
-				minWeight = h.weight
+		q := sb.queues[t]
+		h := q.head()
+		if h == nil {
+			continue
+		}
+		req := h.weight
+		if reserve > 0 && !q.tier.drawsReserve() {
+			gated := reserve + h.weight
+			if gated > sb.bucket.capacity {
+				gated = sb.bucket.capacity
+			}
+			if gated > req {
+				req = gated
 			}
 		}
+		if need < 0 || req < need {
+			need = req
+		}
 	}
-	if minWeight < 0 {
+	if need < 0 {
 		return 0, false
 	}
-	return sb.bucket.wait(now, minWeight), true
+	return sb.bucket.wait(now, need), true
 }
 
 // rebuildTenants refreshes the sorted active-tenant slice. Sorting makes the
@@ -525,16 +548,21 @@ func (sb *sourceBudget) snapshot() SourceStats {
 	now := sb.clk.Now()
 	cooling, rem := sb.adapt.coolingDown(now)
 	sb.bucket.refill(now)
+	queued := 0
+	for _, q := range sb.queues {
+		queued += len(q.interactive) + len(q.batch)
+	}
 	return SourceStats{
-		SourceID:      sb.cfg.SourceID,
-		EffectiveRPS:  sb.adapt.rate(),
-		BucketTokens:  sb.bucket.tokens,
-		BreakerOpen:   sb.breaker.isOpen(),
-		BreakerState:  sb.breaker.state.String(),
-		CoolingDown:   cooling,
-		CooldownLeft:  rem,
-		QueuedTenants: len(sb.tenants),
-		TotalInflight: sb.totalInflight,
+		SourceID:       sb.cfg.SourceID,
+		EffectiveRPS:   sb.adapt.rate(),
+		BucketTokens:   sb.bucket.tokens,
+		BreakerOpen:    sb.breaker.isOpen(),
+		BreakerState:   sb.breaker.state.String(),
+		CoolingDown:    cooling,
+		CooldownLeft:   rem,
+		QueuedTenants:  len(sb.tenants),
+		QueuedRequests: queued,
+		TotalInflight:  sb.totalInflight,
 	}
 }
 

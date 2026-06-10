@@ -224,7 +224,11 @@ type SourceStats struct {
 	CoolingDown   bool
 	CooldownLeft  time.Duration
 	QueuedTenants int
-	TotalInflight float64
+	// QueuedRequests is the total number of admission requests waiting across all
+	// tenants for this source (queue depth). It is operational telemetry for
+	// backpressure and also lets tests await a settled queue deterministically.
+	QueuedRequests int
+	TotalInflight  float64
 }
 
 // Stats returns a snapshot for sourceID, or ok=false if unknown.
