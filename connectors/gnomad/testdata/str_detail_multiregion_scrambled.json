@@ -1,0 +1,35 @@
+{
+  "data": {
+    "short_tandem_repeat": {
+      "id": "ABCD3",
+      "gene": {
+        "ensembl_id": "ENSG00000117528",
+        "symbol": "ABCD3",
+        "region": "5'-UTR"
+      },
+      "reference_repeat_unit": "GCC",
+      "main_reference_region": {
+        "reference_genome": "GRCh38",
+        "chrom": "1",
+        "start": 94418421,
+        "stop": 94418442
+      },
+      "reference_regions": [
+        {
+          "reference_genome": "GRCh37",
+          "chrom": "1",
+          "start": 94883977,
+          "stop": 94883998
+        },
+        {
+          "reference_genome": "GRCh38",
+          "chrom": "1",
+          "start": 94418421,
+          "stop": 94418442
+        }
+      ],
+      "stripy_id": "ABCD3",
+      "strchive_id": "OPDM_ABCD3"
+    }
+  }
+}

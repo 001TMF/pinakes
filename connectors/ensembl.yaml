@@ -1,8 +1,16 @@
 # connectors/ensembl.yaml — the declarative part of the Ensembl connector.
-# Mirrors the PRD section 7.1 example. The typed plugin (ensembl_plugin.go,
-# authored in Stage 1) implements contract.Connector for query/retrieval/
-# semantics. This file deserializes into connectors.Spec and must pass
-# Spec.Validate().
+# Mirrors the PRD section 7.1 example. The typed plugin (connectors/ensembl/
+# ensembl.go) implements contract.Connector for query/retrieval/semantics. This
+# file deserializes into connectors.Spec and must pass Spec.Validate().
+#
+# Ensembl REST (rest.ensembl.org) is lookup-oriented: NO /search, NO total field,
+# NO count header. The authoritative total is DERIVED (len of the deduped +
+# id-sorted /overlap/region array, or len(ids) for get/resolve). SourceVersion is
+# the integer release from /info/data {"releases":[N]}. The load-bearing deviation
+# from PDB: Ensembl raw JSON is NOT byte-stable (Perl/Catalyst hash randomization
+# returns the same record with different key order every request), so the plugin
+# CANONICALIZES each lookup body (decode -> sorted-key re-serialize) before storing
+# it as RawRecord.Raw. /overlap/region has a hard 5 Mb window cap, enforced at Plan.
 id: ensembl
 domain: genomics
 maturity: L2
@@ -10,7 +18,7 @@ endpoints:
   rest: https://rest.ensembl.org
 auth: none
 upstream_limit:
-  rps: 15
+  rps: 15            # 55000/hour ~= 15.3/s sustained; kept conservative.
   burst: 20
   on_429: backoff
 identifiers:
@@ -19,18 +27,19 @@ identifiers:
   - hgnc
   - refseq
 license:
-  spdx: Apache-2.0
-  redistribute: true
-  snapshot: true
+  spdx: Apache-2.0   # data is "no restrictions" (CC0-equivalent); Apache-2.0 covers code & matches the stub.
+  redistribute: true # copyleft:false + redistribute:true => HostServe => materializable.
+  snapshot: true     # no attribution required (Apache-2.0 does not trip requiresAttribution).
   copyleft: false
 pagination:
-  style: page
-  reconcile_count: true
+  style: page              # region-window walk; "page" is the closest ParsePaginationStyle value.
+  reconcile_count: true    # total = len(deduped + id-sorted overlap list); reconciled vs fetched.
+  page_size: 1000          # POST /lookup/id batch size for per-entry hydration.
 outputs:
   - parquet
   - json
   - fasta
 manifest:
-  source_version_field: release
+  source_version_field: release   # integer from /info/data {"releases":[N]}.
   hash: sha256
-plugin: connectors/ensembl_plugin.go
+plugin: connectors/ensembl/ensembl.go

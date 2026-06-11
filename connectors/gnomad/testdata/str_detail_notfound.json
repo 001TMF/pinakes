@@ -1,0 +1,10 @@
+{
+  "errors": [
+    {
+      "message": "Tandem repeat not found"
+    }
+  ],
+  "data": {
+    "short_tandem_repeat": null
+  }
+}

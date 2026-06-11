@@ -1,0 +1,1 @@
+{"header":{"type":"esearch","version":"0.3"},"esearchresult":{"count":"2","retmax":"1","retstart":"1","idlist":["14"],"translationset":[],"translationstack":[{"term":"HFE[gene]","field":"gene","count":"2","explode":"N"},"GROUP"],"querytranslation":"HFE[gene]"}}

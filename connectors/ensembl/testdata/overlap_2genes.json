@@ -1,0 +1,4 @@
+[
+  {"id":"ENSG00000157764","external_name":"BRAF","feature_type":"gene","biotype":"protein_coding","seq_region_name":"7","start":140719327,"end":140925199,"strand":-1},
+  {"id":"ENSG00000139618","external_name":"BRCA2","feature_type":"gene","biotype":"protein_coding","seq_region_name":"13","start":32315086,"end":32400268,"strand":1}
+]

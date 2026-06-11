@@ -1,0 +1,30 @@
+id: clinvar
+domain: variants
+maturity: L2
+endpoints:
+  eutils: https://eutils.ncbi.nlm.nih.gov   # esearch/efetch (https — passes Validate)
+  ftp: https://ftp.ncbi.nlm.nih.gov         # release-header read for SourceVersion (https-fronted)
+auth: none                                  # api_key optional (raises 3->10 rps); not required
+upstream_limit:
+  rps: 3                                     # 3 without api_key; raise to 10 if a key is wired
+  burst: 5
+  on_429: backoff                            # honor Retry-After
+identifiers:
+  - clinvar_vcv                              # VCV accession, e.g. VCV004851990
+  - clinvar_variationid                      # integer VariationID, e.g. 4851990
+license:
+  spdx: CC0-1.0                              # NCBI data = US-Gov public domain; no attribution
+  redistribute: true
+  snapshot: true
+  copyleft: false                            # copyleft:false + redistribute:true => HostServe
+pagination:
+  style: offset                              # retstart/retmax over the esearch id list
+  reconcile_count: true                      # esearchresult.count is the authoritative total
+  page_size: 500                             # ids per esearch page
+outputs:
+  - json
+  - xml                                      # VCV XML is the native record form
+manifest:
+  source_version_field: release              # the ClinVar ReleaseDate (e.g. 2026-05-30)
+  hash: sha256
+plugin: connectors/clinvar/clinvar.go
