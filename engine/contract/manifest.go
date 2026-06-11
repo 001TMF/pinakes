@@ -167,7 +167,11 @@ func DefaultSerializerCodec(serializerVersion string) SerializerCodec {
 // It returns the value it set so callers can assert on it. This is the single
 // authority for the reproducible flag; do not set Manifest.Reproducible directly.
 func (m *Manifest) SetReproducible() bool {
-	repro := m.ServedFrom.DeterminismClaimable() && m.Completeness.IsComplete() && len(m.Sources) > 0
+	// Reconciled() (not IsComplete()) is deliberate hardening: a Complete state whose
+	// reconciled count does not equal its authoritative count must never claim
+	// reproducibility. This is a no-op for valid NewComplete-built manifests (count
+	// already == authoritative) and only defends against hand-built/tampered states.
+	repro := m.ServedFrom.DeterminismClaimable() && m.Completeness.Reconciled() && len(m.Sources) > 0
 	for _, s := range m.Sources {
 		if !s.Maturity.DeterminismClaimable() { // L0/L1 can never be reproducible
 			repro = false

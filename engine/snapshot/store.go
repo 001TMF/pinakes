@@ -34,12 +34,23 @@ const servedFromPrefix = "snapshot@"
 
 // Store is a content-addressed, versioned snapshot store over a Backend. The
 // zero value is not usable; construct it with NewStore.
+//
+// CONCURRENCY INVARIANT: a single *Store is safe for concurrent use by many
+// goroutines (its mutex serializes writes, GC, and version-index mutations). It
+// is NOT safe to operate TWO *Store instances over the same root concurrently:
+// the mutex is per-instance, so two Stores racing load-modify-save on the version
+// index (versions.json) can lose a write (last-writer-wins), making an otherwise-
+// successful WriteSnapshot unreachable. Use exactly one *Store per root per
+// process. Coordinating multiple processes over a shared root would require an
+// external/file lock around the version-index update — deferred until a multi-
+// writer deployment exists (the content chunks are immutable and content-
+// addressed, so only the small mutable index needs that coordination).
 type Store struct {
 	root    string
 	backend Backend
 	cfg     ChunkerConfig
 
-	mu sync.Mutex // serializes writes, GC, and version-index mutations
+	mu sync.Mutex // serializes writes, GC, and version-index mutations (per-instance)
 }
 
 // NewStore opens (creating directories as needed) a filesystem-backed store
@@ -225,9 +236,18 @@ func (s *Store) Resolve(ref string, st *OpStats) (Snapshot, error) {
 		return s.ResolveLatest(st)
 	}
 
+	// Hold the mutex THROUGH the resolveEntry() manifest fetch so a concurrent GC
+	// cannot delete the manifest object between the index read and the fetch (a
+	// TOCTOU that would surface as a confusing ErrNotFound for a version the index
+	// still listed). This serializes reads behind the store mutex, which is fine for
+	// the fast FS backend; a future high-latency backend may instead warrant a
+	// non-blocking re-validate-after-fetch so a slow Get does not stall writers.
+	// (resolveEntry must not re-lock the mutex, or this deadlocks.) The chunk-read
+	// path (readChunks) remains a known GC-coordination item: it is unlocked and a
+	// racing GC there surfaces as a loud ErrNotFound, never silent corruption.
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	idx, err := loadIndex(s.root)
-	s.mu.Unlock()
 	if err != nil {
 		return Snapshot{}, err
 	}
@@ -246,9 +266,13 @@ func (s *Store) Resolve(ref string, st *OpStats) (Snapshot, error) {
 // the store can serve the current version without the caller knowing its label;
 // it does NOT make "latest" reproducible.
 func (s *Store) ResolveLatest(st *OpStats) (Snapshot, error) {
+	// Same TOCTOU guard as Resolve: hold the mutex through resolveEntry() so a
+	// concurrent GC cannot delete the manifest between the index read and the fetch.
+	// resolveEntry must not re-lock the mutex. See Resolve for the full rationale
+	// (FS-backend serialization is acceptable; readChunks remains unlocked).
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	idx, err := loadIndex(s.root)
-	s.mu.Unlock()
 	if err != nil {
 		return Snapshot{}, err
 	}

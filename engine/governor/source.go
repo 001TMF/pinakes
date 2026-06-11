@@ -48,10 +48,10 @@ type sourceBudget struct {
 	stopped chan struct{}
 
 	// The following are owned exclusively by the dispatcher goroutine.
-	queues   map[string]*tenantQueue // tenant -> its FIFO-by-priority waiter queue
-	tenants  []string                // sorted tenant ids with non-empty queues (rebuilt on change)
-	inflight map[string]float64      // tenant -> in-flight weight (for fairness)
-	deficits map[string]float64      // tenant -> WFQ deficit counter
+	queues        map[string]*tenantQueue // tenant -> its FIFO-by-priority waiter queue
+	tenants       []string                // sorted tenant ids with non-empty queues (rebuilt on change)
+	inflight      map[string]float64      // tenant -> in-flight weight (for fairness)
+	deficits      map[string]float64      // tenant -> WFQ deficit counter
 	totalInflight float64
 }
 
