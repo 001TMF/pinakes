@@ -1,0 +1,252 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+                        
+<ClinVarResult-Set><VariationArchive VariationID="18180" VariationName="NM_000669.5(ADH1C):c.1048A&gt;G (p.Ile350Val)" VariationType="single nucleotide variant" Accession="VCV000018180" Version="1" RecordType="classified" NumberOfSubmissions="1" NumberOfSubmitters="1" DateLastUpdated="2026-03-14" DateCreated="2013-04-04" MostRecentSubmission="2013-04-04">
+  <RecordStatus>current</RecordStatus>
+  <Species>Homo sapiens</Species>
+  <ClassifiedRecord>
+    <SimpleAllele AlleleID="33219" VariationID="18180">
+      <GeneList>
+        <Gene Symbol="ADH1C" FullName="alcohol dehydrogenase 1C (class I), gamma polypeptide" GeneID="126" HGNC_ID="HGNC:251" Source="submitted" RelationshipType="within single gene">
+          <Location>
+            <CytogeneticLocation>4q23</CytogeneticLocation>
+            <SequenceLocation Assembly="GRCh38" AssemblyAccessionVersion="GCF_000001405.38" AssemblyStatus="current" Chr="4" Accession="NC_000004.12" start="99336497" stop="99352746" display_start="99336497" display_stop="99352746" Strand="-"/>
+            <SequenceLocation Assembly="GRCh37" AssemblyAccessionVersion="GCF_000001405.25" AssemblyStatus="previous" Chr="4" Accession="NC_000004.11" start="100257648" stop="100273916" display_start="100257648" display_stop="100273916" Strand="-"/>
+          </Location>
+          <OMIM>103730</OMIM>
+        </Gene>
+      </GeneList>
+      <Name>NM_000669.5(ADH1C):c.1048A&gt;G (p.Ile350Val)</Name>
+      <CanonicalSPDI>NC_000004.12:99339631:T:C</CanonicalSPDI>
+      <VariantType>single nucleotide variant</VariantType>
+      <Location>
+        <CytogeneticLocation>4q23</CytogeneticLocation>
+        <SequenceLocation Assembly="GRCh38" AssemblyAccessionVersion="GCF_000001405.38" forDisplay="true" AssemblyStatus="current" Chr="4" Accession="NC_000004.12" start="99339632" stop="99339632" display_start="99339632" display_stop="99339632" variantLength="1" positionVCF="99339632" referenceAlleleVCF="T" alternateAlleleVCF="C"/>
+        <SequenceLocation Assembly="GRCh37" AssemblyAccessionVersion="GCF_000001405.25" AssemblyStatus="previous" Chr="4" Accession="NC_000004.11" start="100260789" stop="100260789" display_start="100260789" display_stop="100260789" variantLength="1" positionVCF="100260789" referenceAlleleVCF="T" alternateAlleleVCF="C"/>
+      </Location>
+      <OtherNameList>
+        <Name>ADH1C, ILE350VAL (rs698)</Name>
+      </OtherNameList>
+      <ProteinChange>I350V</ProteinChange>
+      <HGVSlist>
+        <HGVS Type="protein">
+          <ProteinExpression sequenceAccessionVersion="P00326" sequenceAccession="P00326" change="p.Ile350Val">
+            <Expression>P00326:p.Ile350Val</Expression>
+          </ProteinExpression>
+        </HGVS>
+        <HGVS Assembly="GRCh37" Type="genomic, top-level">
+          <NucleotideExpression sequenceAccessionVersion="NC_000004.11" sequenceAccession="NC_000004" sequenceVersion="11" change="g.100260789T&gt;C" Assembly="GRCh37">
+            <Expression>NC_000004.11:g.100260789T&gt;C</Expression>
+          </NucleotideExpression>
+        </HGVS>
+        <HGVS Assembly="GRCh38" Type="genomic, top-level">
+          <NucleotideExpression sequenceAccessionVersion="NC_000004.12" sequenceAccession="NC_000004" sequenceVersion="12" change="g.99339632T&gt;C" Assembly="GRCh38">
+            <Expression>NC_000004.12:g.99339632T&gt;C</Expression>
+          </NucleotideExpression>
+        </HGVS>
+        <HGVS Type="genomic">
+          <NucleotideExpression sequenceAccessionVersion="NG_011718.1" sequenceAccession="NG_011718" sequenceVersion="1" change="g.18129A&gt;G">
+            <Expression>NG_011718.1:g.18129A&gt;G</Expression>
+          </NucleotideExpression>
+        </HGVS>
+        <HGVS Type="coding">
+          <NucleotideExpression sequenceAccessionVersion="NM_000669.5" sequenceAccession="NM_000669" sequenceVersion="5" change="c.1048A&gt;G" MANESelect="true">
+            <Expression>NM_000669.5:c.1048A&gt;G</Expression>
+          </NucleotideExpression>
+          <ProteinExpression sequenceAccessionVersion="NP_000660.1" sequenceAccession="NP_000660" sequenceVersion="1" change="p.Ile350Val" singleLetterProteinChange="I350V">
+            <Expression>NP_000660.1:p.Ile350Val</Expression>
+          </ProteinExpression>
+          <MolecularConsequence ID="SO:0001583" Type="missense variant" DB="SO"/>
+        </HGVS>
+        <HGVS Type="non-coding">
+          <NucleotideExpression sequenceAccessionVersion="NR_133005.2" sequenceAccession="NR_133005" sequenceVersion="2" change="n.1075A&gt;G">
+            <Expression>NR_133005.2:n.1075A&gt;G</Expression>
+          </NucleotideExpression>
+          <MolecularConsequence ID="SO:0001619" Type="non-coding transcript variant" DB="SO"/>
+        </HGVS>
+      </HGVSlist>
+      <XRefList>
+        <XRef ID="CA127870" DB="ClinGen"/>
+        <XRef ID="P00326#VAR_000429" DB="UniProtKB"/>
+        <XRef Type="Allelic variant" ID="103730.0002" DB="OMIM"/>
+        <XRef Type="rs" ID="698" DB="dbSNP"/>
+      </XRefList>
+      <AlleleFrequencyList>
+        <AlleleFrequency Value="0.28685" Source="Trans-Omics for Precision Medicine (TOPMed)"/>
+        <AlleleFrequency Value="0.21426" Source="1000 Genomes Project"/>
+        <AlleleFrequency Value="0.38904" Source="The Genome Aggregation Database (gnomAD), exomes"/>
+        <AlleleFrequency Value="0.21408" Source="1000 Genomes Project 30x"/>
+        <AlleleFrequency Value="0.31376" Source="The Genome Aggregation Database (gnomAD)"/>
+        <AlleleFrequency Value="0.31468" Source="The Genome Aggregation Database (gnomAD)"/>
+        <AlleleFrequency Value="0.34439" Source="Exome Aggregation Consortium (ExAC)"/>
+        <AlleleFrequency Value="0.34577" Source="The Genome Aggregation Database (gnomAD), exomes"/>
+      </AlleleFrequencyList>
+      <GlobalMinorAlleleFrequency Value="0.21426" Source="1000 Genomes Project" MinorAllele="C"/>
+    </SimpleAllele>
+    <RCVList>
+      <RCVAccession Title="NM_000669.5(ADH1C):c.1048A&gt;G (p.Ile350Val) AND Alcohol dependence" Accession="RCV000019811" Version="2">
+        <ClassifiedConditionList TraitSetID="6082">
+          <ClassifiedCondition DB="MedGen" ID="C0001973">Alcohol dependence</ClassifiedCondition>
+        </ClassifiedConditionList>
+        <RCVClassifications>
+          <GermlineClassification>
+            <ReviewStatus>no assertion criteria provided</ReviewStatus>
+            <Description DateLastEvaluated="2008-06-01" SubmissionCount="1">protective</Description>
+          </GermlineClassification>
+        </RCVClassifications>
+      </RCVAccession>
+    </RCVList>
+    <Classifications>
+      <GermlineClassification DateLastEvaluated="2008-06-01" NumberOfSubmissions="1" NumberOfSubmitters="1" DateCreated="2013-04-04" MostRecentSubmission="2013-04-04">
+        <ReviewStatus>no assertion criteria provided</ReviewStatus>
+        <Description>protective</Description>
+        <Explanation DataSource="ClinVar" Type="public">protective (1)</Explanation>
+        <Citation Type="general">
+          <ID Source="PubMed">3397059</ID>
+        </Citation>
+        <Citation Type="general">
+          <ID Source="PubMed">15863807</ID>
+        </Citation>
+        <Citation Type="general">
+          <ID Source="PubMed">10090900</ID>
+        </Citation>
+        <Citation Type="general">
+          <ID Source="PubMed">17718394</ID>
+        </Citation>
+        <Citation Type="general">
+          <ID Source="PubMed">17923853</ID>
+        </Citation>
+        <Citation Type="general">
+          <ID Source="PubMed">3758060</ID>
+        </Citation>
+        <ConditionList>
+          <TraitSet ID="6082" Type="Disease" ContributesToAggregateClassification="true">
+            <Trait ID="100" Type="Disease">
+              <Name>
+                <ElementValue Type="Alternate">ALCOHOL DEPENDENCE, PROTECTION AGAINST</ElementValue>
+                <XRef Type="Allelic variant" ID="100650.0001" DB="OMIM"/>
+                <XRef Type="Allelic variant" ID="103720.0002" DB="OMIM"/>
+                <XRef Type="Allelic variant" ID="103730.0002" DB="OMIM"/>
+                <XRef Type="Allelic variant" ID="103730.0001" DB="OMIM"/>
+                <XRef Type="Allelic variant" ID="103720.0001" DB="OMIM"/>
+                <XRef ID="103780" DB="OMIM"/>
+              </Name>
+              <Name>
+                <ElementValue Type="Preferred">Alcohol dependence</ElementValue>
+                <XRef ID="MONDO:0007079" DB="MONDO"/>
+              </Name>
+              <Name>
+                <ElementValue Type="Alternate">Addictive alcohol use</ElementValue>
+                <XRef ID="HP:0030955" DB="Human Phenotype Ontology"/>
+              </Name>
+              <Citation Type="practice guideline" Abbrev="NICE, 2020">
+                <URL>https://www.nice.org.uk/guidance/cg192</URL>
+                <CitationText>UK NICE Clinical Guideline CG192, Antenatal and postnatal mental health: clinical management and service guidance, 2020</CitationText>
+              </Citation>
+              <XRef ID="C0001973" DB="MedGen"/>
+              <XRef ID="MONDO:0007079" DB="MONDO"/>
+              <XRef Type="MIM" ID="103780" DB="OMIM"/>
+              <XRef Type="primary" ID="HP:0030955" DB="Human Phenotype Ontology"/>
+            </Trait>
+          </TraitSet>
+        </ConditionList>
+      </GermlineClassification>
+    </Classifications>
+    <ClinicalAssertionList>
+      <ClinicalAssertion ID="40109" SubmissionDate="2010-11-18" ContributesToAggregateClassification="true" DateLastUpdated="2013-04-04" DateCreated="2013-04-04">
+        <ClinVarSubmissionID localKey="103730.0002_ALCOHOL DEPENDENCE, PROTECTION AGAINST" title="ADH1C, ILE350VAL (rs698)_ALCOHOL DEPENDENCE, PROTECTION AGAINST"/>
+        <ClinVarAccession Accession="SCV000040109" DateUpdated="2013-04-04" DateCreated="2013-04-04" Type="SCV" Version="1" SubmitterName="OMIM" OrgID="3" OrganizationCategory="resource"/>
+        <RecordStatus>current</RecordStatus>
+        <Classification DateLastEvaluated="2008-06-01">
+          <ReviewStatus>no assertion criteria provided</ReviewStatus>
+          <GermlineClassification>protective</GermlineClassification>
+        </Classification>
+        <Assertion>variation to disease</Assertion>
+        <ObservedInList>
+          <ObservedIn>
+            <Sample>
+              <Origin>germline</Origin>
+              <Species>human</Species>
+              <AffectedStatus>not provided</AffectedStatus>
+            </Sample>
+            <Method>
+              <MethodType>literature only</MethodType>
+            </Method>
+            <ObservedData>
+              <Attribute Type="Description">The ILE349VAL variant has been designated as I350V based on numbering which includes the translation initiation codon (Edenberg, 2007).</Attribute>
+              <Citation>
+                <ID Source="PubMed">17718394</ID>
+              </Citation>
+            </ObservedData>
+            <ObservedData>
+              <Attribute Type="Description">Hoog et al. (1986) found 2 amino acid differences between the gamma-1 and gamma-2 alleles: an arg271-to-gln (R271Q; 103730.0001) substitution in exon 6 and an ile349-to-val (rs698) substitution in exon 8 of the ADH1C gene. They determined that the R272Q substitution was responsible for the differences in enzymatic properties, whereas the I350V substitution had no special importance. The location of R272Q appeared important for total charge and catalytic properties, as well as NADH coenzyme interaction.</Attribute>
+              <Citation>
+                <ID Source="PubMed">3758060</ID>
+              </Citation>
+            </ObservedData>
+            <ObservedData>
+              <Attribute Type="Description">The gamma-1 allele, now known as ADH1C*1, was originally defined as a gamma subunit that has arg272 and ile350 (Hoog et al., 1986). In almost all cases, these 2 SNPs are in linkage disequilibrium with one another. The gamma-2 allele, now known as ADH1C*2, has gln272 and val350. Homozygosity for the ADH1C*1 allele has a 70% higher turnover rate than homozygosity for ADH1C*2 allele (Edenberg, 2007).</Attribute>
+              <Citation>
+                <ID Source="PubMed">3758060</ID>
+              </Citation>
+              <Citation>
+                <ID Source="PubMed">17718394</ID>
+              </Citation>
+            </ObservedData>
+            <ObservedData>
+              <Attribute Type="Description">Xu et al. (1988) used the I350V substitution to distinguish ADH1C*1 from ADH1C*2 by means of allele-specific oligonucleotide probes.</Attribute>
+              <Citation>
+                <ID Source="PubMed">3397059</ID>
+              </Citation>
+            </ObservedData>
+            <ObservedData>
+              <Attribute Type="Description">Osier et al. (1999) showed that I350V substitution is in linkage disequilibrium with the ADH1B arg48-to-his (R48H; 103720.0001) substitution, and identified the R48H variant as being responsible for differences in ethanol metabolism and alcoholism (103780) among Taiwanese, with the I350V variant showing association only because of linkage disequilibrium.</Attribute>
+              <Citation>
+                <ID Source="PubMed">10090900</ID>
+              </Citation>
+              <XRef DB="OMIM" ID="103780" Type="MIM"/>
+            </ObservedData>
+            <ObservedData>
+              <Attribute Type="Description">Chai et al. (2005) examined ADH1B, ADH1C, and ALDH2 polymorphisms in 72 alcoholic and 38 nonalcoholic healthy Korean men; 48 patients had type I alcoholism, and 24 had type II alcoholism. The frequency of ADH1B*1 (103720.0001) and ADH1C*2 alleles was significantly higher in men with type II alcoholism (103780) than in men with type I alcoholism and in healthy men. The frequency of the ALDH2*1 (100650.0001) allele was significantly higher in men with alcohol dependence than in healthy men. Chai et al. (2005) suggested that the genetic characteristics of alcohol metabolism in type I alcoholism fall between nonalcoholism and type II alcoholism.</Attribute>
+              <Citation>
+                <ID Source="PubMed">15863807</ID>
+              </Citation>
+              <XRef DB="OMIM" ID="103780" Type="MIM"/>
+            </ObservedData>
+            <ObservedData>
+              <Attribute Type="Description">Among 9,080 Caucasian Danish men and women using the Michigan Alcohol Screening Test, Tolstrup et al. (2008) found that men heterozygous or homozygous for the slower metabolizing ADH1C*2 allele had a 40 to 70% higher risk for heavy or excessive alcohol intake compared to those homozygous for the fast metabolizing ADH1C*1 allele. Similar results were found for women, but effect sizes were smaller and reached significance only for heavy drinking.</Attribute>
+              <Citation>
+                <ID Source="PubMed">17923853</ID>
+              </Citation>
+            </ObservedData>
+          </ObservedIn>
+        </ObservedInList>
+        <SimpleAllele>
+          <GeneList>
+            <Gene Symbol="ADH1C"/>
+          </GeneList>
+          <Name>ADH1C, ILE350VAL (rs698)</Name>
+          <VariantType>Variation</VariantType>
+          <OtherNameList>
+            <Name Type="NonHGVS">ILE350VAL (rs698)</Name>
+          </OtherNameList>
+          <XRefList>
+            <XRef DB="OMIM" ID="103730.0002" Type="Allelic variant"/>
+          </XRefList>
+        </SimpleAllele>
+        <TraitSet Type="Disease">
+          <Trait Type="Disease">
+            <Name>
+              <ElementValue Type="Preferred">ALCOHOL DEPENDENCE, PROTECTION AGAINST</ElementValue>
+            </Name>
+          </Trait>
+        </TraitSet>
+      </ClinicalAssertion>
+    </ClinicalAssertionList>
+    <TraitMappingList>
+      <TraitMapping ClinicalAssertionID="40109" TraitType="Disease" MappingType="Name" MappingValue="ALCOHOL DEPENDENCE, PROTECTION AGAINST" MappingRef="Preferred">
+        <MedGen CUI="C0001973" Name="Alcohol dependence"/>
+      </TraitMapping>
+    </TraitMappingList>
+  </ClassifiedRecord>
+</VariationArchive>
+</ClinVarResult-Set>
