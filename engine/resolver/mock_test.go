@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"math"
 	"sort"
 	"sync"
 	"testing"
@@ -36,6 +37,21 @@ type mockConnector struct {
 	// An empty (non-nil) slice exercises the nil-vs-empty JSON round-trip path.
 	transforms []contract.Transform
 
+	// --- poison hooks (all zero/nil by default; a test sets one to exercise a
+	// failure path) ---
+
+	// planErr, if non-nil, is returned from Plan.
+	planErr error
+	// retrieveErr, if non-nil, is returned from Retrieve.
+	retrieveErr error
+	// normalizeFilter, if true, drops the first record in Normalize so the
+	// normalized count is one fewer than the raw count (violating the
+	// record-count-preserving invariant checkedNormalize enforces).
+	normalizeFilter bool
+	// injectNonFinite, if true, makes Normalize stamp a NaN into a field so
+	// canon.Hash rejects it with ErrNonFiniteFloat.
+	injectNonFinite bool
+
 	// retrieveCalls counts Retrieve invocations so a test can prove a pinned read
 	// did NOT hit upstream.
 	mu            sync.Mutex
@@ -43,6 +59,9 @@ type mockConnector struct {
 }
 
 func (c *mockConnector) Plan(q contract.NormalizedQuery) (contract.Plan, error) {
+	if c.planErr != nil {
+		return contract.Plan{}, c.planErr
+	}
 	return contract.Plan{
 		SourceID:   c.sourceID,
 		Query:      q,
@@ -54,6 +73,10 @@ func (c *mockConnector) Retrieve(p contract.Plan, gov *contract.Governor) (contr
 	c.mu.Lock()
 	c.retrieveCalls++
 	c.mu.Unlock()
+
+	if c.retrieveErr != nil {
+		return contract.RecordSet{}, contract.Completeness{}, c.retrieveErr
+	}
 
 	// Exercise the Governor seam the way a real connector must.
 	if err := gov.Acquire(c.sourceID, 1); err != nil {
@@ -84,12 +107,22 @@ func (c *mockConnector) Retrieve(p contract.Plan, gov *contract.Governor) (contr
 
 func (c *mockConnector) Normalize(rs contract.RecordSet) (contract.NormalizedRecords, error) {
 	out := make([]contract.NormalizedRecord, 0, len(rs.Records))
-	for _, rr := range rs.Records {
+	for i, rr := range rs.Records {
+		// normalizeFilter drops the first record so the normalized count differs
+		// from the raw count (a record-count-preserving-invariant violation).
+		if c.normalizeFilter && i == 0 {
+			continue
+		}
 		dec := json.NewDecoder(bytes.NewReader(rr.Raw))
 		dec.UseNumber()
 		var fields map[string]any
 		if err := dec.Decode(&fields); err != nil {
 			return contract.NormalizedRecords{}, err
+		}
+		// injectNonFinite stamps a NaN into a field so canon.Hash rejects it with
+		// ErrNonFiniteFloat at the materialize/hash step.
+		if c.injectNonFinite {
+			fields["nonfinite"] = math.NaN()
 		}
 		out = append(out, contract.NormalizedRecord{
 			LogicalID:       c.sourceID + ":" + rr.SourceAccession,

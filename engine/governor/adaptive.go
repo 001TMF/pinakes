@@ -25,13 +25,13 @@ type adaptiveController struct {
 	clk clock
 	cfg AdaptiveConfig
 
-	ceiling     float64 // max effective rate (published rps, or MaxUnpublishedRPS)
-	hasPublished bool   // whether the source declared a hard ceiling
+	ceiling      float64 // max effective rate (published rps, or MaxUnpublishedRPS)
+	hasPublished bool    // whether the source declared a hard ceiling
 
-	effective    float64   // current effective rate (rps)
+	effective     float64   // current effective rate (rps)
 	cooldownUntil time.Time // no permit may be granted before this instant (Retry-After honoring)
-	lastThrottle time.Time  // when the last 429 was observed
-	lastRecover  time.Time  // when recovery last added a step
+	lastThrottle  time.Time // when the last 429 was observed
+	lastRecover   time.Time // when recovery last added a step
 }
 
 func newAdaptiveController(clk clock, cfg SourceConfig) *adaptiveController {

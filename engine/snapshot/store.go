@@ -225,9 +225,18 @@ func (s *Store) Resolve(ref string, st *OpStats) (Snapshot, error) {
 		return s.ResolveLatest(st)
 	}
 
+	// Hold the mutex THROUGH the resolveEntry() manifest fetch so a concurrent GC
+	// cannot delete the manifest object between the index read and the fetch (a
+	// TOCTOU that would surface as a confusing ErrNotFound for a version the index
+	// still listed). This serializes reads behind the store mutex, which is fine for
+	// the fast FS backend; a future high-latency backend may instead warrant a
+	// non-blocking re-validate-after-fetch so a slow Get does not stall writers.
+	// (resolveEntry must not re-lock the mutex, or this deadlocks.) The chunk-read
+	// path (readChunks) remains a known GC-coordination item: it is unlocked and a
+	// racing GC there surfaces as a loud ErrNotFound, never silent corruption.
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	idx, err := loadIndex(s.root)
-	s.mu.Unlock()
 	if err != nil {
 		return Snapshot{}, err
 	}
@@ -246,9 +255,13 @@ func (s *Store) Resolve(ref string, st *OpStats) (Snapshot, error) {
 // the store can serve the current version without the caller knowing its label;
 // it does NOT make "latest" reproducible.
 func (s *Store) ResolveLatest(st *OpStats) (Snapshot, error) {
+	// Same TOCTOU guard as Resolve: hold the mutex through resolveEntry() so a
+	// concurrent GC cannot delete the manifest between the index read and the fetch.
+	// resolveEntry must not re-lock the mutex. See Resolve for the full rationale
+	// (FS-backend serialization is acceptable; readChunks remains unlocked).
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	idx, err := loadIndex(s.root)
-	s.mu.Unlock()
 	if err != nil {
 		return Snapshot{}, err
 	}

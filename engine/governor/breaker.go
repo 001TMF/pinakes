@@ -40,9 +40,9 @@ type circuitBreaker struct {
 	clk clock
 	cfg BreakerConfig
 
-	state         breakerState
-	consecFails   int
-	openedAt      time.Time
+	state          breakerState
+	consecFails    int
+	openedAt       time.Time
 	probesInFlight int
 	probeSuccesses int
 }

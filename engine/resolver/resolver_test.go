@@ -3,8 +3,10 @@ package resolver
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
+	"github.com/pinakes/pinakes/engine/canon"
 	"github.com/pinakes/pinakes/engine/contract"
 	"github.com/pinakes/pinakes/engine/idgraph"
 )
@@ -302,5 +304,108 @@ func TestResolve_ContextCancelled(t *testing.T) {
 	cancel()
 	if _, _, err := r.Resolve(ctx, contract.NormalizedQuery{SourceID: "pdb"}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context.Canceled, got %v", err)
+	}
+}
+
+// TestResolve_PlanError: a connector whose Plan fails surfaces a wrapped error
+// naming the source.
+func TestResolve_PlanError(t *testing.T) {
+	store, _ := newMemStore(t)
+	src := mockSource("pdb", contract.L2Normalized, true)
+	planErr := errors.New("invalid query")
+	src.Connector.(*mockConnector).planErr = planErr
+	r := NewResolver(map[string]Source{"pdb": src}, testGovernor(), store, nil, testEngineVersion)
+
+	_, _, err := r.Resolve(context.Background(), contract.NormalizedQuery{SourceID: "pdb", Operation: "search"})
+	if err == nil {
+		t.Fatal("expected Resolve to fail when Plan errors")
+	}
+	if !errors.Is(err, planErr) {
+		t.Fatalf("expected wrapped Plan error, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "resolver: plan") || !strings.Contains(err.Error(), "pdb") {
+		t.Fatalf("expected error to name the plan step and source, got %v", err)
+	}
+}
+
+// TestResolve_RetrieveError: a connector whose Retrieve fails surfaces a wrapped
+// error naming the source.
+func TestResolve_RetrieveError(t *testing.T) {
+	store, _ := newMemStore(t)
+	src := mockSource("pdb", contract.L2Normalized, true)
+	retrieveErr := errors.New("quota exceeded")
+	src.Connector.(*mockConnector).retrieveErr = retrieveErr
+	r := NewResolver(map[string]Source{"pdb": src}, testGovernor(), store, nil, testEngineVersion)
+
+	_, _, err := r.Resolve(context.Background(), contract.NormalizedQuery{SourceID: "pdb", Operation: "search"})
+	if err == nil {
+		t.Fatal("expected Resolve to fail when Retrieve errors")
+	}
+	if !errors.Is(err, retrieveErr) {
+		t.Fatalf("expected wrapped Retrieve error, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "resolver: retrieve") || !strings.Contains(err.Error(), "pdb") {
+		t.Fatalf("expected error to name the retrieve step and source, got %v", err)
+	}
+}
+
+// TestResolve_GovernorAcquisitionFails: when the governor's acquire hook returns
+// an error (rate limit / circuit breaker), the connector propagates it and the
+// resolver surfaces it wrapped.
+func TestResolve_GovernorAcquisitionFails(t *testing.T) {
+	store, _ := newMemStore(t)
+	src := mockSource("pdb", contract.L2Normalized, true)
+	govErr := errors.New("governor: rate limit exceeded")
+	failingGov := contract.NewGovernor("test-tenant", func(sourceID string, weight int) error {
+		return govErr
+	})
+	r := NewResolver(map[string]Source{"pdb": src}, failingGov, store, nil, testEngineVersion)
+
+	_, _, err := r.Resolve(context.Background(), contract.NormalizedQuery{SourceID: "pdb", Operation: "search"})
+	if err == nil {
+		t.Fatal("expected Resolve to fail when governor.Acquire fails")
+	}
+	if !errors.Is(err, govErr) {
+		t.Fatalf("expected wrapped governor error, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "resolver: retrieve") {
+		t.Fatalf("expected the governor failure to surface through the retrieve step, got %v", err)
+	}
+}
+
+// TestResolve_NonFiniteFloatRejected: a connector emitting a non-finite float
+// (NaN/Inf) in a normalized field is rejected at materialize-time hashing with
+// canon.ErrNonFiniteFloat.
+func TestResolve_NonFiniteFloatRejected(t *testing.T) {
+	store, _ := newMemStore(t)
+	src := mockSource("pdb", contract.L2Normalized, true) // L2 + complete + permissive -> materialize path
+	src.Connector.(*mockConnector).injectNonFinite = true
+	r := NewResolver(map[string]Source{"pdb": src}, testGovernor(), store, nil, testEngineVersion)
+
+	_, _, err := r.Resolve(context.Background(), contract.NormalizedQuery{SourceID: "pdb", Operation: "search"})
+	if err == nil {
+		t.Fatal("expected Resolve to fail when a normalized field carries a non-finite float")
+	}
+	if !errors.Is(err, canon.ErrNonFiniteFloat) {
+		t.Fatalf("expected canon.ErrNonFiniteFloat, got %v", err)
+	}
+}
+
+// TestResolve_NormalizeCountMismatchRefused: a connector that filters records in
+// Normalize (changing the count) is refused LOUDLY by checkedNormalize — the
+// compiling regression test for the completeness count-mismatch bug. This is the
+// materialize (capable) path; the live path shares the same check.
+func TestResolve_NormalizeCountMismatchRefused(t *testing.T) {
+	store, _ := newMemStore(t)
+	src := mockSource("pdb", contract.L2Normalized, true)
+	src.Connector.(*mockConnector).normalizeFilter = true // drops a record in Normalize
+	r := NewResolver(map[string]Source{"pdb": src}, testGovernor(), store, nil, testEngineVersion)
+
+	_, _, err := r.Resolve(context.Background(), contract.NormalizedQuery{SourceID: "pdb", Operation: "search"})
+	if err == nil {
+		t.Fatal("expected Resolve to refuse a Normalize that changes the record count")
+	}
+	if !strings.Contains(err.Error(), "record-count-preserving") {
+		t.Fatalf("expected the record-count-preserving refusal, got %v", err)
 	}
 }

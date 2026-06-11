@@ -31,10 +31,10 @@ import (
 // ============================================================================
 
 const (
-	eAcuteNFC = "é"      // é precomposed
-	eAcuteNFD = "é"     // é decomposed
-	aRingNFC  = "Å"      // Å precomposed
-	aRingNFD  = "Å"     // Å decomposed
+	eAcuteNFC = "é"  // é precomposed
+	eAcuteNFD = "é" // é decomposed
+	aRingNFC  = "Å"  // Å precomposed
+	aRingNFD  = "Å" // Å decomposed
 )
 
 // ----------------------------------------------------------------------------

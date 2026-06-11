@@ -134,6 +134,31 @@ func (r *Resolver) Resolve(ctx context.Context, q contract.NormalizedQuery) (*co
 // reservedLatest mirrors the contract's reserved, non-reproducible snapshot pin.
 const reservedLatest = "latest"
 
+// checkedNormalize calls the connector's Normalize and enforces the RECORD-COUNT-
+// PRESERVING invariant: Normalize MUST emit exactly one normalized record per raw
+// record. The Completeness the resolver builds (and the manifest carries) reflects
+// the count of records actually retrieved/reconciled; the logical-record hash and
+// the delivered records are over the NORMALIZED set. If Normalize changed the
+// count, the manifest would carry a count that does not match what was hashed and
+// delivered — a silent complete-or-fail violation. So we refuse LOUDLY here.
+//
+// A connector that legitimately needs to drop records MUST filter them in
+// Retrieve, where the drop is reconciled against the source's authoritative total
+// (so Completeness stays honest) — NEVER in Normalize, which is a pure 1:1
+// source-record -> canonical-record mapping.
+func checkedNormalize(c contract.Connector, sourceID string, rs contract.RecordSet) (contract.NormalizedRecords, error) {
+	nr, err := c.Normalize(rs)
+	if err != nil {
+		return contract.NormalizedRecords{}, fmt.Errorf("resolver: normalize %q: %w", sourceID, err)
+	}
+	if len(nr.Records) != len(rs.Records) {
+		return contract.NormalizedRecords{}, fmt.Errorf(
+			"resolver: normalize %q changed record count (raw=%d normalized=%d): Normalize MUST be record-count-preserving; a connector that drops records must filter in Retrieve where the drop is reconciled against the authoritative total",
+			sourceID, len(rs.Records), len(nr.Records))
+	}
+	return nr, nil
+}
+
 // serveFresh retrieves from upstream through the Governor and either materializes
 // a reproducible snapshot (when determinism-capable and not forced live) or
 // serves the result live and non-reproducible.
@@ -160,9 +185,9 @@ func (r *Resolver) serveFresh(ctx context.Context, q contract.NormalizedQuery, s
 
 	if !capable {
 		// Live, non-reproducible serve: normalize the fresh RecordSet directly.
-		nr, err := src.Connector.Normalize(rs)
+		nr, err := checkedNormalize(src.Connector, q.SourceID, rs)
 		if err != nil {
-			return resolved{}, fmt.Errorf("resolver: normalize %q: %w", q.SourceID, err)
+			return resolved{}, err
 		}
 		r.stampGraph(&nr, q)
 		hash, err := canon.Hash(nr)
@@ -193,9 +218,15 @@ func (r *Resolver) serveFresh(ctx context.Context, q contract.NormalizedQuery, s
 	if err != nil {
 		return resolved{}, fmt.Errorf("resolver: round-trip record set %q: %w", q.SourceID, err)
 	}
-	nr, err := src.Connector.Normalize(roundTripped)
+	// The content-addressed round-trip (recordSetToJSON -> jsonToRecordSet) MUST be
+	// a perfect inverse; a count drop here would corrupt the materialized snapshot
+	// while the manifest carries the original count. Assert it loudly.
+	if len(roundTripped.Records) != len(rs.Records) {
+		return resolved{}, fmt.Errorf("resolver: record-set round-trip %q dropped records (original=%d round-tripped=%d)", q.SourceID, len(rs.Records), len(roundTripped.Records))
+	}
+	nr, err := checkedNormalize(src.Connector, q.SourceID, roundTripped)
 	if err != nil {
-		return resolved{}, fmt.Errorf("resolver: normalize %q: %w", q.SourceID, err)
+		return resolved{}, err
 	}
 	r.stampGraph(&nr, q)
 	hash, err := canon.Hash(nr)
@@ -239,9 +270,9 @@ func (r *Resolver) servePinned(ctx context.Context, q contract.NormalizedQuery, 
 	if err := ctx.Err(); err != nil {
 		return resolved{}, err
 	}
-	nr, err := src.Connector.Normalize(rs)
+	nr, err := checkedNormalize(src.Connector, q.SourceID, rs)
 	if err != nil {
-		return resolved{}, fmt.Errorf("resolver: normalize %q: %w", q.SourceID, err)
+		return resolved{}, err
 	}
 	r.stampGraph(&nr, q)
 	hash, err := canon.Hash(nr)
@@ -250,7 +281,10 @@ func (r *Resolver) servePinned(ctx context.Context, q contract.NormalizedQuery, 
 	}
 	qOut := q
 	qOut.SnapshotVersion = snapshotVersion
-	n := int64(len(rs.Records))
+	// Build Completeness from the DELIVERED normalized count. checkedNormalize
+	// guarantees len(nr.Records) == len(rs.Records), so this equals the raw count
+	// while honestly reflecting what was hashed and served.
+	n := int64(len(nr.Records))
 	return resolved{
 		records:       nr,
 		completeness:  contract.NewComplete(n, n),

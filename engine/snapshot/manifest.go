@@ -18,6 +18,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"math"
 )
 
 // ManifestFormatVersion is the version of the SnapshotManifest JSON shape. It is
@@ -104,6 +105,12 @@ func decodeManifest(b []byte) (SnapshotManifest, error) {
 // TotalLength and every chunk key is well-formed. It does NOT fetch chunks; that
 // integrity is checked by the content-addressed Get on read.
 func (m SnapshotManifest) validate() error {
+	// Format drift must fail LOUDLY, not silently degrade: a manifest written under a
+	// different FormatVersion may carry differently-shaped or differently-meaning
+	// fields that we would otherwise misinterpret.
+	if m.FormatVersion != ManifestFormatVersion {
+		return fmt.Errorf("snapshot: manifest format version %q does not match expected %q", m.FormatVersion, ManifestFormatVersion)
+	}
 	var sum int64
 	for i, c := range m.Chunks {
 		if !validKey(c.Key) {
@@ -111,6 +118,11 @@ func (m SnapshotManifest) validate() error {
 		}
 		if c.Length < 0 {
 			return fmt.Errorf("snapshot: manifest chunk %d has negative length %d", i, c.Length)
+		}
+		// Guard the int64 accumulation against overflow so a crafted manifest cannot
+		// wrap sum around to spuriously equal a tampered TotalLength.
+		if sum > math.MaxInt64-int64(c.Length) {
+			return fmt.Errorf("snapshot: manifest chunk lengths overflow int64 at chunk %d", i)
 		}
 		sum += int64(c.Length)
 	}
