@@ -1,0 +1,14 @@
+{
+  "page_meta": {
+    "limit": 1,
+    "offset": 0,
+    "total_count": 2,
+    "next": "/chembl/api/data/molecule.json?limit=1&offset=1&order_by=molecule_chembl_id&only=molecule_chembl_id",
+    "previous": null
+  },
+  "molecules": [
+    {
+      "molecule_chembl_id": "CHEMBL1"
+    }
+  ]
+}
