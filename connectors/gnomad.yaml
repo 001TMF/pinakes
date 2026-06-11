@@ -1,0 +1,52 @@
+# connectors/gnomad.yaml — the declarative part of the gnomAD connector.
+# Deserializes into connectors.Spec and MUST pass Spec.Validate(). The typed
+# plugin (connectors/gnomad/gnomad.go) implements contract.Connector for the part
+# that is genuinely code: query planning over a single GraphQL endpoint,
+# single-shot retrieval of the short_tandem_repeats collection, normalization, and
+# the encoded filter semantics. This is the GraphQL archetype (PDB is the REST one).
+id: gnomad
+domain: variants
+maturity: L2
+endpoints:
+  # Validate requires every endpoint URL to be https:// (SSRF/egress allowlist;
+  # spec.go). gnomAD exposes a SINGLE GraphQL POST endpoint — list-vs-detail-vs-
+  # which-id is discriminated by the request body (query + variables), not the URL.
+  graphql: https://gnomad.broadinstitute.org/api # POST {query,variables} -> {data,errors}
+auth: none
+upstream_limit:
+  # gnomAD publishes no numeric rate limit and no guaranteed Retry-After. These
+  # are conservative; burst >= rps as Validate requires. on_429 must be
+  # backoff/queue/fail — 429 is a rate limit, not an outage, so the connector
+  # reports OutcomeThrottled and backs off (it does NOT trip the breaker).
+  rps: 5
+  burst: 10
+  on_429: backoff
+identifiers:
+  - gnomad_str # short_tandem_repeat id, e.g. "ABCD3", "AFF2"
+  - ensembl_gene # cross-ref carried on STR records (gene.ensembl_id; idgraph edge)
+license:
+  # CC0-1.0 public-domain dedication (verified gnomad.broadinstitute.org/policies;
+  # the orientation "ODbL/copyleft" hint was WRONG). copyleft:false +
+  # redistribute:true => HostServe posture => materializable, so an L2 pinned
+  # snapshot is byte-reproducible. CC0 carries no attribution obligation, so no
+  # attribution string. The STR path carries no SpliceAI (CC-BY-NC) fields, so the
+  # snapshot is purely CC0; if a variant path is ever added it MUST project SpliceAI away.
+  spdx: CC0-1.0
+  redistribute: true
+  snapshot: true
+  copyleft: false
+pagination:
+  # No pagination: short_tandem_repeats returns the WHOLE bounded list in one POST
+  # and keyed detail fetches are single records. reconcile_count:true is honest —
+  # the authoritative total is len(list) itself (a true single-shot Complete).
+  style: none
+  reconcile_count: true
+outputs:
+  - json
+manifest:
+  # No server version field exists anywhere in the gnomAD API. SourceVersion is
+  # derived from the dataset enum chosen at plan time (e.g. gnomad_r4),
+  # data-derived and baked into the content-addressed snapshot (attested by Verify).
+  source_version_field: dataset
+  hash: sha256
+plugin: connectors/gnomad/gnomad.go

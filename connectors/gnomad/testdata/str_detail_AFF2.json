@@ -1,0 +1,29 @@
+{
+  "data": {
+    "short_tandem_repeat": {
+      "id": "AFF2",
+      "gene": {
+        "ensembl_id": "ENSG00000155966",
+        "symbol": "AFF2",
+        "region": "5'-UTR"
+      },
+      "reference_repeat_unit": "GCC",
+      "main_reference_region": {
+        "reference_genome": "GRCh38",
+        "chrom": "X",
+        "start": 148500631,
+        "stop": 148500691
+      },
+      "reference_regions": [
+        {
+          "reference_genome": "GRCh38",
+          "chrom": "X",
+          "start": 148500631,
+          "stop": 148500691
+        }
+      ],
+      "stripy_id": "AFF2",
+      "strchive_id": "FRAXE_AFF2"
+    }
+  }
+}

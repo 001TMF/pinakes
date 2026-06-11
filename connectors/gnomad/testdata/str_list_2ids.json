@@ -1,0 +1,24 @@
+{
+  "data": {
+    "short_tandem_repeats": [
+      {
+        "id": "ABCD3",
+        "gene": {
+          "ensembl_id": "ENSG00000117528",
+          "symbol": "ABCD3",
+          "region": "5'-UTR"
+        },
+        "reference_repeat_unit": "GCC"
+      },
+      {
+        "id": "AFF2",
+        "gene": {
+          "ensembl_id": "ENSG00000155966",
+          "symbol": "AFF2",
+          "region": "5'-UTR"
+        },
+        "reference_repeat_unit": "GCC"
+      }
+    ]
+  }
+}
