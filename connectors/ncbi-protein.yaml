@@ -1,0 +1,69 @@
+# connectors/ncbi-protein.yaml — the declarative part of the NCBI protein
+# connector (E-utilities, db=protein). Deserializes into connectors.Spec and MUST
+# pass Spec.Validate(). The typed plugin (connectors/ncbiprotein/ncbiprotein.go)
+# implements contract.Connector for the part that is genuinely code: query
+# planning, the esearch->efetch two-step retrieval, XML normalization, and the
+# encoded web-UI filter semantics. This is the FIRST `eutils-xml-twostep`
+# archetype connector and the shared base the clinvar connector clones.
+#
+# Three NCBI-specific twists vs the PDB/UniProt references:
+#   1. TWO CGI endpoints on one host: esearch.fcgi (authoritative count + sorted
+#      uid list, JSON) -> efetch.fcgi (byte-stable per-uid GBSeq XML = RawRecord).
+#   2. SourceVersion = a THIRD endpoint, einfo.fcgi (einforesult.dbinfo[].dbbuild),
+#      captured at walk start AND re-read at end; drift -> BestEffort.
+#   3. A missing/invalid id is HTTP 200 with an empty <GBSet> (no <GBSeq>), NOT a
+#      clean 404 — detect by absence of <GBSeq>, never by status.
+id: ncbi-protein
+domain: sequences
+maturity: L2
+endpoints:
+  # Validate requires every endpoint URL to be https:// (SSRF/egress allowlist;
+  # spec.go). All three CGIs (esearch/efetch/einfo) live under one E-utilities host:
+  #   GET /entrez/eutils/esearch.fcgi?db=protein&term=...&sort=accession&retmode=json
+  #       -> esearchresult.count (authoritative total) + idlist (sorted GIs)
+  #   GET /entrez/eutils/efetch.fcgi?db=protein&id=<uid>&retmode=xml
+  #       -> one <GBSet><GBSeq>...</GBSeq></GBSet> (the byte-stable RawRecord)
+  #   GET /entrez/eutils/einfo.fcgi?db=protein&retmode=json
+  #       -> einforesult.dbinfo[].dbbuild (the SourceVersion)
+  rest: https://eutils.ncbi.nlm.nih.gov
+auth: none # an optional NCBI api_key raises 3->10 rps; "none" is the default mode.
+upstream_limit:
+  # NCBI publishes 3 rps WITHOUT an api_key (live x-ratelimit-limit:3); 10 with a
+  # key. burst == rps because NCBI's window is hard at 3. on_429 must be
+  # backoff/queue/fail — a 429 carries Retry-After:2, which the connector honors
+  # (OutcomeThrottled + capped backoff); it does NOT trip the breaker.
+  rps: 3
+  burst: 3
+  on_429: backoff
+identifiers:
+  - ncbi_gi # numeric uid (GI) returned in the esearch idlist
+  - ncbi_accession # GBSeq_accession-version, e.g. NP_001401678.1
+license:
+  # NCBI/NLM data is U.S.-Government public domain. CC0-1.0 is the validating SPDX
+  # stand-in (US-Gov public domain has no dedicated SPDX tag). copyleft:false +
+  # redistribute:true => HostServe posture => materializable, so an L2 pinned
+  # snapshot is byte-reproducible. CC0-1.0 does NOT trip requiresAttribution()
+  # (only CC-BY*/ODbL do), so no attribution string is required.
+  spdx: CC0-1.0
+  redistribute: true
+  snapshot: true
+  copyleft: false
+pagination:
+  # esearch pages by retstart/retmax over the sorted idlist. reconcile_count:true —
+  # esearchresult.count is the authoritative total the connector reconciles against
+  # for complete-or-fail. WebEnv/query_key history is an allowed internal
+  # optimization only: those tokens are transient and NEVER stored or hashed.
+  style: offset
+  reconcile_count: true
+  page_size: 200
+outputs:
+  - json
+  - fasta
+manifest:
+  # dbbuild is the einfo einforesult.dbinfo[].dbbuild value (e.g. Build260610-1131m.1).
+  # The connector stamps it on RecordSet.SourceVersion; the resolver bakes it into
+  # the content-addressed snapshot payload, so Verify re-derives it from the stored
+  # bytes — it is ATTESTED, not merely recorded.
+  source_version_field: dbbuild
+  hash: sha256
+plugin: connectors/ncbiprotein/ncbiprotein.go

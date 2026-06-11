@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"  ?>
+<!DOCTYPE GBSet PUBLIC "-//NCBI//NCBI GBSeq/EN" "https://www.ncbi.nlm.nih.gov/dtd/NCBI_GBSeq.dtd">
+<GBSet>
+  <GBSeq>
+
+    <GBSeq_locus>0510475A</GBSeq_locus>
+    <GBSeq_length>30</GBSeq_length>
+    <GBSeq_moltype>AA</GBSeq_moltype>
+    <GBSeq_topology>linear</GBSeq_topology>
+    <GBSeq_division>PRI</GBSeq_division>
+    <GBSeq_update-date>01-JAN-1900</GBSeq_update-date>
+    <GBSeq_create-date>29-APR-1996</GBSeq_create-date>
+    <GBSeq_definition>insulin B,24/25-Leu</GBSeq_definition>
+    <GBSeq_primary-accession>0510475A</GBSeq_primary-accession>
+    <GBSeq_accession-version>0510475A</GBSeq_accession-version>
+    <GBSeq_other-seqids>
+      <GBSeqid>prf||0510475A</GBSeqid>
+      <GBSeqid>gi|223126</GBSeqid>
+    </GBSeq_other-seqids>
+    <GBSeq_keywords>
+      <GBKeyword>24/25-Phe Insulin</GBKeyword>
+      <GBKeyword>Insulin Variant</GBKeyword>
+      <GBKeyword>Isolation</GBKeyword>
+      <GBKeyword>Diabetes with Hyperinsulinemia</GBKeyword>
+      <GBKeyword>Seq Determination</GBKeyword>
+      <GBKeyword>Decreased Binding to Receptor</GBKeyword>
+      <GBKeyword>Decreased Biol-Act</GBKeyword>
+    </GBSeq_keywords>
+    <GBSeq_source>Homo sapiens (human)</GBSeq_source>
+    <GBSeq_organism>Homo sapiens</GBSeq_organism>
+    <GBSeq_taxonomy>Eukaryota; Metazoa; Chordata; Craniata; Vertebrata; Euteleostomi; Mammalia; Eutheria; Euarchontoglires; Primates; Haplorrhini; Catarrhini; Hominidae; Homo</GBSeq_taxonomy>
+    <GBSeq_references>
+      <GBReference>
+        <GBReference_reference>1</GBReference_reference>
+        <GBReference_position>1..30</GBReference_position>
+        <GBReference_authors>
+          <GBAuthor>Tager,H.</GBAuthor>
+          <GBAuthor>Given,B.</GBAuthor>
+          <GBAuthor>Baldwin,D.</GBAuthor>
+          <GBAuthor>Mako,M.</GBAuthor>
+          <GBAuthor>Markese,J.</GBAuthor>
+          <GBAuthor>Rubenstein,A.</GBAuthor>
+          <GBAuthor>Olefsky,J.</GBAuthor>
+          <GBAuthor>Kobayashi,M.</GBAuthor>
+          <GBAuthor>Kolterman,O.</GBAuthor>
+          <GBAuthor>Poucher,R.</GBAuthor>
+        </GBReference_authors>
+        <GBReference_title>A structurally abnormal insulin causing human diabetes</GBReference_title>
+        <GBReference_journal>Nature 281 (5727), 122-125 (1979)</GBReference_journal>
+        <GBReference_pubmed>381941</GBReference_pubmed>
+      </GBReference>
+    </GBSeq_references>
+    <GBSeq_comment>24.25.L.</GBSeq_comment>
+    <GBSeq_source-db>prf: locus 0510475A;; state: diabetes;; taxonomy: Mammalia.</GBSeq_source-db>
+    <GBSeq_feature-table>
+      <GBFeature>
+        <GBFeature_key>source</GBFeature_key>
+        <GBFeature_location>1..30</GBFeature_location>
+        <GBFeature_intervals>
+          <GBInterval>
+            <GBInterval_from>1</GBInterval_from>
+            <GBInterval_to>30</GBInterval_to>
+            <GBInterval_accession>0510475A</GBInterval_accession>
+          </GBInterval>
+        </GBFeature_intervals>
+        <GBFeature_quals>
+          <GBQualifier>
+            <GBQualifier_name>organism</GBQualifier_name>
+            <GBQualifier_value>Homo sapiens</GBQualifier_value>
+          </GBQualifier>
+          <GBQualifier>
+            <GBQualifier_name>db_xref</GBQualifier_name>
+            <GBQualifier_value>taxon:9606</GBQualifier_value>
+          </GBQualifier>
+        </GBFeature_quals>
+      </GBFeature>
+      <GBFeature>
+        <GBFeature_key>Region</GBFeature_key>
+        <GBFeature_location>2..&gt;30</GBFeature_location>
+        <GBFeature_intervals>
+          <GBInterval>
+            <GBInterval_from>2</GBInterval_from>
+            <GBInterval_to>30</GBInterval_to>
+            <GBInterval_accession>0510475A</GBInterval_accession>
+          </GBInterval>
+        </GBFeature_intervals>
+        <GBFeature_partial3 value="true"/>
+        <GBFeature_quals>
+          <GBQualifier>
+            <GBQualifier_name>region_name</GBQualifier_name>
+            <GBQualifier_value>IlGF_insulin_like</GBQualifier_value>
+          </GBQualifier>
+          <GBQualifier>
+            <GBQualifier_name>note</GBQualifier_name>
+            <GBQualifier_value>IlGF_like family, insulin_like subgroup, specific to vertebrates. Members include a number of peptides including insulin and insulin-like growth factors I and II, which play a variety of roles in controlling processes such as metabolism, growth and...; cd04367</GBQualifier_value>
+          </GBQualifier>
+          <GBQualifier>
+            <GBQualifier_name>db_xref</GBQualifier_name>
+            <GBQualifier_value>CDD:239833</GBQualifier_value>
+          </GBQualifier>
+        </GBFeature_quals>
+      </GBFeature>
+    </GBSeq_feature-table>
+    <GBSeq_sequence>fvnqhlcgshlvealylvcgergffytpkt</GBSeq_sequence>
+  </GBSeq>
+
+</GBSet>
