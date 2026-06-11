@@ -4,6 +4,8 @@ dist/
 *.exe
 *.test
 *.out
+coverage.html
+coverage.*
 
 # Go
 vendor/
