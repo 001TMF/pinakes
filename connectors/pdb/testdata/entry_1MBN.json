@@ -1,0 +1,32 @@
+{
+  "rcsb_id": "1MBN",
+  "struct": {
+    "title": "The stereochemistry of the protein myoglobin"
+  },
+  "exptl": [
+    {
+      "method": "X-RAY DIFFRACTION"
+    }
+  ],
+  "rcsb_accession_info": {
+    "deposit_date": "1973-04-05T00:00:00.000+00:00",
+    "initial_release_date": "1976-05-19T00:00:00.000+00:00",
+    "revision_date": "2024-02-14T00:00:00.000+00:00",
+    "major_revision": 1,
+    "minor_revision": 4
+  },
+  "rcsb_entry_info": {
+    "resolution_combined": [
+      2.0
+    ],
+    "molecular_weight": 17.87
+  },
+  "rcsb_entry_container_identifiers": {
+    "polymer_entity_ids": [
+      "1"
+    ],
+    "assembly_ids": [
+      "1"
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "rcsb_id": "4HHB",
+  "struct": {
+    "title": "THE CRYSTAL STRUCTURE OF HUMAN DEOXYHAEMOGLOBIN AT 1.74 ANGSTROMS RESOLUTION"
+  },
+  "exptl": [
+    {
+      "method": "X-RAY DIFFRACTION"
+    }
+  ],
+  "rcsb_accession_info": {
+    "deposit_date": "1984-03-07T00:00:00.000+00:00",
+    "initial_release_date": "1984-07-17T00:00:00.000+00:00",
+    "revision_date": "2024-05-22T00:00:00.000+00:00",
+    "major_revision": 4,
+    "minor_revision": 2
+  },
+  "rcsb_entry_info": {
+    "resolution_combined": [
+      1.74
+    ],
+    "molecular_weight": 64.74
+  },
+  "rcsb_entry_container_identifiers": {
+    "polymer_entity_ids": [
+      "1",
+      "2"
+    ],
+    "assembly_ids": [
+      "1"
+    ]
+  }
+}

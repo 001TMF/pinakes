@@ -1,0 +1,1 @@
+HTTP 204: no content; fake doer returns status 204 and NO body. The connector treats this as total_count=0 (zero hits), never a JSON decode error.
