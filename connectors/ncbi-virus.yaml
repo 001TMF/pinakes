@@ -1,0 +1,67 @@
+# connectors/ncbi-virus.yaml — the declarative part of the NCBI Virus connector.
+# Deserializes into connectors.Spec and MUST pass Spec.Validate(). The typed plugin
+# (connectors/ncbivirus/ncbivirus.go) implements contract.Connector for the part
+# that is genuinely code: query planning, retrieval, normalization, and the encoded
+# web-UI filter semantics. NCBI Virus rides the NCBI Datasets v2 REST API
+# (api.ncbi.nlm.nih.gov/datasets/v2/virus). It clones the UniProt cursor-header
+# archetype — total, continuation token, and source version all live in RESPONSE
+# HEADERS — with one hard twist UniProt never exercised: the virus dataset_report
+# exposes NO sort parameter, so the server's walk order (release-date desc) is NOT
+# reproducible. Determinism is IMPOSED by us (sort.Strings on the accession list +
+# slice sorting in Normalize), never requested from the API.
+id: ncbi-virus
+domain: viruses
+maturity: L2
+endpoints:
+  # Validate requires every endpoint URL to be https:// (SSRF/egress allowlist;
+  # spec.go). One REST host serves both the list (search) and per-accession paths:
+  #   GET /datasets/v2/virus/taxon/{taxon}/dataset_report?... ->
+  #       ndjson lines (Accept: application/x-ndjson) +
+  #       x-ncbi-total-count / x-ncbi-next-page-token / x-datasets-version headers
+  #   GET /datasets/v2/virus/accession/{acc}/dataset_report (Accept: ndjson) ->
+  #       one bare report JSON object per line (no reports[] envelope) +
+  #       x-datasets-version header
+  rest: https://api.ncbi.nlm.nih.gov
+auth: none # api_key optional (raises rps); not required
+upstream_limit:
+  # Unauthenticated ceiling per x-ratelimit-limit: 5. on_429 must be
+  # backoff/queue/fail — a 429 may carry Retry-After, which the connector honors
+  # (OutcomeThrottled + capped backoff); it does NOT trip the breaker.
+  rps: 5
+  burst: 5
+  on_429: backoff
+identifiers:
+  - ncbi_nucleotide # GenBank/RefSeq nucleotide accession, e.g. NC_045512.2
+  - taxon # NCBI Taxonomy id, e.g. 2697049
+license:
+  # NCBI data is U.S. Government public domain. Acknowledgment is requested, not a
+  # license obligation -> CC0-1.0, NOT copyleft, NO mandatory attribution.
+  # copyleft:false + redistribute:true => HostServe posture => materializable, so an
+  # L2 pinned snapshot is byte-reproducible. requiresAttribution(CC0)=false, so no
+  # attribution string is needed (Validate passes).
+  spdx: CC0-1.0
+  redistribute: true
+  snapshot: true
+  copyleft: false
+pagination:
+  # The dataset_report endpoint pages by an OPAQUE continuation token carried in the
+  # x-ncbi-next-page-token response header (absent/empty on the last page), passed
+  # back as &page_token=. 'token' is a valid pagination style. reconcile_count:true
+  # — the x-ncbi-total-count response header is the authoritative total the connector
+  # reconciles against for complete-or-fail (NEVER /genome's record_count, a
+  # different counter). The token is transient: NEVER stored in a RawRecord, NEVER
+  # hashed. page_size is the API max.
+  style: token
+  reconcile_count: true
+  page_size: 1000
+outputs:
+  - json
+  - fasta
+manifest:
+  # datasets_version is the x-datasets-version response header value (e.g. 18.30.1).
+  # The connector stamps it on RecordSet.SourceVersion; the resolver bakes it into
+  # the content-addressed snapshot payload, so Verify re-derives it from the stored
+  # bytes — it is ATTESTED, not merely recorded.
+  source_version_field: datasets_version
+  hash: sha256
+plugin: connectors/ncbivirus/ncbivirus.go

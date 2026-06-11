@@ -1,0 +1,9 @@
+{
+  "IdentifierList": {
+    "ListKey": "8675309000000000000",
+    "Size": 3,
+    "EntrezWebEnv": "MCID_VOLATILE_DO_NOT_HASH",
+    "EntrezQueryKey": 1,
+    "EntrezURL": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/elink.fcgi?volatile"
+  }
+}

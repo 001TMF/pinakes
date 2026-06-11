@@ -1,0 +1,59 @@
+# connectors/chembl.yaml — the declarative part of the ChEMBL connector.
+# Deserializes into connectors.Spec and MUST pass Spec.Validate(). The typed
+# plugin (connectors/chembl/chembl.go) implements contract.Connector for the part
+# that is genuinely code: query planning, retrieval, normalization, and the
+# encoded web-UI filter semantics. This is the FIRST CopyleftIsolated connector —
+# the LICENSE-FENCE prover: CC-BY-SA-3.0 is share-alike, so the engine refuses to
+# materialize it and serves every result LIVE / Reproducible:false.
+id: chembl
+domain: drugs
+maturity: L2
+endpoints:
+  # Validate requires every endpoint URL to be https:// (SSRF/egress allowlist;
+  # spec.go). ChEMBL exposes one Django/Tastypie REST API; use the `.json` suffix.
+  #   GET /molecule.json?limit&offset&order_by&only -> page_meta.total_count + ids
+  #   GET /molecule/{chembl_id}.json                 -> per-molecule record (Raw)
+  #   GET /status.json                               -> chembl_db_version
+  rest: https://www.ebi.ac.uk/chembl/api/data
+auth: none
+upstream_limit:
+  # EBI shared infrastructure: stay polite. burst >= rps as Validate requires.
+  # on_429 must be backoff/queue/fail — a 429 is a rate limit, not an outage, so
+  # the connector reports OutcomeThrottled and backs off (never trips the breaker).
+  rps: 5
+  burst: 10
+  on_429: backoff
+identifiers:
+  - chembl # molecule_chembl_id, e.g. CHEMBL25 (aspirin)
+license:
+  # ChEMBL is "Creative Commons Attribution-ShareAlike 3.0 Unported" => SPDX
+  # CC-BY-SA-3.0: copyleft (share-alike) AND attribution-bearing. validateLicense
+  # REJECTS copyleft:true + redistribute:true, so redistribute MUST be false.
+  # Posture() then returns CopyleftIsolated, and resolver.materializable() (which
+  # requires HostServe) REFUSES to snapshot it: every result is served LIVE,
+  # Reproducible:false. CC-BY-SA trips requiresAttribution() => a non-empty
+  # attribution string is mandatory and travels embedded in exports.
+  spdx: CC-BY-SA-3.0
+  redistribute: false
+  snapshot: false
+  copyleft: true
+  attribution: "Data from ChEMBL (https://www.ebi.ac.uk/chembl), EMBL-EBI, licensed CC BY-SA 3.0."
+pagination:
+  # /molecule.json pages by offset+limit; page_meta.total_count is the authoritative
+  # total the connector reconciles against for complete-or-fail. limit is hard-capped
+  # at 1000 (>1000 is silently clamped). page_meta.next is a request-echo URL, NOT an
+  # opaque cursor — the walk is driven by offset += limit and never hashes `next`.
+  style: offset
+  reconcile_count: true
+  page_size: 1000
+outputs:
+  - json
+manifest:
+  # The molecule body carries no per-record timestamp; the only release watermark is
+  # /status.json chembl_db_version (e.g. "ChEMBL_37"). Fetched once as a side-call and
+  # stamped on RecordSet.SourceVersion (UniProt-style). For a CopyleftIsolated source
+  # the snapshot is never written, so this attestation is latent (it activates if/when
+  # the isolated-namespace fence ships).
+  source_version_field: chembl_db_version
+  hash: sha256
+plugin: connectors/chembl/chembl.go

@@ -1,0 +1,8 @@
+{
+  "chembl_db_version": "ChEMBL_37",
+  "chembl_release_date": "2026-05-01",
+  "status": "UP",
+  "activities": 20000000,
+  "molecules": 2921148,
+  "targets": 15000
+}

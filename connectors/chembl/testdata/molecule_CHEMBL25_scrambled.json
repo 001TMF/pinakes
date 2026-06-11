@@ -1,0 +1,50 @@
+{
+  "molecule_chembl_id": "CHEMBL25",
+  "pref_name": "ASPIRIN",
+  "molecule_type": "Small molecule",
+  "structure_type": "MOL",
+  "max_phase": 4,
+  "first_approval": 1950,
+  "withdrawn_flag": false,
+  "molecule_hierarchy": {
+    "molecule_chembl_id": "CHEMBL25",
+    "parent_chembl_id": "CHEMBL25"
+  },
+  "molecule_structures": {
+    "canonical_smiles": "CC(=O)Oc1ccccc1C(=O)O",
+    "standard_inchi": "InChI=1S/C9H8O4/c1-6(10)13-8-5-3-2-4-7(8)9(11)12/h2-5H,1H3,(H,11,12)",
+    "standard_inchi_key": "BSYNRYMUTXBXSQ-UHFFFAOYSA-N",
+    "molfile": "\n     A COMPLETELY DIFFERENT MOLFILE BLOB THAT MUST NOT MOVE THE HASH\n\n 99 99  0  0  0  0  0  0  0  0999 V2000\nM  END\n"
+  },
+  "molecule_properties": {
+    "full_mwt": "180.16",
+    "mw_freebase": "180.16",
+    "alogp": "1.31",
+    "psa": "63.60",
+    "hba": "3",
+    "hbd": "1",
+    "rtb": "2",
+    "qed_weighted": "0.55",
+    "num_ro5_violations": "0"
+  },
+  "molecule_synonyms": [
+    {
+      "molecule_synonym": "ASA",
+      "syn_type": "RESEARCH_CODE"
+    },
+    {
+      "molecule_synonym": "Aspirin",
+      "syn_type": "TRADE_NAME"
+    },
+    {
+      "molecule_synonym": "Acetylsalicylic acid",
+      "syn_type": "INN"
+    }
+  ],
+  "atc_classifications": [
+    "B01AC06",
+    "N02BA01",
+    "A01AD05"
+  ],
+  "withdrawn_year": null
+}

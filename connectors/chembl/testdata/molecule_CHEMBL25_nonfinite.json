@@ -1,0 +1,27 @@
+{
+  "molecule_chembl_id": "CHEMBL25",
+  "pref_name": "ASPIRIN",
+  "molecule_type": "Small molecule",
+  "structure_type": "MOL",
+  "max_phase": 4,
+  "first_approval": 1950,
+  "withdrawn_flag": false,
+  "molecule_structures": {
+    "canonical_smiles": "CC(=O)Oc1ccccc1C(=O)O",
+    "standard_inchi_key": "BSYNRYMUTXBXSQ-UHFFFAOYSA-N",
+    "molfile": "\nM  END\n"
+  },
+  "molecule_properties": {
+    "full_mwt": "180.16",
+    "mw_freebase": "180.16",
+    "alogp": "1.31",
+    "psa": 1e400,
+    "hba": "3",
+    "hbd": "1",
+    "rtb": "2",
+    "qed_weighted": "0.55",
+    "num_ro5_violations": "0"
+  },
+  "molecule_synonyms": [],
+  "atc_classifications": []
+}

@@ -1,0 +1,32 @@
+id: pubchem
+domain: compounds
+maturity: L2
+endpoints:
+  rest: https://pubchem.ncbi.nlm.nih.gov/rest/pug
+auth: none
+upstream_limit:
+  rps: 5            # PubChem hard cap is 5 req/s per user
+  burst: 5          # burst must be >= rps (Validate); PubChem is strict, keep == rps
+  on_429: backoff   # mechanism is HTTP 503 (no Retry-After); the plugin maps 503 -> throttled backoff
+identifiers:
+  - pubchem_cid     # PC_Compounds[0].id.id.cid, e.g. 2244
+license:
+  # PubChem records are produced by/for the US Government => public domain (NCBI policy).
+  # No copyleft, no legally-required attribution. CC0-1.0 is the engine-correct
+  # public-domain mapping (no attribution obligation, so spec.Validate's
+  # requiresAttribution does NOT fire — matches PDB's CC0). copyleft:false +
+  # redistribute:true => HostServe => materializable.
+  spdx: CC0-1.0
+  redistribute: true
+  snapshot: true
+  copyleft: false
+pagination:
+  style: offset           # listkey_start / listkey_count
+  reconcile_count: true   # IdentifierList.Size is the authoritative total
+  page_size: 10000        # PUG-REST handles large listkey slices; clamp generously
+outputs:
+  - json
+manifest:
+  source_version_field: data_digest   # data-derived watermark; PubChem has no upstream release field
+  hash: sha256
+plugin: connectors/pubchem/pubchem.go
