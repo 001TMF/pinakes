@@ -1,0 +1,53 @@
+# connectors/pdb.yaml — the declarative part of the PDB (RCSB) connector.
+# Deserializes into connectors.Spec and MUST pass Spec.Validate(). The typed
+# plugin (connectors/pdb/pdb.go) implements contract.Connector for the part that
+# is genuinely code: query planning, retrieval, normalization, and the encoded
+# web-UI filter semantics. This is the FIRST L2 reference connector and the
+# pattern the other domain connectors copy.
+id: pdb
+domain: structures
+maturity: L2
+endpoints:
+  # Validate requires every endpoint URL to be https:// (SSRF/egress allowlist;
+  # spec.go). RCSB exposes two distinct APIs:
+  search: https://search.rcsb.org # POST /rcsbsearch/v2/query -> total_count + identifiers
+  data: https://data.rcsb.org # GET  /rest/v1/core/entry/{id} -> per-entry record
+auth: none
+upstream_limit:
+  # RCSB publishes no numeric rate limit ("a handful of req/s") and no guaranteed
+  # Retry-After. These are conservative; burst >= rps as Validate requires. on_429
+  # must be backoff/queue/fail — 429 is a rate limit, not an outage, so the
+  # connector reports OutcomeThrottled and backs off (it does NOT trip the breaker).
+  rps: 5
+  burst: 10
+  on_429: backoff
+identifiers:
+  - pdb # entry id, e.g. 4HHB (also 8-char extended pdb_0000XXXX)
+  - pdb_entity # entry_entityId, e.g. 4HHB_1 (polymer_entity granularity; v1.1 edge)
+  - uniprot # cross-ref carried on polymer_entity records (idgraph edge; v1.1)
+license:
+  # CC0 1.0 public-domain dedication -> HostServe posture (copyleft=false,
+  # redistribute=true). HostServe + redistribute + snapshot => materializable, so
+  # an L2 pinned snapshot is byte-reproducible. CC0 carries no attribution
+  # obligation, so no attribution string is required.
+  spdx: CC0-1.0
+  redistribute: true
+  snapshot: true
+  copyleft: false
+pagination:
+  # The Search API pages by request_options.paginate {start, rows}, rows capped at
+  # 10000. reconcile_count:true — total_count is the authoritative total the
+  # connector reconciles against for complete-or-fail.
+  style: offset
+  reconcile_count: true
+  page_size: 10000
+outputs:
+  - json
+  - mmcif
+  - parquet
+manifest:
+  # initial_release_date is stable and present on every entry; the connector
+  # derives RecordSet.SourceVersion deterministically as the max over the records.
+  source_version_field: rcsb_accession_info.initial_release_date
+  hash: sha256
+plugin: connectors/pdb/pdb.go

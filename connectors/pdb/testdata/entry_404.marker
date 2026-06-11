@@ -1,0 +1,1 @@
+HTTP 404: id not found; fake doer returns status 404 with this empty-ish body. The connector skips a 404 entry (fetched<authoritative -> downgrade).
