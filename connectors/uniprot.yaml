@@ -1,0 +1,63 @@
+# connectors/uniprot.yaml — the declarative part of the UniProt (UniProtKB)
+# connector. Deserializes into connectors.Spec and MUST pass Spec.Validate(). The
+# typed plugin (connectors/uniprot/uniprot.go) implements contract.Connector for
+# the part that is genuinely code: query planning, retrieval, normalization, and
+# the encoded web-UI filter semantics. This is the SECOND L2 reference connector
+# (after PDB) — it proves the PDB pattern generalizes to a source whose
+# authoritative total, pagination cursor, and source version all live in RESPONSE
+# HEADERS rather than the body, and whose CC-BY license carries an attribution
+# obligation PDB's CC0 never exercised.
+id: uniprot
+domain: proteins
+maturity: L2
+endpoints:
+  # Validate requires every endpoint URL to be https:// (SSRF/egress allowlist;
+  # spec.go). UniProt exposes one REST host serving both the search and the
+  # per-entry paths:
+  #   GET /uniprotkb/search?... -> {"results":[{"primaryAccession":...}]} +
+  #                                X-Total-Results / X-UniProt-Release / Link headers
+  #   GET /uniprotkb/{accession}.json -> per-entry record + X-UniProt-Release header
+  rest: https://rest.uniprot.org
+auth: none
+upstream_limit:
+  # UniProt's published guidance is a few requests/second; these are conservative
+  # and satisfy Validate (burst >= rps). on_429 must be backoff/queue/fail — a 429
+  # carries Retry-After, which the connector honors (OutcomeThrottled + capped
+  # backoff); it does NOT trip the breaker.
+  rps: 10
+  burst: 20
+  on_429: backoff
+identifiers:
+  - uniprot # primaryAccession, e.g. P69905
+license:
+  # UniProt is CC BY 4.0 (since 2022). copyleft:false + redistribute:true =>
+  # HostServe posture => materializable, so an L2 pinned snapshot is
+  # byte-reproducible. CC-BY REQUIRES a non-empty attribution string
+  # (spec.Validate enforces requiresAttribution); this is the attribution axis the
+  # CC0 PDB connector never exercised. The string travels embedded in every export
+  # and is re-derived (and so attested) by Verify (license drift => ErrLicenseDrift).
+  spdx: CC-BY-4.0
+  redistribute: true
+  snapshot: true
+  copyleft: false
+  attribution: "Data from UniProt (https://www.uniprot.org), licensed CC BY 4.0."
+pagination:
+  # The search endpoint pages by an OPAQUE cursor carried in the Link rel="next"
+  # response header (absent on the last page). reconcile_count:true — the
+  # X-Total-Results response header is the authoritative total the connector
+  # reconciles against for complete-or-fail. The cursor token is transient: it is
+  # NEVER stored in a RawRecord and NEVER enters the hash. size is the UniProt cap.
+  style: cursor
+  reconcile_count: true
+  page_size: 500
+outputs:
+  - json
+  - fasta
+manifest:
+  # release is the X-UniProt-Release response header value (e.g. 2026_02). The
+  # connector stamps it on RecordSet.SourceVersion; the resolver bakes it into the
+  # content-addressed snapshot payload, so Verify re-derives it from the stored
+  # bytes — it is ATTESTED, not merely recorded.
+  source_version_field: release
+  hash: sha256
+plugin: connectors/uniprot/uniprot.go
