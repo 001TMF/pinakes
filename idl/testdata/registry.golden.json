@@ -1,0 +1,398 @@
+{
+  "version": "1.0.0",
+  "verbs": [
+    {
+      "verb": "catalog",
+      "name": "catalog",
+      "cli_name": "catalog",
+      "mcp_tool_name": "pinakes_catalog",
+      "rest_method": "GET",
+      "rest_path": "/v1/catalog",
+      "request": [
+        {
+          "name": "SourceID",
+          "json": "source_id"
+        }
+      ],
+      "response": [
+        {
+          "name": "Sources",
+          "json": "sources"
+        },
+        {
+          "name": "Schema",
+          "json": "schema"
+        },
+        {
+          "name": "Error",
+          "json": "error"
+        }
+      ],
+      "errors": [
+        "UNKNOWN_SOURCE",
+        "INTERNAL"
+      ]
+    },
+    {
+      "verb": "estimate",
+      "name": "estimate",
+      "cli_name": "estimate",
+      "mcp_tool_name": "pinakes_estimate",
+      "rest_method": "POST",
+      "rest_path": "/v1/estimate",
+      "request": [
+        {
+          "name": "SourceID",
+          "json": "source_id"
+        },
+        {
+          "name": "Filters",
+          "json": "filters"
+        },
+        {
+          "name": "SnapshotVersion",
+          "json": "snapshot_version"
+        }
+      ],
+      "response": [
+        {
+          "name": "SourceID",
+          "json": "source_id"
+        },
+        {
+          "name": "EstimatedRecords",
+          "json": "estimated_records"
+        },
+        {
+          "name": "EstimatedBytes",
+          "json": "estimated_bytes"
+        },
+        {
+          "name": "EstimatedSourceCalls",
+          "json": "estimated_source_calls"
+        },
+        {
+          "name": "Error",
+          "json": "error"
+        }
+      ],
+      "errors": [
+        "BAD_ENUM",
+        "UNKNOWN_FIELD",
+        "INVALID_FILTER",
+        "UNKNOWN_SOURCE",
+        "SNAPSHOT_NOT_FOUND",
+        "INTERNAL"
+      ]
+    },
+    {
+      "verb": "export",
+      "name": "export",
+      "cli_name": "export",
+      "mcp_tool_name": "pinakes_export",
+      "rest_method": "POST",
+      "rest_path": "/v1/export",
+      "request": [
+        {
+          "name": "SourceID",
+          "json": "source_id"
+        },
+        {
+          "name": "Filters",
+          "json": "filters"
+        },
+        {
+          "name": "IDs",
+          "json": "ids"
+        },
+        {
+          "name": "OutputFormat",
+          "json": "output_format"
+        },
+        {
+          "name": "SnapshotVersion",
+          "json": "snapshot_version"
+        },
+        {
+          "name": "RequestedAssembly",
+          "json": "requested_assembly"
+        }
+      ],
+      "response": [
+        {
+          "name": "Manifest",
+          "json": "manifest"
+        },
+        {
+          "name": "Location",
+          "json": "location"
+        },
+        {
+          "name": "OutputFormat",
+          "json": "output_format"
+        },
+        {
+          "name": "JobID",
+          "json": "job_id"
+        },
+        {
+          "name": "Error",
+          "json": "error"
+        }
+      ],
+      "errors": [
+        "BAD_ENUM",
+        "UNKNOWN_FIELD",
+        "INVALID_FILTER",
+        "UNKNOWN_SOURCE",
+        "SNAPSHOT_NOT_FOUND",
+        "INTERNAL"
+      ]
+    },
+    {
+      "verb": "get",
+      "name": "get",
+      "cli_name": "get",
+      "mcp_tool_name": "pinakes_get",
+      "rest_method": "POST",
+      "rest_path": "/v1/get",
+      "request": [
+        {
+          "name": "SourceID",
+          "json": "source_id"
+        },
+        {
+          "name": "IDs",
+          "json": "ids"
+        },
+        {
+          "name": "AsOfSnapshot",
+          "json": "as_of_snapshot"
+        },
+        {
+          "name": "SnapshotVersion",
+          "json": "snapshot_version"
+        },
+        {
+          "name": "RequestedAssembly",
+          "json": "requested_assembly"
+        }
+      ],
+      "response": [
+        {
+          "name": "Records",
+          "json": "records"
+        },
+        {
+          "name": "Manifest",
+          "json": "manifest"
+        },
+        {
+          "name": "Error",
+          "json": "error"
+        }
+      ],
+      "errors": [
+        "GRAPH_DRIFT",
+        "UNKNOWN_SOURCE",
+        "SNAPSHOT_NOT_FOUND",
+        "INTERNAL"
+      ]
+    },
+    {
+      "verb": "jobs",
+      "name": "jobs",
+      "cli_name": "jobs",
+      "mcp_tool_name": "pinakes_jobs",
+      "rest_method": "GET",
+      "rest_path": "/v1/jobs",
+      "request": [
+        {
+          "name": "JobID",
+          "json": "job_id"
+        },
+        {
+          "name": "Cancel",
+          "json": "cancel"
+        }
+      ],
+      "response": [
+        {
+          "name": "JobID",
+          "json": "job_id"
+        },
+        {
+          "name": "State",
+          "json": "state"
+        },
+        {
+          "name": "Location",
+          "json": "location"
+        },
+        {
+          "name": "Error",
+          "json": "error"
+        }
+      ],
+      "errors": [
+        "INTERNAL"
+      ]
+    },
+    {
+      "verb": "resolve",
+      "name": "resolve",
+      "cli_name": "resolve",
+      "mcp_tool_name": "pinakes_resolve",
+      "rest_method": "POST",
+      "rest_path": "/v1/resolve",
+      "request": [
+        {
+          "name": "SourceID",
+          "json": "source_id"
+        },
+        {
+          "name": "IDs",
+          "json": "ids"
+        },
+        {
+          "name": "ResolveTo",
+          "json": "resolve_to"
+        },
+        {
+          "name": "AsOfSnapshot",
+          "json": "as_of_snapshot"
+        },
+        {
+          "name": "SnapshotVersion",
+          "json": "snapshot_version"
+        }
+      ],
+      "response": [
+        {
+          "name": "Records",
+          "json": "records"
+        },
+        {
+          "name": "Manifest",
+          "json": "manifest"
+        },
+        {
+          "name": "Error",
+          "json": "error"
+        }
+      ],
+      "errors": [
+        "GRAPH_DRIFT",
+        "PROVENANCE_DRIFT",
+        "UNKNOWN_SOURCE",
+        "SNAPSHOT_NOT_FOUND",
+        "INTERNAL"
+      ]
+    },
+    {
+      "verb": "search",
+      "name": "search",
+      "cli_name": "search",
+      "mcp_tool_name": "pinakes_search",
+      "rest_method": "POST",
+      "rest_path": "/v1/search",
+      "request": [
+        {
+          "name": "SourceID",
+          "json": "source_id"
+        },
+        {
+          "name": "Filters",
+          "json": "filters"
+        },
+        {
+          "name": "SnapshotVersion",
+          "json": "snapshot_version"
+        },
+        {
+          "name": "RequestedAssembly",
+          "json": "requested_assembly"
+        },
+        {
+          "name": "Limit",
+          "json": "limit"
+        },
+        {
+          "name": "Cursor",
+          "json": "cursor"
+        }
+      ],
+      "response": [
+        {
+          "name": "Records",
+          "json": "records"
+        },
+        {
+          "name": "Manifest",
+          "json": "manifest"
+        },
+        {
+          "name": "Error",
+          "json": "error"
+        }
+      ],
+      "errors": [
+        "BAD_ENUM",
+        "UNKNOWN_FIELD",
+        "INVALID_FILTER",
+        "UNKNOWN_SOURCE",
+        "SNAPSHOT_NOT_FOUND",
+        "INTERNAL"
+      ]
+    },
+    {
+      "verb": "verify",
+      "name": "verify",
+      "cli_name": "verify",
+      "mcp_tool_name": "pinakes_verify",
+      "rest_method": "POST",
+      "rest_path": "/v1/verify",
+      "request": [
+        {
+          "name": "Manifest",
+          "json": "manifest"
+        }
+      ],
+      "response": [
+        {
+          "name": "Verified",
+          "json": "verified"
+        },
+        {
+          "name": "Error",
+          "json": "error"
+        }
+      ],
+      "errors": [
+        "MANIFEST_NIL",
+        "NOT_REPRODUCIBLE",
+        "NO_SOURCES",
+        "MULTI_SOURCE_UNSUPPORTED",
+        "IMMATURE_SOURCE",
+        "UNPINNED_SOURCE",
+        "MANIFEST_SCHEMA_DRIFT",
+        "ENGINE_MISMATCH",
+        "SERIALIZER_DRIFT",
+        "UNKNOWN_SOURCE",
+        "SPEC_DRIFT",
+        "FILTER_DRIFT",
+        "GRAPH_DRIFT",
+        "SNAPSHOT_NOT_FOUND",
+        "HASH_MISMATCH",
+        "SCHEMA_DRIFT",
+        "COMPLETENESS_DRIFT",
+        "SERVED_FROM_DRIFT",
+        "PROVENANCE_DRIFT",
+        "LICENSE_DRIFT",
+        "QUERY_SNAPSHOT_MISMATCH",
+        "MANIFEST_DRIFT",
+        "INTERNAL"
+      ]
+    }
+  ]
+}
