@@ -1,0 +1,33 @@
+id: alphafold
+domain: structures
+maturity: L2
+endpoints:
+  rest: https://alphafold.ebi.ac.uk        # per-entry prediction fetch (the RawRecord source)
+  search: https://www.ebi.ac.uk            # EBI Search index host (ebisearch/ws/rest/alphafold)
+auth: none
+upstream_limit:
+  rps: 10
+  burst: 20
+  on_429: backoff
+identifiers:
+  - uniprot          # uniprotAccession, e.g. P69905 (the lookup key)
+  - alphafold        # entryId, e.g. AF-P69905-F1 (the per-fragment model id)
+license:
+  # AlphaFold DB is CC-BY-4.0. copyleft:false + redistribute:true => HostServe => materializable.
+  # CC-BY REQUIRES a non-empty attribution string (spec.Validate enforces requiresAttribution).
+  spdx: CC-BY-4.0
+  redistribute: true
+  snapshot: true
+  copyleft: false
+  attribution: "AlphaFold DB (https://alphafold.ebi.ac.uk), EMBL-EBI/Google DeepMind, CC BY 4.0."
+pagination:
+  style: offset            # EBI Search start+size; ParsePaginationStyle accepts offset
+  reconcile_count: true
+  page_size: 1000          # EBI Search size cap
+outputs:
+  - json
+  - mmcif
+manifest:
+  source_version_field: release   # composite: AF model release + EBI index version (see below)
+  hash: sha256
+plugin: connectors/alphafold/alphafold.go
