@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"  ?>
+<!DOCTYPE GBSet PUBLIC "-//NCBI//NCBI GBSeq/EN" "https://www.ncbi.nlm.nih.gov/dtd/NCBI_GBSeq.dtd">
+<GBSet>
+  <GBSeq>
+
+    <GBSeq_locus>0601246A</GBSeq_locus>
+    <GBSeq_length>110</GBSeq_length>
+    <GBSeq_moltype>AA</GBSeq_moltype>
+    <GBSeq_topology>linear</GBSeq_topology>
+    <GBSeq_division>PRI</GBSeq_division>
+    <GBSeq_update-date>01-JAN-1900</GBSeq_update-date>
+    <GBSeq_create-date>19-JUN-1996</GBSeq_create-date>
+    <GBSeq_definition>insulin,prepro</GBSeq_definition>
+    <GBSeq_primary-accession>0601246A</GBSeq_primary-accession>
+    <GBSeq_accession-version>0601246A</GBSeq_accession-version>
+    <GBSeq_other-seqids>
+      <GBSeqid>prf||0601246A</GBSeqid>
+      <GBSeqid>gi|223160</GBSeqid>
+    </GBSeq_other-seqids>
+    <GBSeq_keywords>
+      <GBKeyword>prepro-Insulin</GBKeyword>
+      <GBKeyword>Human</GBKeyword>
+      <GBKeyword>Cloned DNA</GBKeyword>
+      <GBKeyword>Seq Determination</GBKeyword>
+      <GBKeyword>3&apos;/5&apos;-Untranslated Region</GBKeyword>
+      <GBKeyword>Seq Comparison with Rat&apos;s</GBKeyword>
+    </GBSeq_keywords>
+    <GBSeq_source>Homo sapiens (human)</GBSeq_source>
+    <GBSeq_organism>Homo sapiens</GBSeq_organism>
+    <GBSeq_taxonomy>Eukaryota; Metazoa; Chordata; Craniata; Vertebrata; Euteleostomi; Mammalia; Eutheria; Euarchontoglires; Primates; Haplorrhini; Catarrhini; Hominidae; Homo</GBSeq_taxonomy>
+    <GBSeq_references>
+      <GBReference>
+        <GBReference_reference>1</GBReference_reference>
+        <GBReference_position>1..110</GBReference_position>
+        <GBReference_authors>
+          <GBAuthor>Bell,G.I.</GBAuthor>
+          <GBAuthor>Swain,W.F.</GBAuthor>
+          <GBAuthor>Pictet,R.</GBAuthor>
+          <GBAuthor>Cordell,B.</GBAuthor>
+          <GBAuthor>Goodman,H.M.</GBAuthor>
+          <GBAuthor>Rutter,W.J.</GBAuthor>
+        </GBReference_authors>
+        <GBReference_title>Nucleotide sequence of a cDNA clone encoding human preproinsulin</GBReference_title>
+        <GBReference_journal>Nature 282 (5738), 525-527 (1979)</GBReference_journal>
+        <GBReference_pubmed>503234</GBReference_pubmed>
+      </GBReference>
+    </GBSeq_references>
+    <GBSeq_source-db>prf: locus 0601246A;; state: diabetes;; taxonomy: Mammalia.</GBSeq_source-db>
+    <GBSeq_feature-table>
+      <GBFeature>
+        <GBFeature_key>source</GBFeature_key>
+        <GBFeature_location>1..110</GBFeature_location>
+        <GBFeature_intervals>
+          <GBInterval>
+            <GBInterval_from>1</GBInterval_from>
+            <GBInterval_to>110</GBInterval_to>
+            <GBInterval_accession>0601246A</GBInterval_accession>
+          </GBInterval>
+        </GBFeature_intervals>
+        <GBFeature_quals>
+          <GBQualifier>
+            <GBQualifier_name>organism</GBQualifier_name>
+            <GBQualifier_value>Homo sapiens</GBQualifier_value>
+          </GBQualifier>
+          <GBQualifier>
+            <GBQualifier_name>db_xref</GBQualifier_name>
+            <GBQualifier_value>taxon:9606</GBQualifier_value>
+          </GBQualifier>
+        </GBFeature_quals>
+      </GBFeature>
+      <GBFeature>
+        <GBFeature_key>Region</GBFeature_key>
+        <GBFeature_location>26..110</GBFeature_location>
+        <GBFeature_intervals>
+          <GBInterval>
+            <GBInterval_from>26</GBInterval_from>
+            <GBInterval_to>110</GBInterval_to>
+            <GBInterval_accession>0601246A</GBInterval_accession>
+          </GBInterval>
+        </GBFeature_intervals>
+        <GBFeature_quals>
+          <GBQualifier>
+            <GBQualifier_name>region_name</GBQualifier_name>
+            <GBQualifier_value>IlGF_insulin_like</GBQualifier_value>
+          </GBQualifier>
+          <GBQualifier>
+            <GBQualifier_name>note</GBQualifier_name>
+            <GBQualifier_value>IlGF_like family, insulin_like subgroup, specific to vertebrates. Members include a number of peptides including insulin and insulin-like growth factors I and II, which play a variety of roles in controlling processes such as metabolism, growth and...; cd04367</GBQualifier_value>
+          </GBQualifier>
+          <GBQualifier>
+            <GBQualifier_name>db_xref</GBQualifier_name>
+            <GBQualifier_value>CDD:239833</GBQualifier_value>
+          </GBQualifier>
+        </GBFeature_quals>
+      </GBFeature>
+      <GBFeature>
+        <GBFeature_key>Site</GBFeature_key>
+        <GBFeature_location>order(32,35,37,108)</GBFeature_location>
+        <GBFeature_intervals>
+          <GBInterval>
+            <GBInterval_point>32</GBInterval_point>
+            <GBInterval_accession>0601246A</GBInterval_accession>
+          </GBInterval>
+          <GBInterval>
+            <GBInterval_point>35</GBInterval_point>
+            <GBInterval_accession>0601246A</GBInterval_accession>
+          </GBInterval>
+          <GBInterval>
+            <GBInterval_point>37</GBInterval_point>
+            <GBInterval_accession>0601246A</GBInterval_accession>
+          </GBInterval>
+          <GBInterval>
+            <GBInterval_point>108</GBInterval_point>
+            <GBInterval_accession>0601246A</GBInterval_accession>
+          </GBInterval>
+        </GBFeature_intervals>
+        <GBFeature_operator>order</GBFeature_operator>
+        <GBFeature_quals>
+          <GBQualifier>
+            <GBQualifier_name>site_type</GBQualifier_name>
+            <GBQualifier_value>active</GBQualifier_value>
+          </GBQualifier>
+          <GBQualifier>
+            <GBQualifier_name>note</GBQualifier_name>
+            <GBQualifier_value>putative receptor binding surface [active]</GBQualifier_value>
+          </GBQualifier>
+          <GBQualifier>
+            <GBQualifier_name>db_xref</GBQualifier_name>
+            <GBQualifier_value>CDD:239833</GBQualifier_value>
+          </GBQualifier>
+        </GBFeature_quals>
+      </GBFeature>
+    </GBSeq_feature-table>
+    <GBSeq_sequence>malwmrllpllallalwgpdpaaafvnqhlcgshlvealylvcgergffytpktrreaedlqvgqvelgggpgagslqplalegslqkrgiveqcctsicslyqlenycn</GBSeq_sequence>
+  </GBSeq>
+
+</GBSet>
