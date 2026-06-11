@@ -178,6 +178,21 @@ func (r *Resolver) serveFresh(ctx context.Context, q contract.NormalizedQuery, s
 		return resolved{}, err
 	}
 
+	// Seam check: the connector must stamp its own source id on the RecordSet.
+	// writeSnapshot keys the snapshot by rs.SourceID while the manifest records
+	// src.ID; a mismatch would materialize/attribute records under the wrong
+	// source's maturity/license provenance. Refuse loudly (defense at the seam).
+	if rs.SourceID != src.ID {
+		return resolved{}, fmt.Errorf("resolver: connector for %q stamped RecordSet.SourceID=%q (must equal the registered source id)", src.ID, rs.SourceID)
+	}
+	// Complete-or-fail LOUDLY: the engine refuses a connector's false Complete
+	// rather than trust it. NewComplete enforces count==authoritative, but a
+	// connector could hand-build a Completeness{State: Complete} with mismatched
+	// counts; such a result is not actually complete, so reject it.
+	if completeness.State == contract.CompleteState && !completeness.Reconciled() {
+		return resolved{}, fmt.Errorf("resolver: %q returned an invalid Complete: reconciled=%d != authoritative=%d (a Complete result must reconcile)", src.ID, completeness.ReconciledCount, completeness.AuthoritativeCount)
+	}
+
 	capable := !forceLive &&
 		src.Maturity.DeterminismClaimable() &&
 		completeness.IsComplete() &&
@@ -269,6 +284,13 @@ func (r *Resolver) servePinned(ctx context.Context, q contract.NormalizedQuery, 
 	}
 	if err := ctx.Err(); err != nil {
 		return resolved{}, err
+	}
+	// Seam check: a content-addressed snapshot version could be ANY source's bytes.
+	// Refuse a pinned snapshot whose stamped SourceID does not match the queried
+	// source, or its records would be normalized by the wrong connector and carry
+	// the wrong source provenance (the manifest records src.ID).
+	if rs.SourceID != src.ID {
+		return resolved{}, fmt.Errorf("resolver: pinned snapshot %q belongs to source %q, not the queried source %q", snapshotVersion, rs.SourceID, src.ID)
 	}
 	nr, err := checkedNormalize(src.Connector, q.SourceID, rs)
 	if err != nil {

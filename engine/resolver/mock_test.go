@@ -51,6 +51,13 @@ type mockConnector struct {
 	// injectNonFinite, if true, makes Normalize stamp a NaN into a field so
 	// canon.Hash rejects it with ErrNonFiniteFloat.
 	injectNonFinite bool
+	// wrongSourceID, if non-empty, is stamped on the RecordSet instead of sourceID
+	// (a connector that lies about its source — the resolver must refuse it).
+	wrongSourceID string
+	// forceCompleteness, if non-nil, is returned from Retrieve verbatim instead of
+	// the NewComplete/NewBestEffort default. Used to inject a hand-built, invalid
+	// Complete (count != authoritative) that bypasses NewComplete's panic guard.
+	forceCompleteness *contract.Completeness
 
 	// retrieveCalls counts Retrieve invocations so a test can prove a pinned read
 	// did NOT hit upstream.
@@ -92,12 +99,19 @@ func (c *mockConnector) Retrieve(p contract.Plan, gov *contract.Governor) (contr
 		recs = append(recs, contract.RawRecord{SourceAccession: m.acc, Raw: raw})
 	}
 	n := int64(len(recs))
+	stampedID := c.sourceID
+	if c.wrongSourceID != "" {
+		stampedID = c.wrongSourceID
+	}
 	rs := contract.RecordSet{
-		SourceID:            c.sourceID,
+		SourceID:            stampedID,
 		SourceVersion:       c.sourceVersion,
 		Records:             recs,
 		RetrievalStartCount: n,
 		RetrievalEndCount:   n,
+	}
+	if c.forceCompleteness != nil {
+		return rs, *c.forceCompleteness, nil
 	}
 	if c.complete {
 		return rs, contract.NewComplete(n, n), nil

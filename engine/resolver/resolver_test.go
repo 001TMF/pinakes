@@ -409,3 +409,57 @@ func TestResolve_NormalizeCountMismatchRefused(t *testing.T) {
 		t.Fatalf("expected the record-count-preserving refusal, got %v", err)
 	}
 }
+
+// TestResolve_ConnectorWrongSourceIDRefused: a connector that stamps a SourceID
+// other than its registered id is refused at the seam — records must never be
+// materialized/attributed under the wrong source's maturity/license provenance.
+// (Cross-model review finding.)
+func TestResolve_ConnectorWrongSourceIDRefused(t *testing.T) {
+	store, _ := newMemStore(t)
+	src := mockSource("pdb", contract.L2Normalized, true)
+	src.Connector.(*mockConnector).wrongSourceID = "ncbi" // lies about its source
+	r := NewResolver(map[string]Source{"pdb": src}, testGovernor(), store, nil, testEngineVersion)
+
+	_, _, err := r.Resolve(context.Background(), contract.NormalizedQuery{SourceID: "pdb", Operation: "search"})
+	if err == nil || !strings.Contains(err.Error(), "must equal the registered source id") {
+		t.Fatalf("expected a SourceID-mismatch refusal, got %v", err)
+	}
+}
+
+// TestResolve_ConnectorFalseCompleteRefused: a connector that hand-builds a
+// Completeness with State=Complete but mismatched reconciled/authoritative counts
+// (bypassing NewComplete's panic guard) is refused LOUDLY — the engine enforces
+// complete-or-fail rather than trusting the connector. (Cross-model review finding.)
+func TestResolve_ConnectorFalseCompleteRefused(t *testing.T) {
+	store, _ := newMemStore(t)
+	src := mockSource("pdb", contract.L2Normalized, true)
+	bad := contract.Completeness{State: contract.CompleteState, ReconciledCount: 1, AuthoritativeCount: 2}
+	src.Connector.(*mockConnector).forceCompleteness = &bad
+	r := NewResolver(map[string]Source{"pdb": src}, testGovernor(), store, nil, testEngineVersion)
+
+	_, _, err := r.Resolve(context.Background(), contract.NormalizedQuery{SourceID: "pdb", Operation: "search"})
+	if err == nil || !strings.Contains(err.Error(), "invalid Complete") {
+		t.Fatalf("expected an invalid-Complete refusal, got %v", err)
+	}
+}
+
+// TestResolve_PinnedSnapshotWrongSourceRefused: a query for source beta that pins
+// a snapshot materialized for source alpha is refused — a content-addressed
+// version could be any source's bytes, and serving it would attribute alpha's
+// records to beta. (Cross-model review finding.)
+func TestResolve_PinnedSnapshotWrongSourceRefused(t *testing.T) {
+	store, _ := newMemStore(t)
+	alpha := mockSource("alpha", contract.L2Normalized, true)
+	beta := mockSource("beta", contract.L2Normalized, true)
+	r := NewResolver(map[string]Source{"alpha": alpha, "beta": beta}, testGovernor(), store, nil, testEngineVersion)
+
+	_, mAlpha, err := r.Resolve(context.Background(), contract.NormalizedQuery{SourceID: "alpha", Operation: "search"})
+	if err != nil {
+		t.Fatalf("materialize alpha: %v", err)
+	}
+	pin := mAlpha.Sources[0].SnapshotVersion
+	_, _, err = r.Resolve(context.Background(), contract.NormalizedQuery{SourceID: "beta", SnapshotVersion: pin})
+	if err == nil || !strings.Contains(err.Error(), "belongs to source") {
+		t.Fatalf("expected a cross-source pinned-snapshot refusal, got %v", err)
+	}
+}

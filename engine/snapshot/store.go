@@ -34,12 +34,23 @@ const servedFromPrefix = "snapshot@"
 
 // Store is a content-addressed, versioned snapshot store over a Backend. The
 // zero value is not usable; construct it with NewStore.
+//
+// CONCURRENCY INVARIANT: a single *Store is safe for concurrent use by many
+// goroutines (its mutex serializes writes, GC, and version-index mutations). It
+// is NOT safe to operate TWO *Store instances over the same root concurrently:
+// the mutex is per-instance, so two Stores racing load-modify-save on the version
+// index (versions.json) can lose a write (last-writer-wins), making an otherwise-
+// successful WriteSnapshot unreachable. Use exactly one *Store per root per
+// process. Coordinating multiple processes over a shared root would require an
+// external/file lock around the version-index update — deferred until a multi-
+// writer deployment exists (the content chunks are immutable and content-
+// addressed, so only the small mutable index needs that coordination).
 type Store struct {
 	root    string
 	backend Backend
 	cfg     ChunkerConfig
 
-	mu sync.Mutex // serializes writes, GC, and version-index mutations
+	mu sync.Mutex // serializes writes, GC, and version-index mutations (per-instance)
 }
 
 // NewStore opens (creating directories as needed) a filesystem-backed store
