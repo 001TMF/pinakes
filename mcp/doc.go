@@ -1,7 +1,5 @@
-// Package mcp implements the `pinakes mcp` server — the same engine exposed to
-// agents as typed MCP tools (catalog, search, get, resolve, estimate, export,
-// jobs, verify). It is a thin wrapper over the engine, generated from the same
-// IDL as the CLI and REST surfaces so the three stay in parity.
-//
-// This is a placeholder so the package tree compiles. Built in Stage 2.
 package mcp
+
+// The package doc comment lives in server.go (the surface's entry point). This
+// file remains as the package's original anchor in the tree; the Stage 2
+// implementation is in server.go and render.go.
