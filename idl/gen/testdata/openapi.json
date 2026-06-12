@@ -1,0 +1,782 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Pinakes",
+    "version": "1.0.0",
+    "description": "Deterministic data layer for agents. Generated from the frozen IDL registry; do not edit by hand."
+  },
+  "paths": {
+    "/v1/catalog": {
+      "get": {
+        "operationId": "catalog",
+        "summary": "List registered sources with maturity and license, or return one source's per-source filter schema (SemanticsSpec.Fields) so an agent can validate filters locally before querying.",
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The verb's response envelope; on a refusal the same envelope carries a non-null error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refusal. The response envelope's error.code is one of the documented stable codes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "UNKNOWN_SOURCE",
+                        "INTERNAL"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/estimate": {
+      "post": {
+        "operationId": "estimate",
+        "summary": "Dry run: return the connector's Plan estimates (records, bytes, source calls) for a query WITHOUT retrieving. Estimates never substitute for count reconciliation.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EstimateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The verb's response envelope; on a refusal the same envelope carries a non-null error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstimateResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refusal. The response envelope's error.code is one of the documented stable codes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "BAD_ENUM",
+                        "UNKNOWN_FIELD",
+                        "INVALID_FILTER",
+                        "UNKNOWN_SOURCE",
+                        "SNAPSHOT_NOT_FOUND",
+                        "INTERNAL"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/export": {
+      "post": {
+        "operationId": "export",
+        "summary": "Materialize a query result to a named output format (parquet/json/fasta/vcf/mmcif) and return a locator plus the re-runnable manifest. The reproducibility anchor is the canonical NDJSON hash, not the export bytes.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The verb's response envelope; on a refusal the same envelope carries a non-null error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refusal. The response envelope's error.code is one of the documented stable codes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "BAD_ENUM",
+                        "UNKNOWN_FIELD",
+                        "INVALID_FILTER",
+                        "UNKNOWN_SOURCE",
+                        "SNAPSHOT_NOT_FOUND",
+                        "INTERNAL"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/get": {
+      "post": {
+        "operationId": "get",
+        "summary": "Fetch explicit records by identifier from one source, optionally resolving identifiers as-of a pinned snapshot via the versioned identifier graph. Returns records plus the re-runnable manifest.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GetRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The verb's response envelope; on a refusal the same envelope carries a non-null error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refusal. The response envelope's error.code is one of the documented stable codes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "GRAPH_DRIFT",
+                        "UNKNOWN_SOURCE",
+                        "SNAPSHOT_NOT_FOUND",
+                        "INTERNAL"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/jobs": {
+      "get": {
+        "operationId": "jobs",
+        "summary": "Query the status of an asynchronous job (a long export or large search) by opaque job id, or request its cancellation. The async job lifecycle is owned by the surfaces track.",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cancel",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The verb's response envelope; on a refusal the same envelope carries a non-null error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobsResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refusal. The response envelope's error.code is one of the documented stable codes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/resolve": {
+      "post": {
+        "operationId": "resolve",
+        "summary": "Map identifiers from their native namespace into a target namespace using the versioned identifier graph, surfacing conflicting many-to-many mappings as ambiguities rather than silently resolving them.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The verb's response envelope; on a refusal the same envelope carries a non-null error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolveResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refusal. The response envelope's error.code is one of the documented stable codes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "GRAPH_DRIFT",
+                        "PROVENANCE_DRIFT",
+                        "UNKNOWN_SOURCE",
+                        "SNAPSHOT_NOT_FOUND",
+                        "INTERNAL"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/search": {
+      "post": {
+        "operationId": "search",
+        "summary": "Run a filter-driven query against one source and return the normalized records plus the re-runnable manifest. Complete-or-fail: the result is never a silent truncation.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The verb's response envelope; on a refusal the same envelope carries a non-null error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refusal. The response envelope's error.code is one of the documented stable codes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "BAD_ENUM",
+                        "UNKNOWN_FIELD",
+                        "INVALID_FILTER",
+                        "UNKNOWN_SOURCE",
+                        "SNAPSHOT_NOT_FOUND",
+                        "INTERNAL"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/verify": {
+      "post": {
+        "operationId": "verify",
+        "summary": "Prove a manifest reproduces by re-deriving it from the pinned snapshot and pinned connector code, then asserting field-by-field equality. A pass attests: re-issuing this query against the pinned snapshot reproduces these exact records and this entire derived manifest.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The verb's response envelope; on a refusal the same envelope carries a non-null error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refusal. The response envelope's error.code is one of the documented stable codes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "MANIFEST_NIL",
+                        "NOT_REPRODUCIBLE",
+                        "NO_SOURCES",
+                        "MULTI_SOURCE_UNSUPPORTED",
+                        "IMMATURE_SOURCE",
+                        "UNPINNED_SOURCE",
+                        "MANIFEST_SCHEMA_DRIFT",
+                        "ENGINE_MISMATCH",
+                        "SERIALIZER_DRIFT",
+                        "UNKNOWN_SOURCE",
+                        "SPEC_DRIFT",
+                        "FILTER_DRIFT",
+                        "GRAPH_DRIFT",
+                        "SNAPSHOT_NOT_FOUND",
+                        "HASH_MISMATCH",
+                        "SCHEMA_DRIFT",
+                        "COMPLETENESS_DRIFT",
+                        "SERVED_FROM_DRIFT",
+                        "PROVENANCE_DRIFT",
+                        "LICENSE_DRIFT",
+                        "QUERY_SNAPSHOT_MISMATCH",
+                        "MANIFEST_DRIFT",
+                        "INTERNAL"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CatalogRequest": {
+        "type": "object",
+        "properties": {
+          "source_id": {
+            "type": "string"
+          }
+        }
+      },
+      "CatalogResponse": {
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "schema": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object"
+          }
+        }
+      },
+      "EstimateRequest": {
+        "type": "object",
+        "properties": {
+          "source_id": {
+            "type": "string"
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "operator": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "field",
+                "operator",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "snapshot_version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id"
+        ]
+      },
+      "EstimateResponse": {
+        "type": "object",
+        "properties": {
+          "source_id": {
+            "type": "string"
+          },
+          "estimated_records": {
+            "type": "integer"
+          },
+          "estimated_bytes": {
+            "type": "integer"
+          },
+          "estimated_source_calls": {
+            "type": "integer"
+          },
+          "error": {
+            "type": "object"
+          }
+        }
+      },
+      "ExportRequest": {
+        "type": "object",
+        "properties": {
+          "source_id": {
+            "type": "string"
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "operator": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "field",
+                "operator",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "output_format": {
+            "type": "string"
+          },
+          "snapshot_version": {
+            "type": "string"
+          },
+          "requested_assembly": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "output_format"
+        ]
+      },
+      "ExportResponse": {
+        "type": "object",
+        "properties": {
+          "manifest": {
+            "type": "object"
+          },
+          "location": {
+            "type": "string"
+          },
+          "output_format": {
+            "type": "string"
+          },
+          "job_id": {
+            "type": "string"
+          },
+          "error": {
+            "type": "object"
+          }
+        }
+      },
+      "GetRequest": {
+        "type": "object",
+        "properties": {
+          "source_id": {
+            "type": "string"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "as_of_snapshot": {
+            "type": "boolean"
+          },
+          "snapshot_version": {
+            "type": "string"
+          },
+          "requested_assembly": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "ids"
+        ]
+      },
+      "GetResponse": {
+        "type": "object",
+        "properties": {
+          "records": {
+            "type": "object"
+          },
+          "manifest": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object"
+          }
+        }
+      },
+      "JobsRequest": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string"
+          },
+          "cancel": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "job_id"
+        ]
+      },
+      "JobsResponse": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "error": {
+            "type": "object"
+          }
+        }
+      },
+      "ResolveRequest": {
+        "type": "object",
+        "properties": {
+          "source_id": {
+            "type": "string"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "resolve_to": {
+            "type": "string"
+          },
+          "as_of_snapshot": {
+            "type": "boolean"
+          },
+          "snapshot_version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "ids",
+          "resolve_to"
+        ]
+      },
+      "ResolveResponse": {
+        "type": "object",
+        "properties": {
+          "records": {
+            "type": "object"
+          },
+          "manifest": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object"
+          }
+        }
+      },
+      "SearchRequest": {
+        "type": "object",
+        "properties": {
+          "source_id": {
+            "type": "string"
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "operator": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "field",
+                "operator",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "snapshot_version": {
+            "type": "string"
+          },
+          "requested_assembly": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id"
+        ]
+      },
+      "SearchResponse": {
+        "type": "object",
+        "properties": {
+          "records": {
+            "type": "object"
+          },
+          "manifest": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object"
+          }
+        }
+      },
+      "VerifyRequest": {
+        "type": "object",
+        "properties": {
+          "manifest": {
+            "type": "string",
+            "contentEncoding": "base64"
+          }
+        },
+        "required": [
+          "manifest"
+        ]
+      },
+      "VerifyResponse": {
+        "type": "object",
+        "properties": {
+          "verified": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  }
+}

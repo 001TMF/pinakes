@@ -1,0 +1,274 @@
+{
+  "tools": [
+    {
+      "name": "pinakes_catalog",
+      "description": "List registered sources with maturity and license, or return one source's per-source filter schema (SemanticsSpec.Fields) so an agent can validate filters locally before querying.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "source_id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "pinakes_estimate",
+      "description": "Dry run: return the connector's Plan estimates (records, bytes, source calls) for a query WITHOUT retrieving. Estimates never substitute for count reconciliation.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "source_id": {
+            "type": "string"
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "operator": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "field",
+                "operator",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "snapshot_version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "pinakes_export",
+      "description": "Materialize a query result to a named output format (parquet/json/fasta/vcf/mmcif) and return a locator plus the re-runnable manifest. The reproducibility anchor is the canonical NDJSON hash, not the export bytes.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "source_id": {
+            "type": "string"
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "operator": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "field",
+                "operator",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "output_format": {
+            "type": "string"
+          },
+          "snapshot_version": {
+            "type": "string"
+          },
+          "requested_assembly": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "output_format"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "pinakes_get",
+      "description": "Fetch explicit records by identifier from one source, optionally resolving identifiers as-of a pinned snapshot via the versioned identifier graph. Returns records plus the re-runnable manifest.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "source_id": {
+            "type": "string"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "as_of_snapshot": {
+            "type": "boolean"
+          },
+          "snapshot_version": {
+            "type": "string"
+          },
+          "requested_assembly": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "ids"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "pinakes_jobs",
+      "description": "Query the status of an asynchronous job (a long export or large search) by opaque job id, or request its cancellation. The async job lifecycle is owned by the surfaces track.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string"
+          },
+          "cancel": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "pinakes_resolve",
+      "description": "Map identifiers from their native namespace into a target namespace using the versioned identifier graph, surfacing conflicting many-to-many mappings as ambiguities rather than silently resolving them.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "source_id": {
+            "type": "string"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "resolve_to": {
+            "type": "string"
+          },
+          "as_of_snapshot": {
+            "type": "boolean"
+          },
+          "snapshot_version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "ids",
+          "resolve_to"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "pinakes_search",
+      "description": "Run a filter-driven query against one source and return the normalized records plus the re-runnable manifest. Complete-or-fail: the result is never a silent truncation.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "source_id": {
+            "type": "string"
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "operator": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "field",
+                "operator",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "snapshot_version": {
+            "type": "string"
+          },
+          "requested_assembly": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "pinakes_verify",
+      "description": "Prove a manifest reproduces by re-deriving it from the pinned snapshot and pinned connector code, then asserting field-by-field equality. A pass attests: re-issuing this query against the pinned snapshot reproduces these exact records and this entire derived manifest.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "manifest": {
+            "type": "string",
+            "contentEncoding": "base64"
+          }
+        },
+        "required": [
+          "manifest"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}
