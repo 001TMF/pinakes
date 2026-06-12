@@ -1,42 +1,57 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "timestamp": "2026-06-12",
   "project": "Pinakes",
-  "stage": "2 — surfaces (Stage 1 connector fan-out COMPLETE)",
-  "status": "paused",
-  "head_commit": "a2710d3",
+  "stage": "2 — surfaces COMPLETE; next is Stage 2b (signed release) + the launch demo, OR Stage 3 breadth",
+  "status": "stage-2-complete",
+  "head_commit": "8a3e9f9",
   "origin": "github.com/001TMF/pinakes (private)",
   "module_path": "github.com/pinakes/pinakes",
   "build_env": "export PATH=\"$PATH:/opt/homebrew/bin\"",
-  "baseline_green": "go build ./... && go test ./... -race -count=1 GREEN at a2710d3",
+  "baseline_green": "go build ./... && go test ./... -race -count=1 GREEN at 8a3e9f9; binary: go build -o /tmp/pinakes ./cmd/pinakes",
   "completed": [
-    {"item": "engine spine", "detail": "canon, snapshot, governor, idgraph, resolver+verify (reproducibility keystone), contract — built+hardened+merged"},
-    {"item": "idl/", "detail": "frozen IDL: 8 verbs + error model (Translate) + ResolverProvider seam + CanonicalJSON parity anchor — merged (PR #2)"},
-    {"item": "10 connectors (Stage 1 COMPLETE)", "detail": "pdb, uniprot, ncbiprotein, clinvar, ensembl, gnomad, pubchem, ncbivirus, alphafold, chembl — every archetype, all -race green", "prs": ["#1 pdb", "#4 uniprot", "#6 ncbiprotein", "#16 clinvar+ensembl+gnomad", "#17 pubchem+ncbivirus+alphafold+chembl"]},
-    {"item": "cloud-backend cleanup", "detail": "web/+coverage.html removed; outreach/ relocated to ../pinakes-cloud (f9782dc); planning docs kept (gitignored at prod) — PR #5"},
-    {"item": "fan-out research", "detail": ".planning/connector-fanout-plan.md (6 archetypes, shared bases, §6 review-hardening checklist) + 8 build sheets in .planning/connector-sheets/"}
+    {"item": "Stage 0 engine spine", "detail": "canon, snapshot, governor, idgraph, resolver+verify (reproducibility keystone), contract — merged"},
+    {"item": "Stage 1 — 10 connectors", "detail": "pdb, uniprot, ncbiprotein, clinvar, ensembl, gnomad, pubchem, ncbivirus, alphafold, chembl — every archetype, -race green"},
+    {"item": "Stage 2 — surfaces COMPLETE", "detail": "Foundation (PR #18: idl.Fields, resolver.Estimate, surface/provider incl. exported MockConnector, surface/core 5-step handler, idl/gen hybrid generators, cmd/pinakes-gen, seeded mcp/cli/api artifacts) -> 3 parallel surface worktrees (PR #19 MCP stdio JSON-RPC, #20 CLI stdlib flag, #21 REST net/http) -> Integration (PR #22: cmd/pinakes single binary + parity/ cross-surface conformance test). All merged, -race green.", "prs": ["#18 foundation", "#19 mcp", "#20 cli", "#21 rest", "#22 integration"]}
+  ],
+  "runnable": {
+    "binary": "pinakes (cmd/pinakes)",
+    "subcommands": ["pinakes mcp (stdio MCP server, north star)", "pinakes <verb> (CLI)", "pinakes serve [-addr] (local REST, loopback-only)"],
+    "smoke_verified_offline": "pinakes catalog lists 10 sources w/ license posture; pinakes mcp initialize+tools/list returns 8 tools, exit 0"
+  },
+  "decisions_stage2": [
+    {"decision": "hybrid codegen", "detail": "idl/gen GENERATES the 3 machine-shaped descriptors (MCP inputSchema, OpenAPI 3.1, CLI flag table) from the frozen Registry via one idl.Fields reflection path shared with CanonicalJSON; handler behavior hand-written. Founder-confirmed."},
+    {"decision": "hand-rolled zero-dep surfaces", "detail": "MCP stdio JSON-RPC + CLI stdlib flag hand-rolled (no MCP-SDK, no cobra). Only new dep: gopkg.in/yaml.v3 (spec loading). Founder-confirmed."},
+    {"decision": "resolver.Estimate added", "detail": "additive Plan-only method on the engine resolver (the estimate verb had no engine path). Founder-confirmed engine touch."},
+    {"decision": "EngineVersion=pinakes/0.1.0, graph=nil v1, synchronous-only jobs/export", "detail": "owned defaults; revisable pre-1.0 (no shipped manifests). jobs returns not_implemented stub; export returns inline local-path Location."},
+    {"decision": "one shared core.Handler", "detail": "surfaces are thin parse+render adapters -> cross-surface error-code parity true by construction; proven by parity/conformance_test.go (byte-identical drift guard + cross-surface projection, tamper-tested non-vacuous)."}
+  ],
+  "review_value": "the gpt-5.5 cross-model gate caught real defects both Claude lenses missed in nearly every PR: Foundation (3 generator majors: HTML-escape discipline, GET-verb OpenAPI params, response schema typing); MCP (Content-Length DoS guard, JSON-RPC id:null); REST (idl.Error Cause field leak + uppercase keys vs OpenAPI descriptor). Keep the Sonnet+codex gpt-5.5 pass on every PR.",
+  "tracked_followups": [
+    {"id": "core-hardening", "detail": "CLI review surfaced 2 cross-cutting validation gaps that belong in shared surface/core (so all surfaces inherit, preserving parity): negative limit value, empty string elements in IDs. Minor robustness; NOT a determinism/complete-or-fail threat. Land as a small core PR before or bundled with the next stage."}
   ],
   "remaining": [
-    {"id": 1, "name": "Stage 2 surfaces", "status": "not_started", "detail": "codegen + CLI/MCP/REST handlers OFF the frozen idl/. Thin clients over a ResolverProvider-injected resolver; testable against the resolver MockConnector + a cross-surface parity conformance test. MCP is the north-star surface. Read idl/doc.go + idl/seam.go for the deferred design."},
-    {"id": 2, "name": "Stages 2b/3/4/5", "status": "not_started", "detail": "remaining biology stages per BUILD_ROADMAP.md (breadth connector factory, etc.)"},
-    {"id": 3, "name": "Stage 6 = arXiv/literature", "status": "not_started", "detail": "LAST, never before biology"},
-    {"id": 4, "name": "live BioRetrievalBench", "status": "blocked_on_founder", "detail": "flips each connector's BenchmarkVerified=false->true; network/ground-truth gated founder action"}
+    {"id": 1, "name": "Stage 2b — signed release + catalog/site", "status": "not_started", "detail": "the actual shippable binary: Sigstore/cosign signing + SBOM (syft) + curl|sh installer + brew/pip/bioconda publish; /catalog page from specs; docs.html. The single-signed-static-binary headline wedge (DECISIONS F2). Mostly CI/release plumbing — agent-buildable. NEEDS founder: reserve pinakes on PyPI/npm, register pinakes.ai."},
+    {"id": 2, "name": "Flagship Ebola launch demo", "status": "not_started", "detail": "reproduce the Anthropic failure (106/15/5 sequences -> divergent outbreak dates) DETERMINISTICALLY with a manifest verify() proves. The launch story; engine already has what it needs."},
+    {"id": 3, "name": "Stage 2c — adversarial regression harness", "status": "not_started", "detail": "nightly golden manifest re-runs, git-bisect hash drift, semantic canaries (cron background-agent)."},
+    {"id": 4, "name": "Stage 3 — breadth connector factory", "status": "not_started", "detail": "remaining ~50 biology sources (Waves 1-4 in BUILD_ROADMAP §3), usage-prioritized, biosecurity-fenced."},
+    {"id": 5, "name": "Stage 4 — hosted service + revenue", "status": "not_started", "detail": "GCP Cloud SQL accounts, in-house machine API-key auth, metering, tiers, Stripe (monetization only). SEPARATE pinakes-cloud repo (ingest-cloud agent's lane)."},
+    {"id": 6, "name": "Stage 5 — enterprise + compliance", "status": "not_started", "detail": "controlled-access pass-through, biosecurity screening, SOC 2, SSO/RBAC/SCIM, WORM audit log."},
+    {"id": 7, "name": "Stage 6 = arXiv/literature", "status": "not_started", "detail": "LAST, after all biology. Whole-corpus rehost; reuses the engine spine + Stage-2 surfaces; own PaperRecord type."},
+    {"id": 8, "name": "live BioRetrievalBench", "status": "blocked_on_founder", "detail": "flips each connector BenchmarkVerified=false->true against real web-UI ground truth. Needs X8 (biomedical QA / ground-truth sign-off owner) — the single biggest founder gate to take any source above L1."}
   ],
-  "decisions": [
-    {"decision": "prove each novel archetype single-trunk, then parallel-fan-out the clones", "rationale": "the dual-review+gate caught a real complete-or-fail bug in nearly every connector that green tests missed"},
-    {"decision": "rhythm = implement (workflow agent) -> dual adversarial Claude review -> optional GPT-5.5 cross-model gate -> personal go test ./... -race -> PR (--body-file) -> merge (--merge --delete-branch)", "rationale": "author != verifier; PR-gated"},
-    {"decision": "§6 connector hardening checklist: Normalize is 1:1 record-count-preserving; engine REFUSES false Complete / wrong SourceID; Verify re-derives the whole manifest; unknown total != 0; bounded pagination; SourceVersion baked into the content-addressed snapshot (attested)", "rationale": "the determinism/completeness invariants every connector must satisfy"},
-    {"decision": "this repo = downloadable engine ONLY; cloud/ingest/web = the separate ../pinakes-cloud repo (ingest-cloud agent)", "rationale": "open-sourceable engine; do NOT push engine content to pinakes-cloud without explicit founder OK"},
-    {"decision": "gnomAD is CC0/HostServe (NOT ODbL); ChEMBL CC-BY-SA is the ONLY copyleft-isolated source, proven by chembl's NEGATIVE e2e keystone", "rationale": "research corrected a wrong orientation hint; the copyleft fence works end-to-end"}
+  "founder_gates": [
+    {"gate": "X8 biomedical QA ground-truth owner", "blocks": "flipping any source above L1 / BioRetrievalBench verified status", "priority": "highest"},
+    {"gate": "NCBI/EBI API keys", "blocks": "production rate limits under real load"},
+    {"gate": "Stage -1 name reservations", "blocks": "Stage 2b package publish (pinakes on PyPI/npm, pinakes.ai domain)"},
+    {"gate": "counsel rulings", "blocks": "copyleft co-metering (ChEMBL/gnomAD), controlled-access (Stage 5), arXiv grant paperwork"},
+    {"gate": "hosting/cloud", "blocks": "Stage 4 — separate pinakes-cloud repo / ingest-cloud agent's lane"}
   ],
   "blockers": [
-    {"description": "GPT-5.5 cross-model gate (codex exec -m gpt-5.5 -s read-only) CAN HANG", "type": "external", "workaround": "run with a timeout; do not block indefinitely; gpt-5.5-codex NOT allowed on ChatGPT auth (use gpt-5.5)"},
-    {"description": "macOS Command Line Tools can vanish -> git/-race fail 'No developer tools found'", "type": "human_action", "workaround": "USER runs xcode-select --install (not agent-fixable)"}
+    {"description": "GPT-5.5 cross-model gate (codex exec -m gpt-5.5 -s read-only) CAN HANG and IS rate-limit-prone", "type": "external", "workaround": "run with a timeout; non-blocking; gpt-5.5-codex NOT allowed on ChatGPT auth (use gpt-5.5). The Stage 2 integration fix agent failed on a transient rate-limit but the build output was already clean (verified by personal gate)."},
+    {"description": "macOS Command Line Tools can vanish -> git/-race fail 'No developer tools found'", "type": "human_action", "workaround": "USER runs xcode-select --install (not agent-fixable)"},
+    {"description": "shell is zsh: unquoted $VAR does NOT word-split (broke a gh flag once); $PIPESTATUS is $pipestatus", "type": "environment", "workaround": "pass flags explicitly, not via an unquoted variable"}
   ],
-  "human_actions_pending": [
-    {"action": "live BioRetrievalBench run", "context": "flips BenchmarkVerified per connector against real web-UI ground truth", "blocking": false}
-  ],
-  "uncommitted_files": [],
-  "next_action": "Discuss Stage 2 surfaces scope, then: read idl/doc.go + idl/seam.go, design the codegen + CLI/MCP/REST handler architecture off the frozen idl/, build against the resolver MockConnector with a cross-surface parity test. MCP first (north-star).",
-  "context_notes": "Stage 1 connector fan-out is COMPLETE and merged — all 10 connectors green under -race at a2710d3. The proven rhythm + the §6 hardening checklist scaled well (later connectors came back ship-as-is). Stage 2 surfaces is the next major track and was deliberately deferred in idl/ (the seam + 5-step SurfaceHandler pattern + CanonicalJSON anchor are designed). .planning/.continue-here.md is the full human-readable handoff."
+  "next_action": "Founder to choose the next milestone: (A) Stage 2b signed release + the Ebola launch demo (most direct path to a shippable public v0.1), or (B) Stage 3 breadth connector factory, or (C) bundle the small core-hardening follow-up first. Stage 6 arXiv is LAST regardless.",
+  "context_notes": "Stage 2 is COMPLETE: a runnable single pinakes binary exposing MCP (north star) + CLI + REST over the 10 connectors, with a cross-surface parity test proving the surfaces cannot drift from the frozen idl Registry. The hard 'prove the engine' arc (Stages 0-2) is essentially done. .planning/stage2-plan.md has the full design. .planning/.continue-here.md is the human handoff."
 }
