@@ -113,6 +113,11 @@ type Resolution struct {
 	Ambiguous bool
 }
 
+// Winner and ToAmbiguity are RESERVED idgraph result API. Only tests call them
+// today because multi-source identifier-conflict surfacing is deferred (Verify
+// refuses multi-source manifests until the join lands); they are the wired-in path
+// for that feature, not dead code (issue #15).
+//
 // Winner returns the single best target value and true, or "" and false if there
 // were no candidates.
 func (r Resolution) Winner() (string, bool) {
