@@ -200,7 +200,9 @@ type Snapshot struct {
 }
 
 // ChunkKeys returns the ordered content keys of the snapshot's chunks, the
-// "set of content-addressed chunks" a version resolves to (PRD section 7.6).
+// "set of content-addressed chunks" a version resolves to. RESERVED API: test-only
+// today, it is the chunk-enumeration the object-store (R2) backend and snapshot GC
+// (Stage 4) walk a snapshot's content with — not dead code (issue #15).
 func (s Snapshot) ChunkKeys() []string {
 	keys := make([]string, len(s.Manifest.Chunks))
 	for i, c := range s.Manifest.Chunks {

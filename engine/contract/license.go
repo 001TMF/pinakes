@@ -62,6 +62,12 @@ func (p LicensePosture) String() string {
 // Valid reports whether p is a defined posture.
 func (p LicensePosture) Valid() bool { return p <= GatedPassThrough }
 
+// Redistributable and Cacheable are RESERVED frozen license API. They have no
+// caller in the local engine yet (which never re-serves or caches), but are the
+// deliberate predicate companions to Materializable for the hosted serve/cache
+// layer (Stage 4). Recorded here so a dead-code audit (issue #15) does not mistake
+// reserved frozen-contract API for rot.
+//
 // Redistributable reports whether the engine may snapshot-and-serve the data
 // under this posture. Only HostServe permits unconditional redistribution;
 // CopyleftIsolated may be served but only from an isolated namespace (decided by
