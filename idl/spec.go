@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"reflect"
 	"sort"
 
 	"github.com/pinakes/pinakes/engine/contract"
@@ -321,54 +320,22 @@ type canonicalRegistry struct {
 	Verbs   []canonicalVerb `json:"verbs"`
 }
 
-// fieldList reflects the field names and JSON tag names of a struct exemplar, in
-// declaration order. It is used ONLY by CanonicalJSON to serialize the already-
-// fixed hand-written shape into the golden; the contract shape is the hand-written
-// struct, not this reflection.
+// fieldList projects a struct exemplar's exported fields into the JSON-tagged
+// canonicalField shape the golden serializes, in declaration order. It is the thin
+// serialization adapter over the ONE reflection path (idl.Fields): the field walk
+// lives in fields.go so the parity anchor and the surface generators describe the
+// hand-written struct shape identically. It is used ONLY by CanonicalJSON; the
+// contract shape is the hand-written struct, not this reflection.
 func fieldList(exemplar any) []canonicalField {
-	t := reflect.TypeOf(exemplar)
-	if t == nil {
+	fs := Fields(exemplar)
+	if fs == nil {
 		return nil
 	}
-	if t.Kind() == reflect.Pointer {
-		t = t.Elem()
-	}
-	if t.Kind() != reflect.Struct {
-		return nil
-	}
-	out := make([]canonicalField, 0, t.NumField())
-	for i := 0; i < t.NumField(); i++ {
-		f := t.Field(i)
-		if !f.IsExported() {
-			continue
-		}
-		jsonName := f.Name
-		if tag, ok := f.Tag.Lookup("json"); ok {
-			// Strip ",omitempty" and friends; "-" means not serialized.
-			name := tag
-			if idx := indexComma(tag); idx >= 0 {
-				name = tag[:idx]
-			}
-			if name == "-" {
-				continue
-			}
-			if name != "" {
-				jsonName = name
-			}
-		}
-		out = append(out, canonicalField{Name: f.Name, JSON: jsonName})
+	out := make([]canonicalField, len(fs))
+	for i, f := range fs {
+		out[i] = canonicalField{Name: f.Name, JSON: f.JSON}
 	}
 	return out
-}
-
-// indexComma returns the index of the first comma in s, or -1.
-func indexComma(s string) int {
-	for i := 0; i < len(s); i++ {
-		if s[i] == ',' {
-			return i
-		}
-	}
-	return -1
 }
 
 // canonicalize projects the registry into its sorted, serializer-stable form.
