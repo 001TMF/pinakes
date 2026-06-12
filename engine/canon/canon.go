@@ -1,8 +1,7 @@
 // Package canon implements the canonical serializer and the logical-record
 // hasher that are the byte-identity foundation of Pinakes's reproducibility
-// guarantee (PRD section 6.1; Build Handoff invariant 2). It is the
-// authoritative implementation of the canonical-serialization digest spec
-// frozen in CONTRACTS.md section B.
+// guarantee. It is the authoritative implementation of the
+// canonical-serialization digest spec frozen in CONTRACTS.md section B.
 //
 // The contract is total and strict: the same set of normalized logical records
 // MUST always produce byte-identical canonical NDJSON and therefore an
@@ -51,7 +50,7 @@ import (
 // stream this package emits is a breaking serializer change and MUST bump this
 // value (CONTRACTS.md B.10). It is the value the engine stamps into
 // contract.SerializerCodec.SerializerVersion. Old manifests continue to verify
-// against the vendored, pinned older serializer (PRD section 6.1).
+// against the vendored, pinned older serializer.
 const SerializerVersion = "1.0.0"
 
 // DigestPrefix is the prefix on every logical_record_hash. The full format is

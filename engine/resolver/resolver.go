@@ -376,9 +376,9 @@ func (r *Resolver) assembleManifest(src Source, res resolved) *contract.Manifest
 //   - IndexProxy: redirect/proxy-only (prefer-redirect-not-cache) — never
 //     snapshotted-and-served.
 //   - CopyleftIsolated: may be served, but only from the isolated-namespace fence
-//     (gated on a counsel ruling; PRD section 13). Until that fence exists,
-//     conservatively NOT materialized.
-//   - GatedPassThrough: never re-served (Build Handoff invariant 4).
+//     (gated on a counsel ruling). Until that fence exists, conservatively NOT
+//     materialized.
+//   - GatedPassThrough: never re-served.
 //
 // This is intentionally conservative: it is always safe to serve such a result
 // live and stamp it reproducible:false; it is never safe to over-claim.
@@ -389,8 +389,8 @@ func materializable(l contract.License) bool {
 // stampGraph records the identifier-graph version in the set-level provenance
 // when the query opts into as-of identifier resolution. Record-level idgraph edge
 // resolution (rewriting fields / surfacing ambiguities for the `resolve` verb) is
-// deferred to Stage 1+; stamping the version is enough for the manifest to pin
-// the graph and for Verify to detect graph drift. The stamp does not affect the
+// deferred to a later milestone; stamping the version is enough for the manifest
+// to pin the graph and for Verify to detect graph drift. The stamp does not affect the
 // logical-record hash (canon hashes per-record fields, not set-level provenance),
 // so Verify re-derives the same hash whether or not the graph is consulted.
 func (r *Resolver) stampGraph(nr *contract.NormalizedRecords, q contract.NormalizedQuery) {

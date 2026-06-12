@@ -1,9 +1,8 @@
 // Package idgraph implements Pinakes's versioned, snapshot-aware identifier graph
-// (PRD sections 7.2 step 3, 7.4, 8.1; DECISIONS F10). It resolves cross-source
-// biological identifiers — e.g. an Ensembl gene id to its UniProt accession, or a
-// RefSeq id to a PDB structure — deterministically and reproducibly, surfacing
-// conflicting many-to-many mappings as contract.Ambiguity rather than silently
-// picking a winner.
+// (DECISIONS F10). It resolves cross-source biological identifiers — e.g. an
+// Ensembl gene id to its UniProt accession, or a RefSeq id to a PDB structure —
+// deterministically and reproducibly, surfacing conflicting many-to-many
+// mappings as contract.Ambiguity rather than silently picking a winner.
 //
 // # The model
 //

@@ -1,17 +1,17 @@
 // Package governor implements Pinakes's upstream rate Governor — the engine's
-// #1 moat and its trickiest concurrency component (PRD sections 8.1, 8.4, 9.5;
-// DECISIONS F7; Build Handoff invariant 3). It caps the aggregate call rate to
-// every upstream biological database, fairly shares that scarce budget across
-// tenants, adapts to upstream pushback, and — crucially — never lets upstream
-// pressure turn a correct, complete retrieval into a dropped or truncated one.
+// #1 moat and its trickiest concurrency component (DECISIONS F7). It caps the
+// aggregate call rate to every upstream biological database, fairly shares that
+// scarce budget across tenants, adapts to upstream pushback, and — crucially —
+// never lets upstream pressure turn a correct, complete retrieval into a
+// dropped or truncated one.
 //
 // # Why this is the moat
 //
 // The real scaling bottleneck in Pinakes is not compute or storage but the
 // shared upstream rate budget: NCBI E-utilities allow ~3 rps (10 with a key),
-// Ensembl REST ~15 rps, and some sources (UniProt) publish no hard rps at all
-// (PRD section 8.4). A single large "complete pagination" job can monopolize a
-// per-source budget and stall every other tenant. The Governor is the one place
+// Ensembl REST ~15 rps, and some sources (UniProt) publish no hard rps at all.
+// A single large "complete pagination" job can monopolize a per-source budget
+// and stall every other tenant. The Governor is the one place
 // that turns those raw provider ceilings into a fair, adaptive, outage-tolerant
 // shared resource, so that:
 //
@@ -21,7 +21,7 @@
 //     lets work *finish*, instead of failing it (adaptive 429/Retry-After);
 //   - interactive traffic jumps the queue ahead of batch crawls;
 //   - a hard outage trips a circuit breaker and signals "serve cache stale"
-//     rather than "fail fresh" (PRD section 6.3; contract.ServedCacheStale).
+//     rather than "fail fresh" (contract.ServedCacheStale).
 //
 // # Composition with the frozen contract (no edits to engine/contract)
 //
@@ -36,7 +36,7 @@
 // contract by producing a *contract.Governor whose acquire closure routes into
 // this Governor's per-source, per-tenant machinery. That is the compose/adapt
 // pattern the freeze policy mandates: build AGAINST the contract, extend it from
-// the outside, never edit it (CONTRACTS.md A.2; Build Handoff).
+// the outside, never edit it (CONTRACTS.md A.2).
 //
 // # Concurrency model
 //

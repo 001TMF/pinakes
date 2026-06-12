@@ -1,55 +1,21 @@
-// Package chembl is the ChEMBL connector — the FIRST CopyleftIsolated connector
-// for Pinakes and the deliberate LICENSE-FENCE prover. It implements the frozen
-// contract.Connector interface over the ChEMBL Django/Tastypie REST API
-// (https://www.ebi.ac.uk/chembl/api/data) and is integrated by the wiring layer
-// exactly like the PDB connector, with the same injected httpDoer seam so
-// Retrieve is hermetically testable with zero network in CI. Structurally it is
-// the offset-json archetype: clone of connectors/pdb/pdb.go (search -> body total
-// -> per-entry JSON fetch), with three adaptations:
+// Package chembl is the ChEMBL connector — contract.Connector over the ChEMBL
+// Django/Tastypie REST API (https://www.ebi.ac.uk/chembl/api/data). Archetype:
+// offset-json (clone of pdb: search -> body total -> per-entry JSON fetch).
 //
-//   - the authoritative total is the JSON body field page_meta.total_count and
-//     pagination is offset+limit (page_meta.next is a request-ECHO URL, NOT an
-//     opaque cursor — the walk is driven by offset += limit and `next` is never
-//     stored or hashed);
-//   - SourceVersion is a UniProt-style side-call: GET /status.json once and read
-//     chembl_db_version (the molecule body carries no per-record timestamp);
-//   - Normalize DROPS the bulky molecule_structures.molfile 2D-coordinate blob
-//     from the projection so coordinate churn cannot move the hash.
+// Determinism/hash-purity contract: see engine/contract/doc.go (the shared rule).
 //
-// THE LICENSE FENCE (the reason this connector exists): ChEMBL is CC-BY-SA-3.0,
-// share-alike, so the spec sets copyleft:true / redistribute:false. Spec.Posture()
-// then returns CopyleftIsolated and the resolver's materializable() (which
-// requires HostServe) returns FALSE — so the engine SERVES LIVE and NEVER
-// snapshots, and even a reconciled Complete result comes back ServedLive /
-// Reproducible:false. The full determinism discipline below is implemented in
-// full; it simply never reaches the store.
-//
-// THE SINGLE NON-NEGOTIABLE CORRECTNESS RULE (identical to PDB, latent here):
-// everything that would move the logical-record hash or the snapshot version
-// lives in the content-addressed RecordSet — the verbatim /molecule/{id}.json Raw
-// bodies, the deterministic per-record SourceAccession, and the set-level
-// SourceVersion (chembl_db_version) — and NEVER in page_meta.next, the volatile
-// x-chembl-retrieval-time / x-chembl-in-cache / date response headers, wall-clock
-// time, or Go map iteration order.
-//
-// Determinism is engineered, not incidental:
-//
-//   - Plan FORCES order_by=molecule_chembl_id and only=molecule_chembl_id on the
-//     list URL. ChEMBL's default order is insertion/unspecified; forcing the
-//     order_by is what makes the offset walk order reproducible.
-//   - Retrieve walks /molecule.json only to learn page_meta.total_count and the
-//     (sorted) id list, then fetches one /molecule/{id}.json body per id as the
-//     RawRecord.Raw. The list response is NEVER the RawRecord — only molecule
-//     bodies are.
-//   - Normalize decodes Raw with json.Decoder.UseNumber into a typed struct over
-//     STABLE molecule paths only (dropping molfile), sorts every emitted slice by
-//     a Raw-derived key, and reads no clock and no map order.
-//   - FilterSemantics's Hash is canon.HashBytes over a json.Marshal of an ORDERED
-//     rule slice (never a Go map, which would leak iteration order).
-//
-// Rate limiting stays in the Governor (driven via AcquireWithOutcome), not in the
-// transport, so the fake doer in tests is purely a fixture oracle and the Governor
-// seam is still exercised on every upstream call (list pages, status, per-entry).
+// ChEMBL-specific deltas:
+//   - Total: body field page_meta.total_count (absent => unknown, never 0). Pagination
+//     is offset+limit; page_meta.next is a request-ECHO URL, never read/hashed.
+//   - SourceVersion: side-call GET /status.json once, read chembl_db_version (the
+//     molecule body has no per-record timestamp).
+//   - Sort: server-forced order_by=molecule_chembl_id (ChEMBL's default order is
+//     insertion/unspecified).
+//   - License: CC-BY-SA-3.0 share-alike => Spec.Posture() CopyleftIsolated; the
+//     resolver never materializes, so the engine SERVES LIVE and NEVER snapshots —
+//     even a reconciled Complete comes back ServedLive / Reproducible:false.
+//   - Gotcha: Normalize drops the bulky molecule_structures.molfile coordinate blob
+//     so coordinate churn cannot move the hash.
 package chembl
 
 import (
@@ -68,30 +34,24 @@ import (
 	"github.com/pinakes/pinakes/engine/contract"
 )
 
-// sourceID is the connector id; it MUST match the Spec.ID, the resolver.Source
-// key, and the SourceID stamped on every RecordSet/Plan.
+// sourceID: connector id; MUST match Spec.ID, the resolver.Source key, and the SourceID on every RecordSet/Plan.
 const sourceID = "chembl"
 
-// schemaVersion is the normalized domain schema these records conform to. A
-// change to the projected field set bumps it; it participates in the manifest.
+// schemaVersion: normalized domain schema; bump on projected-field-set change; participates in the manifest.
 const schemaVersion = "drugs/1.0.0"
 
 // maxPageSize is the ChEMBL list cap: requesting limit>1000 is silently clamped
 // to 1000 by the server, so we clamp client-side to keep the offset math honest.
 const maxPageSize int64 = 1000
 
-// Throttle backoff bounds: a misbehaving upstream cannot hang Retrieve
-// indefinitely, and the retry budget bounds total attempts.
+// Throttle backoff bounds: cap retries/sleep so a misbehaving upstream cannot hang Retrieve.
 const (
 	maxThrottleRetries = 6
 	baseBackoff        = 250 * time.Millisecond
 	maxBackoff         = 8 * time.Second
 )
 
-// httpDoer is the ONLY injected seam: production passes an *http.Client, tests
-// pass a fake that serves recorded fixtures keyed by method+URL and can
-// synthesize 204/404/429/500 responses. Rate limiting deliberately stays in the
-// Governor, not here.
+// httpDoer is the only injected transport seam (see shared rule); the test fake keys fixtures by method+URL and synthesizes 204/404/429/500.
 type httpDoer interface {
 	Do(req *http.Request) (*http.Response, error)
 }
@@ -152,7 +112,7 @@ type planSteps struct {
 	// `search`.
 	IDs []string `json:"ids,omitempty"`
 	// PageSize / Reconcile snapshot the policy at plan time so a stored plan
-	// executes as planned even if the connector config later changes (§6 item 6).
+	// executes as planned even if the connector config later changes.
 	PageSize  int64 `json:"page_size"`
 	Reconcile bool  `json:"reconcile"`
 }
@@ -212,7 +172,7 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 	searchPath := len(st.IDs) == 0
 
 	// pageSize is snapshotted at plan time; clamp defensively before it drives the
-	// offset walk (§6 item 6: honor the plan, not live config).
+	// offset walk (honor the plan, not live config).
 	pageSize := st.PageSize
 	if pageSize <= 0 || pageSize > maxPageSize {
 		pageSize = maxPageSize
@@ -353,10 +313,8 @@ type listResponse struct {
 
 // listPage performs one /molecule.json GET under a Governor permit. It returns the
 // page's ids (in upstream-returned, already-sorted order), the page_meta.total_count
-// (with a known flag: an absent total is UNKNOWN, not zero), and an error. A 204
-// (no content) is zero hits, not an error. A 429 is parsed for Retry-After, reported
-// as OutcomeThrottled, and retried with capped backoff. A 5xx or transport error is
-// reported as OutcomeFailed and returned as an error.
+// (with a known flag: an absent total is UNKNOWN, not zero), and an error. A 204 (no
+// content) is zero hits, not an error. (429/5xx handling per the shared rule.)
 func (c *Connector) listPage(gov *contract.Governor, listQuery string, offset, pageSize int64) (ids []string, total int64, totalKnown bool, err error) {
 	pageURL := fmt.Sprintf("%s/molecule.json?%s&limit=%d&offset=%d", c.rest, listQuery, pageSize, offset)
 
@@ -426,7 +384,7 @@ func (c *Connector) listPage(gov *contract.Governor, listQuery string, offset, p
 // statusVersion fetches /status.json ONCE under a Governor permit and returns
 // chembl_db_version (e.g. "ChEMBL_37"). It is the set-level SourceVersion authority
 // (the molecule body has no per-record timestamp). A 404/204 yields "" (no version
-// watermark, not an error); a 5xx/transport error is reported failed and returned.
+// watermark, not an error). (429/5xx handling per the shared rule.)
 func (c *Connector) statusVersion(gov *contract.Governor) (string, error) {
 	statusURL := c.rest + "/status.json"
 
@@ -486,8 +444,7 @@ func (c *Connector) statusVersion(gov *contract.Governor) (string, error) {
 // getMolecule fetches one /molecule/{id}.json body under a Governor permit. It
 // returns the verbatim body bytes (the RawRecord payload), the HTTP status, and an
 // error. A 404 returns (nil, 404, nil) so the caller can skip the missing id and
-// downgrade. A 429 is reported throttled and retried; a 5xx/transport error is
-// reported failed and returned.
+// downgrade. (429/5xx handling per the shared rule.)
 func (c *Connector) getMolecule(gov *contract.Governor, id string) ([]byte, int, error) {
 	molURL := c.rest + "/molecule/" + url.PathEscape(id) + ".json"
 
@@ -563,9 +520,7 @@ func readBody(resp *http.Response) ([]byte, int, time.Duration, error) {
 	return b, resp.StatusCode, ra, nil
 }
 
-// backoff sleeps before a throttle retry. It honors a parsed Retry-After when
-// present, otherwise uses capped exponential backoff. It is deliberately the only
-// time-dependent call in the connector and never influences the hash.
+// backoff: sleep before a throttle retry (honors Retry-After, else capped exponential); the only time-dependent call, and never influences the hash.
 func backoff(attempt int, retryAfter time.Duration) {
 	d := retryAfter
 	if d <= 0 {
@@ -629,9 +584,9 @@ func (c *Connector) Normalize(rs contract.RecordSet) (contract.NormalizedRecords
 			SourceAccession: rr.SourceAccession,
 			Fields:          fields,
 			SourceNative:    rr.Raw,
-			// Measured quantities MUST carry units (records.go section 7.4) so a bare
-			// number is never ambiguous. Molecular weights are daltons; PSA is the
-			// topological polar surface area in square angstroms.
+			// Measured quantities MUST carry units so a bare number is never ambiguous.
+			// Molecular weights are daltons; PSA is the topological polar surface area
+			// in square angstroms.
 			Units: map[string]string{
 				"full_mwt":    "Da",
 				"mw_freebase": "Da",

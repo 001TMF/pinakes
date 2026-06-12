@@ -1,60 +1,18 @@
-// Package uniprot is the UniProt (UniProtKB) reference connector — the SECOND L2
-// connector for Pinakes, authored to PROVE that the PDB pattern generalizes to a
-// source with a fundamentally different retrieval shape. It implements the frozen
-// contract.Connector interface over the UniProt REST API
-// (https://rest.uniprot.org) and is integrated by the wiring layer exactly like
-// the PDB connector, with the same injected httpDoer seam so Retrieve is
-// hermetically testable with zero network in CI.
+// Package uniprot is the UniProt (UniProtKB) connector over the UniProt REST API
+// (https://rest.uniprot.org): a header-driven, opaque-cursor two-step REST clone
+// of pdb (search to enumerate accessions, then fetch one entry body each).
 //
-// THE SINGLE NON-NEGOTIABLE CORRECTNESS RULE (identical to PDB): everything that
-// moves the logical-record hash or the snapshot version lives in the content-
-// addressed RecordSet — the verbatim /uniprotkb/{accession}.json Raw bodies, the
-// deterministic per-record SourceAccession, and the set-level SourceVersion — and
-// NEVER in a transient cursor token, a Link / X-Total-Results header, wall-clock
-// time, or Go map iteration order. The logical-record hash is over the normalized
-// records (Raw + SourceAccession); the X-UniProt-Release is recorded as the set-
-// level SourceVersion, which is part of the content-addressed snapshot payload
-// (hence ATTESTED by Verify) but not part of the per-record logical hash. The
-// resolver round-trips the RAW RecordSet through the content-addressed store and
-// Verify reloads those exact bytes and re-runs Normalize to re-derive the same
-// hash and the same manifest, so every hash-/version-moving value is one that was
-// frozen into the snapshot.
-//
-// Three axes deliberately exercise what PDB does not, to de-risk the fan-out:
-//
-//   - Authoritative total lives in the X-Total-Results RESPONSE HEADER (PDB reads
-//     total_count from the JSON body). The header total is the value reconciled
-//     for complete-or-fail; it is captured at first and last page so a mid-walk
-//     mutation downgrades to BestEffort.
-//   - Pagination is an OPAQUE cursor carried in the Link rel="next" RESPONSE
-//     HEADER, absent on the last page (PDB pages by an offset in the body). The
-//     cursor token is transient: it is NEVER stored in a RawRecord and NEVER
-//     enters the hash.
-//   - SourceVersion is the X-UniProt-Release RESPONSE HEADER (e.g. "2026_02"; PDB
-//     derives its version from the data). It is stamped on RecordSet.SourceVersion
-//     and, because the resolver bakes that into the content-addressed snapshot
-//     payload, it is re-derived (and so ATTESTED) by Verify. A release that
-//     changes across the walk downgrades the result to BestEffort.
-//
-// Determinism is engineered, not incidental:
-//
-//   - Plan FORCES sort=accession asc, fields=accession, format=json on the search
-//     URL. UniProt's default order is not guaranteed stable; forcing the sort is
-//     what makes the cursor walk order reproducible.
-//   - Retrieve walks the search ONLY to learn the X-Total-Results total and the
-//     (sorted) accession list, then fetches one /uniprotkb/{accession}.json body
-//     per accession as the RawRecord.Raw. The search response (with its cursor
-//     token) is NEVER the RawRecord — only entry bodies are.
-//   - Normalize decodes Raw with json.Decoder.UseNumber into a typed struct over
-//     STABLE entry paths only (so server byte-churn outside those paths cannot
-//     move the hash), sorts every emitted slice by a Raw-derived key, and reads no
-//     clock and no map order.
-//   - FilterSemantics's Hash is canon.HashBytes over a json.Marshal of an ORDERED
-//     rule slice (never a Go map, which would leak iteration order).
-//
-// Rate limiting stays in the Governor (driven via AcquireWithOutcome), not in the
-// transport, so the fake doer in tests is purely a fixture oracle and the Governor
-// seam is still exercised on every upstream call.
+// Determinism/hash-purity contract: see engine/contract/doc.go (the shared rule).
+// UniProt-specific deltas:
+//   - Total/SourceVersion: the X-Total-Results and X-UniProt-Release RESPONSE
+//     HEADERS (pdb reads its total from the JSON body).
+//   - Pagination: an OPAQUE cursor in the Link rel="next" RESPONSE HEADER, absent
+//     on the last page (pdb pages by a body offset).
+//   - Sort: server-forced sort=accession asc (UniProt's default order is not a
+//     stable contract), plus fields=accession, format=json.
+//   - Gotcha: the search walk learns ONLY the total + sorted accession list; the
+//     per-accession /uniprotkb/{accession}.json body is the RawRecord, never the
+//     cursor-bearing search response.
 package uniprot
 
 import (
@@ -74,40 +32,33 @@ import (
 	"github.com/pinakes/pinakes/engine/contract"
 )
 
-// sourceID is the connector id; it MUST match the Spec.ID, the resolver.Source
-// key, and the SourceID stamped on every RecordSet/Plan.
+// sourceID: connector id; MUST match Spec.ID, the resolver.Source key, and the SourceID on every RecordSet/Plan.
 const sourceID = "uniprot"
 
-// schemaVersion is the normalized domain schema these records conform to. A
-// change to the projected field set bumps it; it participates in the manifest.
+// schemaVersion: normalized domain schema; bump on projected-field-set change; participates in the manifest.
 const schemaVersion = "proteins/1.0.0"
 
 // maxPageSize is the UniProt search size cap.
 const maxPageSize int64 = 500
 
-// Throttle backoff bounds: a misbehaving upstream cannot hang Retrieve
-// indefinitely, and the retry budget bounds total attempts.
+// Throttle backoff bounds: cap retries/sleep so a misbehaving upstream cannot hang Retrieve.
 const (
 	maxThrottleRetries = 6
 	baseBackoff        = 250 * time.Millisecond
 	maxBackoff         = 8 * time.Second
 )
 
-// headerTotal, headerRelease, and relNext are the response-header names the
-// connector reads. The total, the release, and the next-page cursor ALL live in
-// headers — the axis that distinguishes UniProt from PDB. None of these values
-// ever enters a RawRecord or the hash.
+// Response-header names: total, release, and the next-page cursor ALL live in
+// headers (the axis distinguishing UniProt from pdb), never in a body field.
 const (
 	headerTotal   = "X-Total-Results"
 	headerRelease = "X-UniProt-Release"
 	headerLink    = "Link"
 )
 
-// httpDoer is the ONLY injected seam: production passes an *http.Client, tests
-// pass a header-aware fake that serves recorded fixtures keyed by method+URL and
-// can synthesize 204/404/429/500 responses AND set X-Total-Results /
-// X-UniProt-Release / Link response headers. Rate limiting deliberately stays in
-// the Governor, not here.
+// httpDoer is the only injected transport seam (see shared rule); the test fake
+// keys fixtures by method+URL, synthesizes 204/404/429/500, and sets the
+// X-Total-Results / X-UniProt-Release / Link response headers.
 type httpDoer interface {
 	Do(req *http.Request) (*http.Response, error)
 }
@@ -436,11 +387,9 @@ type searchResponse struct {
 
 // searchPage performs one search GET under a Governor permit and returns the
 // page's accessions (in upstream-returned, already-sorted order), the
-// X-Total-Results total, the X-UniProt-Release, and the next-page URL extracted
-// from the Link rel="next" header ("" on the last page). A 204 (no content) is
-// zero hits, not an error. A 429 is parsed for Retry-After, reported as
-// OutcomeThrottled, and retried with capped backoff. A 5xx or transport error is
-// reported as OutcomeFailed and returned as an error.
+// X-Total-Results total, the X-UniProt-Release, and the next-page URL from the
+// Link rel="next" header ("" on the last page). Source-specific: a 204 (no
+// content) is zero hits, not an error (throttle/failure routing is the shared rule).
 func (c *Connector) searchPage(gov *contract.Governor, pageURL string) (ids []string, total int64, totalKnown bool, release, nextURL string, err error) {
 	for attempt := 0; ; attempt++ {
 		report, gerr := gov.AcquireWithOutcome(sourceID, 1)
@@ -503,9 +452,9 @@ func (c *Connector) searchPage(gov *contract.Governor, pageURL string) (ids []st
 
 // getEntry fetches one /uniprotkb/{accession}.json body under a Governor permit.
 // It returns the verbatim body bytes (the RawRecord payload), the HTTP status,
-// the X-UniProt-Release header, and an error. A 404 returns (nil, 404, "", nil)
-// so the caller can skip the missing accession and downgrade. A 429 is reported
-// throttled and retried; a 5xx/transport error is reported failed and returned.
+// and the X-UniProt-Release header. Source-specific: a 404 returns (nil, 404, "",
+// nil) so the caller can skip the missing accession and downgrade (throttle/failure
+// routing is the shared rule).
 func (c *Connector) getEntry(gov *contract.Governor, id string) ([]byte, int, string, error) {
 	entryURL := c.rest + "/uniprotkb/" + url.PathEscape(id) + ".json"
 
@@ -628,9 +577,7 @@ func nextFromLink(link string) string {
 	return ""
 }
 
-// backoff sleeps before a throttle retry. It honors a parsed Retry-After when
-// present, otherwise uses capped exponential backoff. It is deliberately the only
-// time-dependent call in the connector and never influences the hash.
+// backoff: sleep before a throttle retry (honors Retry-After, else capped exponential); the only time-dependent call, and never influences the hash.
 func backoff(attempt int, retryAfter time.Duration) {
 	d := retryAfter
 	if d <= 0 {
@@ -686,8 +633,8 @@ func (c *Connector) Normalize(rs contract.RecordSet) (contract.NormalizedRecords
 			SourceAccession: rr.SourceAccession,
 			Fields:          fields,
 			SourceNative:    rr.Raw,
-			// Measured quantities MUST carry units (records.go section 7.4) so a bare
-			// number is never ambiguous. molWeight is in daltons.
+			// Measured quantities MUST carry units so a bare number is never
+			// ambiguous. molWeight is in daltons.
 			Units: map[string]string{
 				"sequence_mol_weight": "Da",
 			},

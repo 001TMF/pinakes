@@ -2,8 +2,7 @@
 // the pure orchestration layer that composes the already-frozen, already-tested
 // engine pieces — the Connector contract, the Governor, the canonical serializer
 // (canon), the content-addressed snapshot store, and the versioned identifier
-// graph (idgraph) — into the two operations the determinism promise rests on
-// (PRD sections 6.1, 6.2, 6.3, 8.2):
+// graph (idgraph) — into the two operations the determinism promise rests on:
 //
 //	Resolve(query)   -> (NormalizedRecords, Manifest, error)
 //	Verify(manifest) -> error
@@ -69,6 +68,6 @@
 //
 // Multi-source join orchestration (fail-closed Partial with resume cursors,
 // per-source completeness aggregation) and record-level idgraph edge resolution
-// for the `resolve` verb are deferred to Stage 1+; this package implements the
-// single-source keystone end to end.
+// for the `resolve` verb are deferred to a later milestone; this package
+// implements the single-source keystone end to end.
 package resolver
