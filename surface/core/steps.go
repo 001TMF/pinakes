@@ -3,6 +3,7 @@ package core
 import (
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/pinakes/pinakes/engine/contract"
 	"github.com/pinakes/pinakes/idl"
@@ -45,6 +46,33 @@ func validateVsCatalog(entry idl.SourceCatalogEntry, filters []idl.FilterInput) 
 			return idl.NewValidationError(idl.CodeInvalidFilter,
 				fmt.Sprintf("value %q does not parse to type %q for field %q: %v", f.Value, field.Type, field.Name, err))
 		}
+	}
+	return nil
+}
+
+// validateIDs rejects an id list containing an empty or blank element. The
+// empty-LIST case is each id-driven verb's own required-field rule (handler.go); this
+// guards element emptiness, which is a caller typo or an unfilled template slot. A
+// blank id is refused locally as INVALID_FILTER — before any engine call — instead of
+// becoming an opaque downstream miss. Shared here so every surface inherits it (parity).
+func validateIDs(ids []string) error {
+	for i, id := range ids {
+		if strings.TrimSpace(id) == "" {
+			return idl.NewValidationError(idl.CodeInvalidFilter,
+				fmt.Sprintf("ids[%d] is empty — every id must be a non-empty value", i))
+		}
+	}
+	return nil
+}
+
+// validateLimit rejects a negative record limit. NormalizedQuery.Limit is "0 =
+// unbounded" (requests.go), so a negative value is meaningless and a caller mistake;
+// it is refused locally as INVALID_FILTER rather than silently coerced or passed to a
+// connector. Shared here so every surface inherits it (parity).
+func validateLimit(limit int64) error {
+	if limit < 0 {
+		return idl.NewValidationError(idl.CodeInvalidFilter,
+			fmt.Sprintf("limit must not be negative (got %d; 0 means unbounded)", limit))
 	}
 	return nil
 }

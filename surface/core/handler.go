@@ -118,6 +118,10 @@ func (h *Handler) Search(ctx context.Context, req *idl.SearchRequest) (*idl.Sear
 		resp.Error = errResp(err)
 		return resp, nil
 	}
+	if err := validateLimit(req.Limit); err != nil {
+		resp.Error = errResp(err)
+		return resp, nil
+	}
 	records, manifest, err := h.provider.GetResolver().Resolve(ctx, coerceSearch(req))
 	if err != nil {
 		resp.Error = errResp(err)
@@ -139,6 +143,10 @@ func (h *Handler) Get(ctx context.Context, req *idl.GetRequest) (*idl.GetRespons
 	// a malformed query, refused locally before any engine call.
 	if len(req.IDs) == 0 {
 		resp.Error = errResp(idl.NewValidationError(idl.CodeInvalidFilter, "get requires at least one id"))
+		return resp, nil
+	}
+	if err := validateIDs(req.IDs); err != nil {
+		resp.Error = errResp(err)
 		return resp, nil
 	}
 	records, manifest, err := h.provider.GetResolver().Resolve(ctx, coerceGet(req))
@@ -166,6 +174,10 @@ func (h *Handler) Resolve(ctx context.Context, req *idl.ResolveRequest) (*idl.Re
 	}
 	if req.ResolveTo == "" {
 		resp.Error = errResp(idl.NewValidationError(idl.CodeInvalidFilter, "resolve requires a resolve_to target namespace"))
+		return resp, nil
+	}
+	if err := validateIDs(req.IDs); err != nil {
+		resp.Error = errResp(err)
 		return resp, nil
 	}
 	records, manifest, err := h.provider.GetResolver().Resolve(ctx, coerceResolve(req))
@@ -227,6 +239,10 @@ func (h *Handler) Export(ctx context.Context, req *idl.ExportRequest) (*idl.Expo
 	// ExportRequest); supplying both is a malformed query, refused locally.
 	if req.Filters != nil && req.IDs != nil {
 		resp.Error = errResp(idl.NewValidationError(idl.CodeInvalidFilter, "export accepts filters or ids, not both"))
+		return resp, nil
+	}
+	if err := validateIDs(req.IDs); err != nil {
+		resp.Error = errResp(err)
 		return resp, nil
 	}
 	if err := validateVsCatalog(entry, req.Filters); err != nil {

@@ -33,6 +33,12 @@ var statusByCode = map[idl.Code]int{
 	idl.CodeUnknownField:  http.StatusBadRequest,
 	idl.CodeInvalidFilter: http.StatusBadRequest,
 
+	// Connector caller-refusal: a well-formed query the source cannot satisfy as
+	// posed (a missing required co-filter, an oversize window). Caller-fixable, so a
+	// 4xx — 422, since the request parsed but is semantically unprocessable — NEVER a
+	// 500 (which would tell an agent to retry a permanently-bad query).
+	idl.CodeUnsatisfiableQuery: http.StatusUnprocessableEntity,
+
 	// Missing source / snapshot -> 404.
 	idl.CodeUnknownSource:    http.StatusNotFound,
 	idl.CodeSnapshotNotFound: http.StatusNotFound,
