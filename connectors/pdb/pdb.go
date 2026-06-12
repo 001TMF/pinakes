@@ -147,7 +147,8 @@ func (c *Connector) Plan(q contract.NormalizedQuery) (contract.Plan, error) {
 	default: // "search" (and any unknown verb is treated as a filter-driven search)
 		body, err := buildSearchBody(q.Filters, c.pageSize, 0)
 		if err != nil {
-			return contract.Plan{}, fmt.Errorf("pdb: plan: %w", err)
+			// Caller-fixable filter problem (unknown field/operator/value). 422, not 500.
+			return contract.Plan{}, contract.UnsatisfiableQuery(fmt.Errorf("pdb: plan: %w", err))
 		}
 		st.SearchBody = body
 	}

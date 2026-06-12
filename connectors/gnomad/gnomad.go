@@ -171,7 +171,8 @@ type planSteps struct {
 func (c *Connector) Plan(q contract.NormalizedQuery) (contract.Plan, error) {
 	dataset, err := datasetFromFilters(q.Filters)
 	if err != nil {
-		return contract.Plan{}, fmt.Errorf("gnomad: plan: %w", err)
+		// Caller-fixable filter problem (unknown field/operator, dataset outside enum). 422.
+		return contract.Plan{}, contract.UnsatisfiableQuery(fmt.Errorf("gnomad: plan: %w", err))
 	}
 	st := planSteps{Dataset: dataset, Reconcile: c.reconcile}
 	switch q.Operation {

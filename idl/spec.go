@@ -142,6 +142,15 @@ var commonEngineErrors = []Code{CodeUnknownSource, CodeSnapshotNotFound, CodeInt
 // verb can raise from the catalog schema (validate-vs-catalog step).
 var localValidationErrors = []Code{CodeBadEnum, CodeUnknownField, CodeInvalidFilter}
 
+// connectorCallerErrors is the set of caller-fixable refusals a CONNECTOR raises
+// from Plan/Retrieve for a query that passed the catalog schema but still violates a
+// source-specific rule the schema cannot express (a missing required co-filter, a
+// malformed id, an out-of-range/empty filter value). idl.Translate maps
+// contract.ErrUnsatisfiableQuery to CodeUnsatisfiableQuery, so EVERY verb that drives
+// a connector can emit it — it is declared on each so the published per-verb error
+// contract (the generated OpenAPI code enum) stays honest about what a caller can see.
+var connectorCallerErrors = []Code{CodeUnsatisfiableQuery}
+
 // NewRegistry builds the frozen registry: one VerbSpec per verb, wiring each to
 // its hand-written request/response types, its per-surface names, and its
 // applicable error set. This is the only constructor; the result is immutable.
@@ -170,7 +179,7 @@ func NewRegistry() *Registry {
 			RESTPath:     "/v1/search",
 			RequestType:  SearchRequest{},
 			ResponseType: SearchResponse{},
-			Errors:       append(append([]Code{}, localValidationErrors...), commonEngineErrors...),
+			Errors:       append(append(append([]Code{}, localValidationErrors...), connectorCallerErrors...), commonEngineErrors...),
 			Doc:          "Run a filter-driven query against one source and return the normalized records plus the re-runnable manifest. Complete-or-fail: the result is never a silent truncation.",
 		},
 		{
@@ -183,8 +192,9 @@ func NewRegistry() *Registry {
 			RequestType:  GetRequest{},
 			ResponseType: GetResponse{},
 			// get is id-driven (no filters), so it cannot raise the filter
-			// validation codes; it can fail an as-of resolution against the graph.
-			Errors: append([]Code{CodeGraphDrift}, commonEngineErrors...),
+			// validation codes; it can fail an as-of resolution against the graph, and
+			// a connector can reject a malformed id (UNSATISFIABLE_QUERY).
+			Errors: append(append([]Code{CodeGraphDrift}, connectorCallerErrors...), commonEngineErrors...),
 			Doc:    "Fetch explicit records by identifier from one source, optionally resolving identifiers as-of a pinned snapshot via the versioned identifier graph. Returns records plus the re-runnable manifest.",
 		},
 		{
@@ -197,8 +207,9 @@ func NewRegistry() *Registry {
 			RequestType:  ResolveRequest{},
 			ResponseType: ResolveResponse{},
 			// resolve maps identifiers via the graph; graph/provenance drift are its
-			// distinctive refusals, on top of the common engine set.
-			Errors: append([]Code{CodeGraphDrift, CodeProvenanceDrift}, commonEngineErrors...),
+			// distinctive refusals, on top of the common engine set, and a connector
+			// can reject a malformed id (UNSATISFIABLE_QUERY).
+			Errors: append(append([]Code{CodeGraphDrift, CodeProvenanceDrift}, connectorCallerErrors...), commonEngineErrors...),
 			Doc:    "Map identifiers from their native namespace into a target namespace using the versioned identifier graph, surfacing conflicting many-to-many mappings as ambiguities rather than silently resolving them.",
 		},
 		{
@@ -210,7 +221,7 @@ func NewRegistry() *Registry {
 			RESTPath:     "/v1/estimate",
 			RequestType:  EstimateRequest{},
 			ResponseType: EstimateResponse{},
-			Errors:       append(append([]Code{}, localValidationErrors...), commonEngineErrors...),
+			Errors:       append(append(append([]Code{}, localValidationErrors...), connectorCallerErrors...), commonEngineErrors...),
 			Doc:          "Dry run: return the connector's Plan estimates (records, bytes, source calls) for a query WITHOUT retrieving. Estimates never substitute for count reconciliation.",
 		},
 		{
@@ -222,7 +233,7 @@ func NewRegistry() *Registry {
 			RESTPath:     "/v1/export",
 			RequestType:  ExportRequest{},
 			ResponseType: ExportResponse{},
-			Errors:       append(append([]Code{}, localValidationErrors...), commonEngineErrors...),
+			Errors:       append(append(append([]Code{}, localValidationErrors...), connectorCallerErrors...), commonEngineErrors...),
 			Doc:          "Materialize a query result to a named output format (parquet/json/fasta/vcf/mmcif) and return a locator plus the re-runnable manifest. The reproducibility anchor is the canonical NDJSON hash, not the export bytes.",
 		},
 		{

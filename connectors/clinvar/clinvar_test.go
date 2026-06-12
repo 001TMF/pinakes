@@ -206,8 +206,12 @@ func TestPlan_GetCoercesVCVToVariationID(t *testing.T) {
 
 func TestPlan_GetRejectsGarbageID(t *testing.T) {
 	c := newConn(t, newFakeDoer())
-	if _, err := c.Plan(contract.NormalizedQuery{SourceID: "clinvar", Operation: "get", IDs: []string{"not-an-id"}}); err == nil {
+	_, err := c.Plan(contract.NormalizedQuery{SourceID: "clinvar", Operation: "get", IDs: []string{"not-an-id"}})
+	if err == nil {
 		t.Fatal("a non-VCV, non-integer id must be a hard plan error")
+	}
+	if !errors.Is(err, contract.ErrUnsatisfiableQuery) {
+		t.Fatalf("malformed VariationID must wrap ErrUnsatisfiableQuery (=> 422 UNSATISFIABLE_QUERY), got %v", err)
 	}
 }
 

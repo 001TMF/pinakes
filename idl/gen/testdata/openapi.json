@@ -90,6 +90,7 @@
                         "BAD_ENUM",
                         "UNKNOWN_FIELD",
                         "INVALID_FILTER",
+                        "UNSATISFIABLE_QUERY",
                         "UNKNOWN_SOURCE",
                         "SNAPSHOT_NOT_FOUND",
                         "INTERNAL"
@@ -141,6 +142,7 @@
                         "BAD_ENUM",
                         "UNKNOWN_FIELD",
                         "INVALID_FILTER",
+                        "UNSATISFIABLE_QUERY",
                         "UNKNOWN_SOURCE",
                         "SNAPSHOT_NOT_FOUND",
                         "INTERNAL"
@@ -190,6 +192,7 @@
                       "type": "string",
                       "enum": [
                         "GRAPH_DRIFT",
+                        "UNSATISFIABLE_QUERY",
                         "UNKNOWN_SOURCE",
                         "SNAPSHOT_NOT_FOUND",
                         "INTERNAL"
@@ -293,6 +296,7 @@
                       "enum": [
                         "GRAPH_DRIFT",
                         "PROVENANCE_DRIFT",
+                        "UNSATISFIABLE_QUERY",
                         "UNKNOWN_SOURCE",
                         "SNAPSHOT_NOT_FOUND",
                         "INTERNAL"
@@ -344,6 +348,7 @@
                         "BAD_ENUM",
                         "UNKNOWN_FIELD",
                         "INVALID_FILTER",
+                        "UNSATISFIABLE_QUERY",
                         "UNKNOWN_SOURCE",
                         "SNAPSHOT_NOT_FOUND",
                         "INTERNAL"

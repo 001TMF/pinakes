@@ -137,6 +137,32 @@ func TestRegistryErrorsAreKnownCodes(t *testing.T) {
 	}
 }
 
+// TestEveryCodeIsEmittableBySomeVerb is the REVERSE-direction guard: every defined
+// IDL Code (except the CodeInternal catch-all, which every verb carries implicitly)
+// must be declared in at least one verb's Errors set. Without this, a code can be
+// added to errors.go and emitted at runtime (via idl.Translate) while no verb's
+// published contract — the generated OpenAPI per-verb code enum — declares it, so an
+// agent reading the contract never learns the code exists. That is exactly how
+// UNSATISFIABLE_QUERY was initially missed; this test makes the gap mechanical.
+func TestEveryCodeIsEmittableBySomeVerb(t *testing.T) {
+	reg := NewRegistry()
+	declared := map[Code]bool{}
+	for _, v := range allVerbs {
+		for _, c := range reg.Spec(v).Errors {
+			declared[c] = true
+		}
+	}
+	for c := range knownCodes() {
+		if c == CodeInternal {
+			continue // the universal fallback; not tied to a single verb
+		}
+		if !declared[c] {
+			t.Errorf("code %q is defined in errors.go but no verb declares it in Errors — "+
+				"a runtime-emittable code missing from the published per-verb contract", c)
+		}
+	}
+}
+
 // TestVerbsCopyIsDefensive asserts Verbs() returns a copy: mutating it does not
 // affect the registry (the registry is immutable from the outside).
 func TestVerbsCopyIsDefensive(t *testing.T) {
@@ -163,7 +189,7 @@ func TestSpecUnknownVerbNil(t *testing.T) {
 // registry references only real codes. It must list every const in errors.go.
 func knownCodes() map[Code]bool {
 	codes := []Code{
-		CodeBadEnum, CodeUnknownField, CodeInvalidFilter,
+		CodeBadEnum, CodeUnknownField, CodeInvalidFilter, CodeUnsatisfiableQuery,
 		CodeUnknownSource, CodeSnapshotNotFound, CodeManifestNil, CodeNotReproducible,
 		CodeNoSources, CodeMultiSourceUnsupported, CodeImmatureSource, CodeUnpinnedSource,
 		CodeEngineMismatch, CodeSpecDrift, CodeFilterDrift, CodeSerializerDrift,

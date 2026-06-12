@@ -207,7 +207,7 @@ func (c *Connector) Plan(q contract.NormalizedQuery) (contract.Plan, error) {
 		for _, raw := range q.IDs {
 			id, err := coerceVariationID(raw)
 			if err != nil {
-				return contract.Plan{}, fmt.Errorf("clinvar: plan: %w", err)
+				return contract.Plan{}, contract.UnsatisfiableQuery(fmt.Errorf("clinvar: plan: %w", err))
 			}
 			ids = append(ids, id)
 		}
@@ -215,7 +215,7 @@ func (c *Connector) Plan(q contract.NormalizedQuery) (contract.Plan, error) {
 	default: // "search" (any unknown verb is treated as a filter-driven search)
 		term, err := filtersToTerm(q.Filters)
 		if err != nil {
-			return contract.Plan{}, fmt.Errorf("clinvar: plan: %w", err)
+			return contract.Plan{}, contract.UnsatisfiableQuery(fmt.Errorf("clinvar: plan: %w", err))
 		}
 		st.Term = term
 	}
