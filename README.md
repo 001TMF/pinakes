@@ -1,3 +1,189 @@
-# Pinakes
+<p align="center">
+  <img src="docs/pinakes-banner.png" alt="Pinakes — Deterministic, verifiable data for AI agents" width="100%">
+</p>
 
-Pinakes is a deterministic data layer for AI agents across domains — biology (the beachhead, over the world's major biological databases) and literature (arXiv) — exposed as one Go engine behind a CLI, an MCP server, and a REST API — whose entire value is determinism-correctness: the same query returns byte-identical normalized logical records every time, retrieval is complete-or-fails-loudly, and every result ships a re-runnable provenance manifest that `verify()` can prove against a content-addressed snapshot plus pinned connector code. The `engine/` (with the canonical contract package `engine/contract/`), `idl/`, and `schema/manifest.schema.json` are **FROZEN contract code**: they define the exact types, the IDL, and the manifest schema that every connector and engine component is built against, are read-only to connector code, and must never be edited outside the single platform agent — see [CONTRACTS.md](./CONTRACTS.md) for the freeze policy and the canonical-serialization digest spec.
+<h1 align="center">Pinakes</h1>
+
+<p align="center"><strong>Deterministic, verifiable data for AI agents.</strong></p>
+
+<p align="center">
+  <a href="#install"><img src="https://img.shields.io/badge/install-brew%20%7C%20curl%20%7C%20go-2563eb?style=flat-square" alt="Install"></a>
+  <img src="https://img.shields.io/badge/MCP-stdio%20server-7c3aed?style=flat-square" alt="MCP server">
+  <img src="https://img.shields.io/badge/release-cosign%20signed%20%2B%20SBOM-0ea5e9?style=flat-square" alt="Signed releases">
+  <a href="#license"><img src="https://img.shields.io/badge/license-Apache--2.0-555?style=flat-square" alt="License: Apache-2.0"></a>
+</p>
+
+---
+
+Pinakes is a single signed static Go binary — with **zero runtime dependencies** — that gives AI agents reproducible, complete, and verifiable access to public scientific databases. It is a CLI, a [Model Context Protocol](https://modelcontextprotocol.io) stdio server, and a local REST server, all in one executable.
+
+Named for the *Pínakes*, the catalogue of the Library of Alexandria — the first index of all knowledge.
+
+> **The problem:** ask a public biological database the same question twice and you can get different result sets. Tools paginate and truncate differently, and the databases expose no stable order. An agent's analysis silently inherits that drift, and nothing flags it.
+>
+> **The fix:** every Pinakes query pins a content-addressed snapshot, so results are byte-identical forever; retrieval is **complete-or-fail** (the returned count is reconciled against the source's authoritative total — a short set fails loudly, never silently); and every result ships a re-runnable manifest that `pinakes verify` re-derives **offline** to prove the result is exactly what it claims. It is git for scientific data.
+
+---
+
+## Install
+
+The fastest path is two lines — install the binary, then register it with your agent:
+
+```sh
+brew install pinakes-sh/tap/pinakes
+claude mcp add --scope user pinakes -- pinakes mcp
+```
+
+That's it. No token, no Docker, no network at query time beyond the source databases themselves.
+
+### Add to any MCP client
+
+Most clients (Claude Desktop, Cursor, Windsurf, Zed, VS Code via `.mcp.json`, …) read a standard config block. Add Pinakes to it:
+
+```json
+{
+  "mcpServers": {
+    "pinakes": {
+      "command": "pinakes",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+No `env`, no token, no Docker — fully local and offline. If your GUI app can't find `pinakes` on its `PATH`, replace `"command": "pinakes"` with the absolute path from `which pinakes`.
+
+### Other ways to install
+
+<details>
+<summary><b>Install script (verifies signature + checksum before installing)</b></summary>
+
+```sh
+curl -fsSL https://get.pinakes.sh | sh
+```
+
+The script verifies the release's **cosign** signature and **SHA256** checksum before installing anything.
+</details>
+
+<details>
+<summary><b>Go toolchain</b></summary>
+
+```sh
+go install github.com/pinakes/pinakes/cmd/pinakes@latest
+```
+</details>
+
+After installing, confirm the server is wired up by listing the catalogue:
+
+```sh
+pinakes catalog
+```
+
+---
+
+## Why Pinakes
+
+Three guarantees, none of which a raw API call or a typical MCP wrapper gives you:
+
+- **Determinism.** Every query pins a content-addressed snapshot of the source. The same pin returns one byte-identical set of normalized records — every run, forever — even when the underlying database reorders or grows. Where a source exposes no stable sort, Pinakes imposes one before hashing, so a pinned re-run *cannot* diverge.
+- **Complete-or-fail.** At capture, the retrieved count is reconciled against the source's own authoritative total. If the set is not provably complete, the query **fails loudly** instead of quietly handing back a shorter one. Silent truncation is the bug Pinakes exists to kill.
+- **Verify, don't trust.** Every result ships a re-runnable provenance manifest. `pinakes verify` re-derives the count and the record hash from the pinned snapshot **offline** — exit 0 means the snapshot reproduces exactly the result the manifest claims. A shortened or altered snapshot is refused.
+
+Pinakes fixes the *input* layer. It does not run analysis, does not do phylogenetics, and never claims a source is "wrong" — the public databases are authoritative. It fixes naive client retrieval: no imposed order, no reconciliation, no provenance.
+
+---
+
+## Tools
+
+The MCP server exposes eight verbs. Each is also a CLI subcommand and a REST endpoint.
+
+| Tool | What it does |
+|------|--------------|
+| `catalog` | List available sources and their filter schema. |
+| `search` | Run a filter-driven query against a source. |
+| `get` | Fetch a record by identifier. |
+| `resolve` | Map an identifier from one namespace into another. |
+| `estimate` | Dry-run a plan — counts and cost — with no retrieval. |
+| `export` | Materialize a result set to a format. |
+| `jobs` | Check the status of an async job. |
+| `verify` | Prove that a manifest reproduces — offline. |
+
+---
+
+## Sources
+
+Ten public databases are live today:
+
+**PDB** · **UniProt** · **NCBI Protein** · **ClinVar** · **Ensembl** · **gnomAD** · **PubChem** · **NCBI Virus** · **AlphaFold** · **ChEMBL**
+
+Roughly **60 biology sources** and the **whole arXiv corpus** are on the way. Run `pinakes catalog` for the current live list and each source's filter schema.
+
+---
+
+## Trust & verify
+
+Pinakes offers a trust chain that no npx- or Docker-based MCP server can:
+
+- **Signed binary.** Releases are **cosign keyless-signed** (Sigstore + GitHub OIDC) and ship with an **SBOM**. The install script verifies the signature and checksum before anything lands on your machine.
+- **Offline data provenance.** After install, `pinakes verify` proves *data* provenance — it re-derives a result from its pinned snapshot with **no network access** and refuses any manifest whose snapshot has been tampered with.
+
+### Proof: the Ebola reproducibility demo
+
+[`demo/ebola/`](demo/ebola/README.md) is a worked proof on real data — a pinned, **Complete (32/32)**, byte-identical, offline-`verify`-proven snapshot of the complete-genome records for *Zaire ebolavirus* from NCBI Virus. The demo runs the pinned query twice (hashes identical) and verifies it, entirely offline. CI denies *all* network access and asserts that the result reproduces byte-for-byte, is Complete, verifies, and that a **tampered manifest is refused**.
+
+```sh
+./demo/ebola/run.sh
+```
+
+---
+
+## Usage
+
+### From the CLI
+
+A pinned, complete, verifiable search — and the offline proof:
+
+```sh
+pinakes search --source-id ncbi-virus \
+  --filters organism_taxon_id:eq:186538 \
+  --filters complete_only:eq:true \
+  --filters released_since:gte:2023-01-01 \
+  --snapshot-version sha256:b1983c09…      # → 32 records, Complete (32/32)
+
+pinakes verify --manifest @manifest.json    # → {"verified": true}, offline
+```
+
+### From an agent (MCP tool call)
+
+Once registered, an agent calls the verbs by name. A typical `search` call:
+
+```json
+{
+  "name": "pinakes_search",
+  "arguments": {
+    "source_id": "uniprot",
+    "filters": [
+      { "field": "reviewed", "operator": "eq", "value": "true" },
+      { "field": "organism_taxon_id", "operator": "eq", "value": "9606" }
+    ]
+  }
+}
+```
+
+The agent gets back normalized records plus a manifest it can later hand to `pinakes_verify` to prove the set is exactly what it claims — reproducibly, offline.
+
+---
+
+## Docs & links
+
+- Website: **[pinakes.sh](https://pinakes.sh)**
+- CLI: `pinakes` · Go module: `github.com/pinakes/pinakes`
+- Reproducibility demo: [`demo/ebola/README.md`](demo/ebola/README.md)
+
+> A future hosted tier (accounts, metering) will use `PINAKES_API_KEY`. The local binary in this repository needs **no key** — it is the open, local engine, fully usable offline.
+
+---
+
+## License
+
+Apache-2.0. *(Placeholder — license is pending founder confirmation.)*
