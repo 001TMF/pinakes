@@ -19,7 +19,7 @@ hash_of() { python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['mani
 
 echo "» building pinakes"
 go build -o ./pinakes ./cmd/pinakes
-export PINAKES_STATE_ROOT="$PWD/demo/ebola/state"   # the committed, pinned snapshot
+export PINAKES_STATE_ROOT="$PWD/case-studies/ebola/state"   # the committed, pinned snapshot
 
 echo
 echo "» 1. the source — CC0, L2, materializable (a pinned snapshot is byte-reproducible)"
@@ -42,7 +42,7 @@ if [ "$A" = "$B" ]; then echo "     ✓ byte-identical"; else echo "     ✗ DIV
 
 echo
 echo "» 4. verify offline — re-derives the manifest from the pinned RAW snapshot"
-if ./pinakes verify --manifest @demo/ebola/manifest.json; then
+if ./pinakes verify --manifest @case-studies/ebola/manifest.json; then
   echo "     ✓ verified — the result is provably exactly what the manifest claims"
 else
   echo "     ✗ verify failed"; exit 1
