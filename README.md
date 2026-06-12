@@ -64,7 +64,7 @@ No `env`, no token, no Docker — fully local and offline. If your GUI app can't
 curl -fsSL https://get.pinakes.sh | sh
 ```
 
-The script verifies the release's **cosign** signature and **SHA256** checksum before installing anything.
+The script always verifies the release's **SHA-256** checksum, and — when `cosign` is installed — its **cosign keyless signature**, before installing anything. Without `cosign` it warns and proceeds checksum-only.
 </details>
 
 <details>
@@ -130,7 +130,7 @@ Run `pinakes catalog` for the live list and each source's filter schema.
 
 Pinakes offers a trust chain that no npx- or Docker-based MCP server can:
 
-- **Signed binary.** Releases are **cosign keyless-signed** (Sigstore + GitHub OIDC) and ship with an **SBOM**. The install script verifies the signature and checksum before anything lands on your machine.
+- **Signed binary.** Releases are **cosign keyless-signed** (Sigstore + GitHub OIDC) and ship with an **SBOM**. The install script verifies the checksum (and the cosign signature when `cosign` is present) before anything lands on your machine.
 - **Offline data provenance.** After install, `pinakes verify` proves *data* provenance — it re-derives a result from its pinned snapshot with **no network access** and refuses any manifest whose snapshot has been tampered with.
 
 ### Case study: Ebola, reproduced

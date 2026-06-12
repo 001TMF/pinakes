@@ -1,0 +1,124 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    # labeled/unlabeled are included so the frozen-paths guard re-evaluates when the
+    # authorizing `spine-change` label is added or removed (the default event set —
+    # opened/synchronize/reopened — would leave a labeled PR's required check stale).
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+# Least privilege: CI only reads the repo. The frozen-paths job needs no extra scope.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: build · vet · gen-check · test -race
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+
+      - name: Set up Go
+        uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6.4.0
+        with:
+          go-version: '1.26'
+          check-latest: true
+
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "::error::These files are not gofmt-clean:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go.mod / go.sum tidy
+        run: |
+          go mod tidy
+          git diff --exit-code -- go.mod go.sum \
+            || { echo "::error::go.mod/go.sum are not tidy — run 'go mod tidy' and commit."; exit 1; }
+
+      # The determinism keystone: the surface descriptors (MCP tool schema, OpenAPI,
+      # CLI flags) are GENERATED from the frozen idl.Registry. This proves nobody
+      # hand-edited a generated file or changed the IDL without regenerating — the
+      # parity test only guards against the checked-in artifacts, this guards against
+      # the artifacts themselves drifting from their source.
+      - name: Generated descriptors up to date (IDL drift guard)
+        run: go run ./cmd/pinakes-gen -check
+
+      - name: Build
+        run: go build ./...
+
+      # The full suite includes the determinism property tests, the golden-hash
+      # vectors, parity/conformance_test.go, and the case-studies/ebola offline
+      # reproducibility proof (which asserts ZERO upstream calls). -race is required:
+      # the canonical serializer's concurrency-safety is part of the moat.
+      - name: Test (race + offline reproducibility proof)
+        run: go test ./... -race -count=1
+
+  govulncheck:
+    name: govulncheck (known-vuln scan)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - name: Set up Go
+        uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6.4.0
+        with:
+          go-version: '1.26'
+          check-latest: true
+      - name: Run govulncheck
+        run: |
+          # Pinned (not @latest) so the scan is reproducible and can't flip the gate
+          # without a repo change; Dependabot's gomod ecosystem keeps it current.
+          go install golang.org/x/vuln/cmd/govulncheck@v1.3.0
+          "$(go env GOPATH)/bin/govulncheck" ./...
+
+  frozen-paths:
+    name: frozen-path guard (CONTRACTS.md A.2)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          fetch-depth: 0
+
+      # CONTRACTS.md A.2: connector PRs must NEVER touch engine/, idl/, or the
+      # manifest schema; all interface changes route through the platform agent.
+      # Enforce it mechanically — a PR that edits the frozen spine must carry the
+      # `spine-change` label (applied only to deliberate, reviewed spine work).
+      - name: Enforce the frozen contract surface
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
+          frozen=$(printf '%s\n' "$changed" | grep -E '^(engine/|idl/|schema/manifest\.schema\.json)' || true)
+          if [ -z "$frozen" ]; then
+            echo "No frozen-path changes — OK."
+            exit 0
+          fi
+          echo "This PR changes the frozen contract surface:"
+          printf '%s\n' "$frozen" | sed 's/^/  /'
+          case ",$LABELS," in
+            *,spine-change,*)
+              echo "::notice::'spine-change' label present — frozen-path edit authorized (CONTRACTS.md A.2)."
+              ;;
+            *)
+              echo "::error::Edits to engine/, idl/, or the manifest schema require the 'spine-change' label (CONTRACTS.md A.2). Connector PRs must never touch the frozen spine."
+              exit 1
+              ;;
+          esac
