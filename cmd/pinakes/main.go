@@ -34,6 +34,15 @@ import (
 // local host.
 const defaultServeAddr = "127.0.0.1:8080"
 
+// Build-stamped version metadata. A release build overrides these via the linker
+// (`-X main.version=…`, wired in .goreleaser.yaml and the Makefile); a plain
+// `go build` leaves the dev defaults. Printed by `pinakes version`.
+var (
+	version = "dev"
+	commit  = "none"
+	date    = "unknown"
+)
+
 func main() {
 	// The frozen idl registry is the single source of truth for the verb set; it is
 	// an immutable, read-only construction. Build it once and thread it to the usage
@@ -49,6 +58,13 @@ func main() {
 		os.Exit(2)
 	}
 	cmd := os.Args[1]
+	// `pinakes version` (plus the conventional --version/-v aliases) prints the
+	// build-stamped metadata and exits 0 — it needs no engine, so it runs before
+	// the engine-build path below.
+	if cmd == "version" || cmd == "--version" || cmd == "-v" {
+		fmt.Printf("pinakes %s (commit %s, built %s)\n", version, commit, date)
+		return
+	}
 	if cmd != "mcp" && cmd != "serve" && !isVerb(reg, cmd) {
 		fmt.Fprintf(os.Stderr, "pinakes: unknown command %q\n\n", cmd)
 		usage(reg)
@@ -130,6 +146,7 @@ func usage(reg *idl.Registry) {
 	fmt.Fprintln(os.Stderr, "surfaces:")
 	fmt.Fprintln(os.Stderr, "  mcp                  run the stdio MCP server (JSON-RPC over stdin/stdout)")
 	fmt.Fprintf(os.Stderr, "  serve [-addr ADDR]   run the local REST surface (default %s)\n", defaultServeAddr)
+	fmt.Fprintln(os.Stderr, "  version              print version, commit, and build date")
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "verbs:")
 	for _, v := range verbOrder() {

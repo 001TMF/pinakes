@@ -1,0 +1,87 @@
+# Pinakes release pipeline — reproducible static cross-builds, CycloneDX SBOMs, and
+# a cosign KEYLESS signature over the checksum file. Driven by
+# .github/workflows/release.yml on a v* tag. Validate with `goreleaser check`;
+# dry-run with `make snapshot`.
+version: 2
+
+project_name: pinakes
+
+before:
+  hooks:
+    # A release must NEVER mutate the worktree at signing time (no `go mod tidy`
+    # here — tidiness is enforced by CI and by the release `gate` job that runs
+    # `make ci` before this step). This hook is a final read-only guard: never cut
+    # a release from a drifted IDL — the generated surface descriptors must match
+    # the frozen registry.
+    - go run ./cmd/pinakes-gen -check
+
+builds:
+  - id: pinakes
+    main: ./cmd/pinakes
+    binary: pinakes
+    env:
+      - CGO_ENABLED=0          # fully static, zero-runtime-dependency binary
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X main.version={{ .Version }}
+      - -X main.commit={{ .Commit }}
+      - -X main.date={{ .CommitDate }}
+    mod_timestamp: '{{ .CommitTimestamp }}'   # reproducible builds
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+
+archives:
+  - id: pinakes
+    name_template: '{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}'
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    # README + LICENSE (when present) are auto-included by goreleaser's default
+    # file set; no explicit `files:` needed.
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+sboms:
+  - id: archives
+    artifacts: archive          # one CycloneDX SBOM per archive, via syft
+
+# cosign KEYLESS signing of the checksum manifest (Sigstore + GitHub OIDC). The
+# whole archive set is anchored to checksums.txt, which is itself signed, so
+# verifying the one signature + the checksums verifies every artifact. Consumers
+# verify the cert identity == this repo's release workflow (see install.sh).
+signs:
+  - cmd: cosign
+    artifacts: checksum
+    output: true
+    certificate: '${artifact}.pem'
+    args:
+      - sign-blob
+      - '--output-certificate=${certificate}'
+      - '--output-signature=${signature}'
+      - '${artifact}'
+      - '--yes'
+
+changelog:
+  use: github
+  sort: asc
+  filters:
+    exclude:
+      - '^docs:'
+      - '^test:'
+      - '^chore:'
+      - '^ci:'
+      - 'Merge pull request'
+
+release:
+  draft: false
+  prerelease: auto
+
+# brews: — Homebrew tap publishing is intentionally NOT wired yet. It is founder-
+# gated: it needs the `pinakes-sh/homebrew-tap` repo to exist plus a
+# HOMEBREW_TAP_GITHUB_TOKEN secret. Add a `brews:` block here once both are in place
+# (README already advertises `brew install pinakes-sh/tap/pinakes`).

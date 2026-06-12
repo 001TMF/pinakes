@@ -19,21 +19,21 @@ This demo proves it on real data: the **complete-genome records for *Zaire ebola
 ## Run it
 
 ```sh
-./demo/ebola/run.sh
+./case-studies/ebola/run.sh
 ```
 
 It builds `pinakes`, points it at the committed snapshot (`PINAKES_STATE_ROOT`), runs the pinned query **twice** (hashes identical), and runs `pinakes verify` — all offline.
 
 ```sh
 # the four real commands, distilled:
-export PINAKES_STATE_ROOT="$PWD/demo/ebola/state"
+export PINAKES_STATE_ROOT="$PWD/case-studies/ebola/state"
 PIN=sha256:b1983c09cd5c70137db4724494d2efaf263baa88c795b4ff1a457ba82fe72f90
 pinakes search --source-id ncbi-virus \
   --filters organism_taxon_id:eq:186538 \
   --filters complete_only:eq:true \
   --filters released_since:gte:2023-01-01 \
   --snapshot-version "$PIN"            # → 32 records, Complete, hash 01fffd0c…
-pinakes verify --manifest @demo/ebola/manifest.json   # → {"verified": true}
+pinakes verify --manifest @case-studies/ebola/manifest.json   # → {"verified": true}
 ```
 
 The offline proof also runs in CI: [`ebola_test.go`](./ebola_test.go) denies *all* network and asserts the pinned result reproduces byte-for-byte, is Complete, verifies, and that a **tampered manifest is refused**.

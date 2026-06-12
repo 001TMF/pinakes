@@ -1,16 +1,18 @@
-<p align="center">
-  <img src="docs/pinakes-banner.png" alt="Pinakes — Deterministic, verifiable data for AI agents" width="100%">
-</p>
-
 <h1 align="center">Pinakes</h1>
 
 <p align="center"><strong>Deterministic, verifiable data for AI agents.</strong></p>
 
 <p align="center">
+  <img src="https://img.shields.io/badge/version-v0.1.0-2563eb?style=flat-square" alt="Version v0.1.0">
+  <a href="https://github.com/pinakes/pinakes/actions"><img src="https://img.shields.io/github/actions/workflow/status/pinakes/pinakes/ci.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
   <a href="#install"><img src="https://img.shields.io/badge/install-brew%20%7C%20curl%20%7C%20go-2563eb?style=flat-square" alt="Install"></a>
   <img src="https://img.shields.io/badge/MCP-stdio%20server-7c3aed?style=flat-square" alt="MCP server">
   <img src="https://img.shields.io/badge/release-cosign%20signed%20%2B%20SBOM-0ea5e9?style=flat-square" alt="Signed releases">
   <a href="#license"><img src="https://img.shields.io/badge/license-Apache--2.0-555?style=flat-square" alt="License: Apache-2.0"></a>
+</p>
+
+<p align="center">
+  <img src="docs/pinakes-banner.png" alt="Pinakes — Deterministic, verifiable data for AI agents" width="100%">
 </p>
 
 ---
@@ -62,7 +64,7 @@ No `env`, no token, no Docker — fully local and offline. If your GUI app can't
 curl -fsSL https://get.pinakes.sh | sh
 ```
 
-The script verifies the release's **cosign** signature and **SHA256** checksum before installing anything.
+The script always verifies the release's **SHA-256** checksum, and — when `cosign` is installed — its **cosign keyless signature**, before installing anything. Without `cosign` it warns and proceeds checksum-only.
 </details>
 
 <details>
@@ -112,11 +114,15 @@ The MCP server exposes eight verbs. Each is also a CLI subcommand and a REST end
 
 ## Sources
 
-Ten public databases are live today:
+**✅ Available now** — 10 public databases:
 
 **PDB** · **UniProt** · **NCBI Protein** · **ClinVar** · **Ensembl** · **gnomAD** · **PubChem** · **NCBI Virus** · **AlphaFold** · **ChEMBL**
 
-Roughly **60 biology sources** and the **whole arXiv corpus** are on the way. Run `pinakes catalog` for the current live list and each source's filter schema.
+**🚧 In progress** — the whole **arXiv** corpus (literature), converted to markdown with content-addressed figures.
+
+**🔜 Coming** — roughly **50 more biology sources** (genomics, structures, drugs, pathways, ontologies).
+
+Run `pinakes catalog` for the live list and each source's filter schema.
 
 ---
 
@@ -124,15 +130,15 @@ Roughly **60 biology sources** and the **whole arXiv corpus** are on the way. Ru
 
 Pinakes offers a trust chain that no npx- or Docker-based MCP server can:
 
-- **Signed binary.** Releases are **cosign keyless-signed** (Sigstore + GitHub OIDC) and ship with an **SBOM**. The install script verifies the signature and checksum before anything lands on your machine.
+- **Signed binary.** Releases are **cosign keyless-signed** (Sigstore + GitHub OIDC) and ship with an **SBOM**. The install script verifies the checksum (and the cosign signature when `cosign` is present) before anything lands on your machine.
 - **Offline data provenance.** After install, `pinakes verify` proves *data* provenance — it re-derives a result from its pinned snapshot with **no network access** and refuses any manifest whose snapshot has been tampered with.
 
-### Proof: the Ebola reproducibility demo
+### Case study: Ebola, reproduced
 
-[`demo/ebola/`](demo/ebola/README.md) is a worked proof on real data — a pinned, **Complete (32/32)**, byte-identical, offline-`verify`-proven snapshot of the complete-genome records for *Zaire ebolavirus* from NCBI Virus. The demo runs the pinned query twice (hashes identical) and verifies it, entirely offline. CI denies *all* network access and asserts that the result reproduces byte-for-byte, is Complete, verifies, and that a **tampered manifest is refused**.
+[`case-studies/ebola/`](case-studies/ebola/README.md) is a worked case study on real data — a pinned, **Complete (32/32)**, byte-identical, offline-`verify`-proven snapshot of the complete-genome records for *Zaire ebolavirus* from NCBI Virus. It runs the pinned query twice (hashes identical) and verifies it, entirely offline. CI denies *all* network access and asserts that the result reproduces byte-for-byte, is Complete, verifies, and that a **tampered manifest is refused**.
 
 ```sh
-./demo/ebola/run.sh
+./case-studies/ebola/run.sh
 ```
 
 ---
@@ -172,13 +178,23 @@ Once registered, an agent calls the verbs by name. A typical `search` call:
 
 The agent gets back normalized records plus a manifest it can later hand to `pinakes_verify` to prove the set is exactly what it claims — reproducibly, offline.
 
+### For agents
+
+Pinakes is self-describing — an agent needs no external docs beyond the MCP tool schemas:
+
+1. Call `catalog` to discover the live sources and each source's **filter schema** (field names, allowed operators, enums) — this is how an agent learns what it can query.
+2. Call `search` / `get` / `resolve` with filters validated against that schema. An unknown field or bad value is rejected **locally** with a precise code (`UNKNOWN_FIELD` / `INVALID_FILTER` / `BAD_ENUM`) before any network call — an actionable correction, not a stack trace.
+3. Keep the returned `manifest` and call `verify` to prove the result reproduces.
+
+Every tool's name, parameters, and description are served via MCP `tools/list`, so the full contract is in-band — no out-of-band documentation required.
+
 ---
 
 ## Docs & links
 
 - Website: **[pinakes.sh](https://pinakes.sh)**
 - CLI: `pinakes` · Go module: `github.com/pinakes/pinakes`
-- Reproducibility demo: [`demo/ebola/README.md`](demo/ebola/README.md)
+- Reproducibility case study: [`case-studies/ebola/README.md`](case-studies/ebola/README.md)
 
 > A future hosted tier (accounts, metering) will use `PINAKES_API_KEY`. The local binary in this repository needs **no key** — it is the open, local engine, fully usable offline.
 
