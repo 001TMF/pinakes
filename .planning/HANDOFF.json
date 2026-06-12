@@ -1,39 +1,42 @@
 {
   "version": "1.0",
-  "timestamp": "2026-06-10T22:15:08Z",
-  "project": "Pinakes — deterministic data layer for AI agents (biology + arXiv)",
-  "context": "custom-build (not GSD phases); see RESUME.md / BUILD_ROADMAP.md / DECISIONS.md",
-  "stage": "0B — engine spine",
-  "head_commit": "d9297fe",
+  "timestamp": "2026-06-12",
+  "project": "Pinakes",
+  "stage": "2 — surfaces (Stage 1 connector fan-out COMPLETE)",
   "status": "paused",
-  "completed_this_session": [
-    {"item": "Governor hardened + TWICE adversarially reviewed", "evidence": "69 tests, 93.3% cov, -race clean; commits through a57f20a", "status": "done"},
-    {"item": "Governor real bugs found+fixed by reviews", "detail": "dead contract seam (connectors couldn't drive adaptive/breaker), On429:fail unenforced, Permit data race, strict-precedence-not-WFQ -> true normalized WFQ, single-bucket reserve starvation -> work-conserving free-class rate cap", "status": "done"},
-    {"item": "idgraph built + adversarially reviewed", "evidence": "engine/idgraph, 19 tests, 97% cov; commit d9297fe", "status": "done"},
-    {"item": "idgraph review fixes", "detail": "NaN/Inf rejection, Resolve validates asOf (returns error), real calendar dates, canon float-format parity, golden version hash", "status": "done"},
-    {"item": "test harness pump robustness fix", "detail": "pump must NOT advance virtual time when no timer armed (false-positive ceiling under load); faithful grant-time rate measurement", "status": "done"},
-    {"item": "GitHub repo created + all pushed", "evidence": "github.com/001TMF/pinakes (private), origin/main = d9297fe", "status": "done"},
-    {"item": "cloud-review team deployed", "detail": "cloud-evaluator agent evaluating the ingest-cloud agent's R2 backend / terraform / web -> writes .planning/CLOUD-REVIEW.md, messages team-lead", "status": "in_progress"}
+  "head_commit": "a2710d3",
+  "origin": "github.com/001TMF/pinakes (private)",
+  "module_path": "github.com/pinakes/pinakes",
+  "build_env": "export PATH=\"$PATH:/opt/homebrew/bin\"",
+  "baseline_green": "go build ./... && go test ./... -race -count=1 GREEN at a2710d3",
+  "completed": [
+    {"item": "engine spine", "detail": "canon, snapshot, governor, idgraph, resolver+verify (reproducibility keystone), contract — built+hardened+merged"},
+    {"item": "idl/", "detail": "frozen IDL: 8 verbs + error model (Translate) + ResolverProvider seam + CanonicalJSON parity anchor — merged (PR #2)"},
+    {"item": "10 connectors (Stage 1 COMPLETE)", "detail": "pdb, uniprot, ncbiprotein, clinvar, ensembl, gnomad, pubchem, ncbivirus, alphafold, chembl — every archetype, all -race green", "prs": ["#1 pdb", "#4 uniprot", "#6 ncbiprotein", "#16 clinvar+ensembl+gnomad", "#17 pubchem+ncbivirus+alphafold+chembl"]},
+    {"item": "cloud-backend cleanup", "detail": "web/+coverage.html removed; outreach/ relocated to ../pinakes-cloud (f9782dc); planning docs kept (gitignored at prod) — PR #5"},
+    {"item": "fan-out research", "detail": ".planning/connector-fanout-plan.md (6 archetypes, shared bases, §6 review-hardening checklist) + 8 build sheets in .planning/connector-sheets/"}
   ],
-  "in_flight_background": [
-    {"what": "resolver design-panel workflow", "run_id": "whq3h4w3z", "output_file": "/private/tmp/claude-501/-Users-tristanfarmer-Projects-operon/3f0245aa-d8a8-4130-928b-d68a3f2fd3c3/tasks/whq3h4w3z.output", "note": "READ THIS FIRST on resume — it has the synthesized resolver design"},
-    {"what": "cloud-evaluator agent (team cloud-review)", "output_file": ".planning/CLOUD-REVIEW.md", "note": "read its report + its SendMessage to team-lead"}
+  "remaining": [
+    {"id": 1, "name": "Stage 2 surfaces", "status": "not_started", "detail": "codegen + CLI/MCP/REST handlers OFF the frozen idl/. Thin clients over a ResolverProvider-injected resolver; testable against the resolver MockConnector + a cross-surface parity conformance test. MCP is the north-star surface. Read idl/doc.go + idl/seam.go for the deferred design."},
+    {"id": 2, "name": "Stages 2b/3/4/5", "status": "not_started", "detail": "remaining biology stages per BUILD_ROADMAP.md (breadth connector factory, etc.)"},
+    {"id": 3, "name": "Stage 6 = arXiv/literature", "status": "not_started", "detail": "LAST, never before biology"},
+    {"id": 4, "name": "live BioRetrievalBench", "status": "blocked_on_founder", "detail": "flips each connector's BenchmarkVerified=false->true; network/ground-truth gated founder action"}
   ],
-  "remaining_work_critical_path": [
-    {"id": 1, "name": "Resolver + verify() (engine/resolver)", "status": "design-in-flight", "next": "read whq3h4w3z output -> review synthesized design -> implement (single-trunk spine) -> adversarial-verify workflow -> fix -> gate"},
-    {"id": 2, "name": "Stage 1 connectors (10-source wave F4)", "status": "not_started", "detail": "NCBI Virus, NCBI E-utilities, PDB, AlphaFold, Ensembl, UniProt, PubChem, ClinVar, ChEMBL[copyleft], gnomAD[ODbL]; prove pattern on first 2-3, then worktree fan-out each PAIRED with adversarial verifier; gate: PDB verifies byte-identical twice"},
-    {"id": 3, "name": "Stage 2 surfaces (CLI/MCP/REST from one IDL + parity)", "status": "not_started"},
-    {"id": 4, "name": "Stages 2b/2c/3/4/5 then Stage 6 = arXiv/literature (LAST)", "status": "not_started", "detail": "arXiv ships LAST, never before biology"}
+  "decisions": [
+    {"decision": "prove each novel archetype single-trunk, then parallel-fan-out the clones", "rationale": "the dual-review+gate caught a real complete-or-fail bug in nearly every connector that green tests missed"},
+    {"decision": "rhythm = implement (workflow agent) -> dual adversarial Claude review -> optional GPT-5.5 cross-model gate -> personal go test ./... -race -> PR (--body-file) -> merge (--merge --delete-branch)", "rationale": "author != verifier; PR-gated"},
+    {"decision": "§6 connector hardening checklist: Normalize is 1:1 record-count-preserving; engine REFUSES false Complete / wrong SourceID; Verify re-derives the whole manifest; unknown total != 0; bounded pagination; SourceVersion baked into the content-addressed snapshot (attested)", "rationale": "the determinism/completeness invariants every connector must satisfy"},
+    {"decision": "this repo = downloadable engine ONLY; cloud/ingest/web = the separate ../pinakes-cloud repo (ingest-cloud agent)", "rationale": "open-sourceable engine; do NOT push engine content to pinakes-cloud without explicit founder OK"},
+    {"decision": "gnomAD is CC0/HostServe (NOT ODbL); ChEMBL CC-BY-SA is the ONLY copyleft-isolated source, proven by chembl's NEGATIVE e2e keystone", "rationale": "research corrected a wrong orientation hint; the copyleft fence works end-to-end"}
   ],
   "blockers": [
-    {"description": "feat/ingest-cloud (ab13c25) branched from OLD main; diverged from current main (lacks idgraph + governor-review). Must rebase onto d9297fe before merge; preserve core engine/** work.", "type": "external", "workaround": "user has relayed the rebase nuance to the ingest-cloud agent; cloud-evaluator is assessing merge risk"}
+    {"description": "GPT-5.5 cross-model gate (codex exec -m gpt-5.5 -s read-only) CAN HANG", "type": "external", "workaround": "run with a timeout; do not block indefinitely; gpt-5.5-codex NOT allowed on ChatGPT auth (use gpt-5.5)"},
+    {"description": "macOS Command Line Tools can vanish -> git/-race fail 'No developer tools found'", "type": "human_action", "workaround": "USER runs xcode-select --install (not agent-fixable)"}
   ],
-  "decisions_this_session": [
-    {"decision": "contract.Governor extended ADDITIVELY with AcquireWithOutcome/ReportFunc", "rationale": "frozen seam returned only error -> connectors could never drive adaptive 429/breaker; additive per freeze policy"},
-    {"decision": "true normalized-credit WFQ + work-conserving free-class rate cap reserve", "rationale": "old code was strict precedence (starved free); reserve protects paid from a free HORDE without wasting idle capacity"},
-    {"decision": "idgraph: direct-edge resolution only (transitive deferred); as-of by validity-window date; content-hash version", "rationale": "determinism + verifiability; transitive composition is ambiguous + unbounded"},
-    {"decision": "resolver verify() must RE-DERIVE (reload pinned raw RecordSet -> re-run Normalize -> re-hash), not reload-and-rehash NDJSON", "rationale": "rehashing stored output is circular and proves nothing"}
+  "human_actions_pending": [
+    {"action": "live BioRetrievalBench run", "context": "flips BenchmarkVerified per connector against real web-UI ground truth", "blocking": false}
   ],
-  "next_action": "Read the resolver design-panel output (run whq3h4w3z output file), review the synthesized design, then implement engine/resolver + verify(); run the adversarial-verify workflow at the gate.",
-  "context_notes": "Rhythm that works (per user): every spine component = design-panel workflow -> implement solo single-trunk -> adversarial-verify workflow -> fix findings -> gate. Verify workflows keep catching bugs the author's own tests miss. ULTRACODE is ON: orchestrate with Workflows by default."
+  "uncommitted_files": [],
+  "next_action": "Discuss Stage 2 surfaces scope, then: read idl/doc.go + idl/seam.go, design the codegen + CLI/MCP/REST handler architecture off the frozen idl/, build against the resolver MockConnector with a cross-surface parity test. MCP first (north-star).",
+  "context_notes": "Stage 1 connector fan-out is COMPLETE and merged — all 10 connectors green under -race at a2710d3. The proven rhythm + the §6 hardening checklist scaled well (later connectors came back ship-as-is). Stage 2 surfaces is the next major track and was deliberately deferred in idl/ (the seam + 5-step SurfaceHandler pattern + CanonicalJSON anchor are designed). .planning/.continue-here.md is the full human-readable handoff."
 }
