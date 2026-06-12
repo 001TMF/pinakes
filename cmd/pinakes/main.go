@@ -65,7 +65,15 @@ func main() {
 	// This runs only for a real command (mcp/serve/verb), so a construction failure
 	// (bad spec, unwritable state root) never masks the usage/help path above. The
 	// failure is fatal — no surface can run without the engine.
-	prov, err := provider.NewEngine(provider.DefaultConfig())
+	//
+	// PINAKES_STATE_ROOT overrides the snapshot store location so the binary can run
+	// against a pinned, committed snapshot (e.g. the offline reproducibility demo)
+	// instead of the default <UserCacheDir>/pinakes. Empty leaves the default.
+	cfg := provider.DefaultConfig()
+	if root := os.Getenv("PINAKES_STATE_ROOT"); root != "" {
+		cfg.StateRoot = root
+	}
+	prov, err := provider.NewEngine(cfg)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "pinakes:", err)
 		os.Exit(1)

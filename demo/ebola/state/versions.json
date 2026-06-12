@@ -1,0 +1,13 @@
+{
+  "next_seq": 2,
+  "entries": [
+    {
+      "version": "sha256:b1983c09cd5c70137db4724494d2efaf263baa88c795b4ff1a457ba82fe72f90",
+      "manifest_key": "19c1856964ccb05442bf6febfe5688ef9e814b5bad187c068b0a2ebeaad5d8cb",
+      "seq": 1,
+      "release_boundary": false,
+      "source_id": "ncbi-virus",
+      "source_version": "18.30.1"
+    }
+  ]
+}
