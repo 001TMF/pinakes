@@ -1,13 +1,12 @@
 // Package snapshot implements Pinakes's content-addressed snapshot store: the
 // L3 materialization layer that is the core scaling mechanism, not a post-GA
-// nicety (PRD sections 6.1, 7.6, 8.1; Build Handoff invariant 1). Querying a
-// pinned snapshot bypasses the upstream rate ceiling entirely (PRD section 9.5),
-// and a pinned snapshot is the only thing a reproducible manifest may anchor to
-// (contract.ServedFrom.DeterminismClaimable; contract.Manifest.SetReproducible).
+// nicety. Querying a pinned snapshot bypasses the upstream rate ceiling
+// entirely, and a pinned snapshot is the only thing a reproducible manifest may
+// anchor to (contract.ServedFrom.DeterminismClaimable;
+// contract.Manifest.SetReproducible).
 //
 // The store is built entirely AGAINST the frozen contract package and never
-// modifies it (CONTRACTS.md FREEZE POLICY). It owns four concerns from PRD
-// section 7.6 ("Snapshot store policy"):
+// modifies it (CONTRACTS.md FREEZE POLICY). It owns four concerns:
 //
 //   - Content-ADDRESSED storage. Every stored object is keyed by the SHA-256 of
 //     its own bytes (contract digest algorithm; CONTRACTS.md B.9). An object is
@@ -31,12 +30,11 @@
 //   - Retention + GC, with per-operation accounting. A RetentionPolicy keeps the
 //     newest N versions plus any pinned release boundaries and lets GC delete the
 //     rest, sweeping only chunks no surviving manifest still references. Because
-//     object stores bill per operation (PRD section 7.6), every Backend call is
-//     counted in OpStats so a caller can see and budget the op cost of a write,
-//     read, or GC.
+//     object stores bill per operation, every Backend call is counted in OpStats
+//     so a caller can see and budget the op cost of a write, read, or GC.
 //
 // The Backend interface (Put/Get/Has/List/Delete by content hash) is the seam to
 // object storage. A local-filesystem Backend ships now (FSBackend); the same
-// interface is the drop-in seam for a Cloudflare R2 / S3 backend later (PRD
-// section 8.3) — this package never calls any cloud API.
+// interface is the drop-in seam for a Cloudflare R2 / S3 backend later — this
+// package never calls any cloud API.
 package snapshot

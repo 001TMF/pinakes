@@ -1,51 +1,29 @@
-// Package alphafold is the AlphaFold Protein Structure DB (EMBL-EBI) L2 connector
-// — a cursor-header / key-lookup archetype cloned from the UniProt reference, with
-// the one axis neither PDB nor UniProt exercised: the per-key fetch endpoint has NO
-// search/list/count of its own, so the authoritative total AND the accession list
-// come from a SECOND host (the EBI Search index), while the byte-stable record comes
-// from the AlphaFold prediction host. It implements the frozen contract.Connector
-// over two hosts and is wired exactly like UniProt, with the same injected httpDoer
-// seam so Retrieve is hermetically testable with zero network in CI.
+// Package alphafold is the AlphaFold Protein Structure DB (EMBL-EBI) L2 connector:
+// a two-host key-lookup archetype cloned from UniProt. The per-key fetch endpoint has
+// no search/list/count, so the authoritative total AND accession list come from a
+// SECOND host (the EBI Search index on www.ebi.ac.uk) while the byte-stable record
+// comes from the prediction host (alphafold.ebi.ac.uk).
 //
-// THE SINGLE NON-NEGOTIABLE CORRECTNESS RULE (identical to UniProt/PDB): everything
-// that moves the logical-record hash or the snapshot version lives in the content-
-// addressed RecordSet — the verbatim /api/prediction/{acc} ARRAY bodies, the
-// deterministic per-record SourceAccession (the UniProt accession, NOT the entryId),
-// and the set-level SourceVersion — and NEVER in an EBI hitCount, an X-EBI-Search-*
-// header, the start offset, wall-clock time, or Go map iteration order. The
-// resolver round-trips the RAW RecordSet through the content-addressed store and
-// Verify reloads those exact bytes and re-runs Normalize to re-derive the same hash
-// and manifest, so every hash-/version-moving value is one frozen into the snapshot.
+// Determinism/hash-purity contract: see engine/contract/doc.go (the shared rule).
 //
-// Axes deliberately exercised beyond UniProt:
-//
-//   - TWO HOSTS. The index/total live on www.ebi.ac.uk/ebisearch (the search
-//     endpoint); the record lives on alphafold.ebi.ac.uk (the rest endpoint). The
-//     Governor rate-limits each call regardless of host.
-//   - Authoritative total = the X-EBI-Search-Total-Results RESPONSE HEADER (mirrors
-//     UniProt's X-Total-Results), captured at first and last page so a mid-walk
-//     mutation downgrades to BestEffort.
-//   - Pagination is OFFSET (start += size), NOT a cursor: EBI Search exposes no
-//     server-side sort, so the collected accession list is sorted CLIENT-SIDE,
-//     lexicographically, before the per-entry fetch — this is the determinism
-//     keystone that replaces UniProt's forced sort= param.
-//   - A HARD 1,000,000 retrievable-hits ceiling (X-EBI-Search-RetrievableHits): the
-//     index is un-walkable to completion past it, so total > ceiling forces an
-//     honest BestEffort downgrade (not a bug).
-//   - SourceVersion is COMPOSITE and data-derived: max(modelCreatedDate) over every
-//     fetched Raw element (a PURE function of the bytes, re-derived by Verify) with
-//     the EBI X-EBI-Search-Version suffixed so an index rebuild that changes the
-//     walked set is attested. An index-version change across the walk downgrades.
-//   - The per-key body is a JSON ARRAY of model fragments (multi-fragment proteins
-//     return N elements in UNSORTED order, e.g. F1, 4-F1, 3-F1, 2-F1). Normalize is
-//     1:1 (one NormalizedRecord per accession) and sorts the fragment slice by a
-//     Raw-derived key (sequenceStart, then entryId) before projecting.
-//
-// 404 (no model, body `{}`) is a SKIP → downgrade, never a false Complete. 400
-// (bad-format accession) is a HARD ERROR surfaced loudly — a caller mistake, not a
-// downgrade. `?version=N` is ignored by the server, so a pinned-version fetch is
-// never claimed. Rate limiting stays in the Governor (AcquireWithOutcome), not the
-// transport, so the fake doer in tests is purely a fixture oracle.
+// AlphaFold-specific deltas:
+//   - Total = the X-EBI-Search-Total-Results RESPONSE HEADER, compared at first and
+//     last page; a mid-walk mutation downgrades to BestEffort.
+//   - Pagination is OFFSET (start += size), not a cursor.
+//   - Sort is CLIENT-SIDE: EBI Search exposes no server-side order (every sort= is
+//     rejected), so the collected accession list is sorted lexicographically before
+//     the per-entry fetch.
+//   - A hard 1,000,000 retrievable-hits ceiling (X-EBI-Search-RetrievableHits): a
+//     total above it makes the index un-walkable to completion, forcing BestEffort.
+//   - SourceVersion is composite/data-derived: max(modelCreatedDate) over fetched Raw
+//     elements (re-derived by Verify) with the X-EBI-Search-Version index version
+//     suffixed; an index-version drift across the walk downgrades.
+//   - The per-key body is a JSON ARRAY of model fragments returned UNSORTED (e.g. F1,
+//     4-F1, 3-F1, 2-F1); Normalize is 1:1 and sorts the slice by a Raw-derived key
+//     (sequenceStart, then entryId) before projecting.
+//   - 404 (no model, body `{}`) is a skip -> downgrade, never a false Complete; 400
+//     (bad-format accession) is a hard caller error surfaced loudly. `?version=N` is
+//     ignored by the server, so a pinned-version fetch is never claimed.
 package alphafold
 
 import (
@@ -65,12 +43,10 @@ import (
 	"github.com/pinakes/pinakes/engine/contract"
 )
 
-// sourceID is the connector id; it MUST match the Spec.ID, the resolver.Source
-// key, and the SourceID stamped on every RecordSet/Plan.
+// sourceID: connector id; MUST match Spec.ID, the resolver.Source key, and the SourceID on every RecordSet/Plan.
 const sourceID = "alphafold"
 
-// schemaVersion is the normalized domain schema these records conform to. A
-// change to the projected field set bumps it; it participates in the manifest.
+// schemaVersion: normalized domain schema; bump on projected-field-set change; participates in the manifest.
 const schemaVersion = "structures/1.0.0"
 
 // maxPageSize is the EBI Search `size` cap (size=1000 returns 1000).
@@ -83,27 +59,23 @@ const maxPageSize int64 = 1000
 // live header when present and falls back to this documented default.
 const retrievableHitsCeiling int64 = 1_000_000
 
-// Throttle backoff bounds: a misbehaving upstream cannot hang Retrieve
-// indefinitely, and the retry budget bounds total attempts.
+// Throttle backoff bounds: cap retries/sleep so a misbehaving upstream cannot hang Retrieve.
 const (
 	maxThrottleRetries = 6
 	baseBackoff        = 250 * time.Millisecond
 	maxBackoff         = 8 * time.Second
 )
 
-// EBI Search response-header names. The authoritative total, the index version,
-// and the retrievable-hits ceiling ALL live in headers — none of these values
-// ever enters a RawRecord or the hash.
+// EBI Search response-header names: the authoritative total, the index version, and
+// the retrievable-hits ceiling all live in response headers (excluded from the hash).
 const (
 	headerTotal       = "X-EBI-Search-Total-Results"
 	headerIndexVer    = "X-EBI-Search-Version"
 	headerRetrievable = "X-EBI-Search-RetrievableHits"
 )
 
-// httpDoer is the ONLY injected seam: production passes an *http.Client, tests
-// pass a header-aware fake that serves recorded fixtures keyed by method+URL and
-// can synthesize 400/404/429/500 responses AND set the X-EBI-Search-* headers.
-// Rate limiting deliberately stays in the Governor, not here.
+// httpDoer is the only injected transport seam (see shared rule); the test fake keys
+// fixtures by method+URL, synthesizes 400/404/429/500, and sets the X-EBI-Search-* headers.
 type httpDoer interface {
 	Do(req *http.Request) (*http.Response, error)
 }
@@ -413,9 +385,7 @@ type searchResponse struct {
 // searchPage performs one EBI Search GET under a Governor permit and returns the
 // page's accessions (in upstream order — sorted client-side later), the
 // X-EBI-Search-Total-Results total (with a known flag), the X-EBI-Search-Version
-// index version, and the X-EBI-Search-RetrievableHits ceiling (0 if absent). A 429
-// is parsed for Retry-After, reported throttled, and retried with capped backoff. A
-// 5xx or transport error is reported failed and returned.
+// index version, and the X-EBI-Search-RetrievableHits ceiling (0 if absent).
 func (c *Connector) searchPage(gov *contract.Governor, pageURL string) (ids []string, total int64, totalKnown bool, indexVer string, ceiling int64, err error) {
 	for attempt := 0; ; attempt++ {
 		report, gerr := gov.AcquireWithOutcome(sourceID, 1)
@@ -473,11 +443,10 @@ func (c *Connector) searchPage(gov *contract.Governor, pageURL string) (ids []st
 }
 
 // getPrediction fetches one /api/prediction/{accession} array body under a Governor
-// permit. It returns the verbatim body bytes (the RawRecord payload) and the HTTP
-// status. A 404 (no model, body `{}`) returns (nil, 404, nil) so the caller can skip
-// and downgrade. A 400 (bad-format accession) is a HARD ERROR surfaced loudly — a
-// caller mistake, never a silent skip. A 429 is reported throttled and retried; a
-// 5xx/transport error is reported failed and returned.
+// permit, returning the verbatim body bytes (the RawRecord payload) and the HTTP
+// status. Downgrade specifics: a 404 (no model, body `{}`) returns (nil, 404, nil) so
+// the caller can skip and downgrade; a 400 (bad-format accession) is a hard caller
+// error surfaced loudly, never a silent skip.
 func (c *Connector) getPrediction(gov *contract.Governor, id string) ([]byte, int, error) {
 	entryURL := c.rest + "/api/prediction/" + url.PathEscape(id)
 
@@ -593,9 +562,8 @@ func parseCeiling(hdr http.Header) int64 {
 	return n
 }
 
-// backoff sleeps before a throttle retry. It honors a parsed Retry-After when
-// present, otherwise uses capped exponential backoff. It is deliberately the only
-// time-dependent call in the connector and never influences the hash.
+// backoff: sleep before a throttle retry (honors Retry-After, else capped exponential);
+// the only time-dependent call, and never influences the hash.
 func backoff(attempt int, retryAfter time.Duration) {
 	d := retryAfter
 	if d <= 0 {
@@ -680,8 +648,8 @@ func (c *Connector) Normalize(rs contract.RecordSet) (contract.NormalizedRecords
 			SourceAccession: rr.SourceAccession,
 			Fields:          fields,
 			SourceNative:    rr.Raw,
-			// Measured quantity MUST carry a unit (records.go section 7.4): the global
-			// confidence is a per-model pLDDT score.
+			// A measured quantity MUST carry a unit: the global confidence is a per-model
+			// pLDDT score.
 			Units: map[string]string{
 				"global_plddt": "pLDDT",
 			},

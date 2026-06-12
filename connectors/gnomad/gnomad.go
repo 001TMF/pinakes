@@ -1,54 +1,28 @@
-// Package gnomad is the gnomAD (Genome Aggregation Database) L2 connector — the
-// GraphQL archetype for Pinakes. Where the PDB reference connector talks to two
-// REST APIs (a Search API for total_count + ids and a Data API for per-entry
-// bodies), gnomAD exposes a SINGLE GraphQL POST endpoint
-// (https://gnomad.broadinstitute.org/api). It implements the frozen
-// contract.Connector interface and is wired exactly like the PDB connector, with
-// the same injected httpDoer seam so Retrieve is hermetically testable with zero
-// network in CI.
+// Package gnomad is the gnomAD (Genome Aggregation Database) L2 connector
+// implementing contract.Connector over gnomAD's single GraphQL POST endpoint
+// (https://gnomad.broadinstitute.org/api) — the GraphQL archetype for Pinakes.
 //
-// THE SINGLE NON-NEGOTIABLE CORRECTNESS RULE (identical to PDB): the logical-
-// record hash depends ONLY on the content-addressed RecordSet — the verbatim
-// per-entity GraphQL data.<field> JSON object in RawRecord.Raw plus the
-// deterministic per-record accession — never on the GraphQL response envelope
-// ({"data":…}/{"errors":…}), never on wall-clock time, never on Go map order.
+// Determinism/hash-purity contract: see engine/contract/doc.go (the shared rule).
 //
-// Determinism is engineered, not incidental, and is SPECIALIZED to GraphQL:
-//
-//   - FROZEN QUERY STRINGS. GraphQL returns response keys in the SAME ORDER the
-//     query lists its fields. So the list query and the detail query MUST be
-//     compile-time const strings (strListQuery / strDetailQuery). Editing a query
-//     reorders the Raw bytes and moves the hash; a test asserts the frozen query
-//     is the one actually sent. This REPLACES PDB's forced-sort as the #1 hazard.
-//   - RAW = THE INNER data.<field> OBJECT ONLY. gqlPost decodes the envelope into
-//     json.RawMessage sub-objects and hands Retrieve only data.short_tandem_repeat
-//     (re-marshaled), so the {"data":…}/{"errors":…} envelope never enters Raw.
-//   - DEFENSIVE SORT. The server already returns the STR list sorted by id, but
-//     Retrieve re-sorts ids (and dedups) before the per-entry walk so the walk
-//     order is reproducible by construction, not by trusting the server.
-//   - SourceVersion = the dataset enum (e.g. "gnomad_r4"), data-derived from the
-//     plan and baked into the content-addressed snapshot (attested by Verify). No
-//     server version header/field exists anywhere in the gnomAD API; the dataset
-//     enum is the only release signal (the data-derived PDB pattern, not the
-//     UniProt response-header pattern).
-//   - NOT-FOUND IS HTTP 200. A missing record returns 200 with data.<field>:null
-//     and an errors array ("Tandem repeat not found"). Retrieve reads the GraphQL
-//     PAYLOAD, not the HTTP status, to detect a missing record and skip it
-//     (downgrading to BestEffort) — never smuggling an error envelope into Raw.
-//   - FilterSemantics's Hash is canon.HashBytes over a json.Marshal of an ORDERED
-//     rule slice (never a Go map, which would leak iteration order).
-//
-// Scope (v1): the short_tandem_repeats(dataset) collection — the ONLY enumerable
-// whole collection in the gnomAD schema (every other top-level field is a keyed
-// or region-scoped lookup with no authoritative total). The list comes back whole
-// in one POST, so total = len(list) is genuinely authoritative and the result is
-// a true single-shot Complete (PaginateNone): there is no pagination and no mid-
-// walk mutation possible. The STR path is cleanly CC0 (it carries no SpliceAI /
-// CC-BY-NC in-silico-predictor fields, so the materialized snapshot is pure CC0).
-//
-// Rate limiting stays in the Governor (driven via AcquireWithOutcome on EVERY
-// POST), not in the transport, so the fake doer in tests is purely a fixture
-// oracle and the Governor seam is still exercised on every upstream call.
+// gnomAD-specific deltas:
+//   - Raw is the inner data.<field> object only; the {"data"…}/{"errors"…}
+//     envelope never enters Raw (gqlPost extracts just the requested sub-object).
+//   - Frozen query strings ARE the determinism hazard here: GraphQL returns keys
+//     in field-listing order, so strListQuery/strDetailQuery are const and the
+//     detail query's field order is the byte order of Raw. A test asserts the
+//     frozen query is the body actually sent.
+//   - Pagination none: the short_tandem_repeats(dataset) collection — the only
+//     enumerable whole collection in the schema — comes back whole in one POST, so
+//     total = len(list) is authoritative (single-shot, no mid-walk mutation).
+//   - Total mechanism: list length (no count body field, header, or side-call).
+//   - Sort is client-imposed: the server returns the STR list id-sorted, but
+//     Retrieve re-sorts/dedups before the per-entry walk so order is reproducible
+//     by construction, not by trusting the server.
+//   - SourceVersion is the dataset enum (e.g. "gnomad_r4"), data-derived from the
+//     plan; no server version header/field exists anywhere in the API.
+//   - Not-found is HTTP 200 + data.<field>:null + an errors array; Retrieve reads
+//     the GraphQL payload, not the status, skips the id, and downgrades.
+//   - License: STR path is pure CC0 (no SpliceAI / CC-BY-NC predictor fields).
 package gnomad
 
 import (
@@ -66,12 +40,10 @@ import (
 	"github.com/pinakes/pinakes/engine/contract"
 )
 
-// sourceID is the connector id; it MUST match the Spec.ID, the resolver.Source
-// key, and the SourceID stamped on every RecordSet/Plan.
+// sourceID: connector id; MUST match Spec.ID, the resolver.Source key, and the SourceID on every RecordSet/Plan.
 const sourceID = "gnomad"
 
-// schemaVersion is the normalized domain schema these records conform to. A
-// change to the projected field set bumps it; it participates in the manifest.
+// schemaVersion: normalized domain schema; bump on projected-field-set change; participates in the manifest.
 const schemaVersion = "variants/1.0.0"
 
 // defaultDataset is the gnomAD release enum used when a query does not pin one.
@@ -79,20 +51,14 @@ const schemaVersion = "variants/1.0.0"
 // stamped on the RecordSet as SourceVersion and baked into the snapshot.
 const defaultDataset = "gnomad_r4"
 
-// maxThrottleRetries / baseBackoff / maxBackoff bound the throttle backoff so a
-// misbehaving upstream cannot hang Retrieve indefinitely.
+// Throttle backoff bounds: cap retries/sleep so a misbehaving upstream cannot hang Retrieve.
 const (
 	maxThrottleRetries = 6
 	baseBackoff        = 250 * time.Millisecond
 	maxBackoff         = 8 * time.Second
 )
 
-// --- FROZEN query strings — the #1 determinism hazard ----------------------
-//
-// GraphQL returns response keys in the SAME ORDER as the query lists its fields,
-// so these MUST be compile-time const strings. Editing either query reorders the
-// Raw bytes and moves the logical-record hash. TestFrozenQuery_* asserts the body
-// actually sent over the wire is byte-for-byte one of these constants.
+// --- FROZEN query strings — the #1 determinism hazard (see package header) --
 //
 // strListQuery enumerates the WHOLE short_tandem_repeats collection for a dataset.
 // The projection is intentionally small (id + the gene cross-ref + repeat unit) —
@@ -107,11 +73,8 @@ const strListQuery = `query STRList($dataset: DatasetId!) { short_tandem_repeats
 // so the snapshot stays purely CC0).
 const strDetailQuery = `query STRDetail($id: String!, $dataset: DatasetId!) { short_tandem_repeat(id: $id, dataset: $dataset) { id gene { ensembl_id symbol region } reference_repeat_unit main_reference_region { reference_genome chrom start stop } reference_regions { reference_genome chrom start stop } stripy_id strchive_id } }`
 
-// httpDoer is the ONLY injected seam: production passes an *http.Client, tests
-// pass a fake that serves recorded fixtures keyed by the GraphQL QUERY BODY (the
-// endpoint URL is single, so the request body discriminates list-vs-detail-vs-
-// which-id) and can synthesize 429/500 responses. Rate limiting deliberately
-// stays in the Governor, not here.
+// httpDoer is the only injected transport seam (see shared rule); the endpoint URL
+// is single, so the test fake keys fixtures by the GraphQL query body and synthesizes 429/500.
 type httpDoer interface {
 	Do(req *http.Request) (*http.Response, error)
 }
@@ -155,7 +118,8 @@ type planSteps struct {
 	// IDs is the explicit STR id list for a `get`/`resolve` (total = len(IDs)).
 	// Empty for a `search`/`list`, which enumerates the whole collection.
 	IDs []string `json:"ids,omitempty"`
-	// Reconcile snapshots the policy at plan time (honor-the-plan, §6.6).
+	// Reconcile snapshots the policy at plan time so a stored plan honors the
+	// policy it was planned under, not the connector's live field.
 	Reconcile bool `json:"reconcile"`
 }
 
@@ -213,8 +177,8 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 	if dataset == "" {
 		dataset = defaultDataset
 	}
-	// Honor the plan-snapshotted policy (§6.6), not the connector's live field, so
-	// a stored plan executes exactly as planned.
+	// Honor the plan-snapshotted policy, not the connector's live field, so a
+	// stored plan executes exactly as planned.
 	reconcile := st.Reconcile
 
 	var ids []string
@@ -334,10 +298,8 @@ type gqlError struct {
 
 // gqlPost performs one GraphQL POST under a Governor permit and returns the inner
 // data.<field> bytes (json.RawMessage of just that sub-object), the GraphQL errors
-// (if any), and a transport/status error. A 429 is reported OutcomeThrottled and
-// retried with capped backoff; a 5xx or transport error is reported OutcomeFailed
-// and returned. The single endpoint URL is constant; the request BODY (query +
-// variables) is what the fake doer keys fixtures by.
+// (if any), and a transport/status error. A 429 is retried with capped backoff;
+// a 5xx or transport error fails.
 func (c *Connector) gqlPost(gov *contract.Governor, query string, variables map[string]any, field string) (json.RawMessage, []gqlError, error) {
 	body, err := json.Marshal(map[string]any{"query": query, "variables": variables})
 	if err != nil {
@@ -414,9 +376,8 @@ func readBody(resp *http.Response) ([]byte, int, time.Duration, error) {
 	return b, resp.StatusCode, ra, nil
 }
 
-// backoff sleeps before a throttle retry. It honors a parsed Retry-After when
-// present, otherwise uses capped exponential backoff. It is deliberately the only
-// time-dependent call in the connector and never influences the hash.
+// backoff: sleep before a throttle retry (honors Retry-After, else capped exponential);
+// the only time-dependent call, and never influences the hash.
 func backoff(attempt int, retryAfter time.Duration) {
 	d := retryAfter
 	if d <= 0 {

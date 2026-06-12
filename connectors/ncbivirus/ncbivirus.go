@@ -1,61 +1,20 @@
-// Package ncbivirus is the NCBI Virus connector — an L2 connector over the NCBI
-// Datasets v2 REST API (https://api.ncbi.nlm.nih.gov/datasets/v2/virus). It clones
-// the UniProt cursor-header archetype (the authoritative total, the pagination
-// continuation token, and the source version ALL live in RESPONSE HEADERS) and
-// adds the one twist UniProt never exercised: the virus dataset_report endpoint
-// exposes NO sort parameter, so the server's walk order (release-date desc) is NOT
-// a stable contract and the server additionally REORDERS multi-accession responses.
-// Determinism is therefore IMPOSED by us, never requested from the API.
+// Package ncbivirus is the NCBI Virus connector implementing contract.Connector
+// over the NCBI Datasets v2 REST API (api.ncbi.nlm.nih.gov/datasets/v2/virus); a
+// cursor-header clone of the UniProt archetype.
 //
-// THE SINGLE NON-NEGOTIABLE CORRECTNESS RULE (identical to UniProt/PDB): everything
-// that moves the logical-record hash or the snapshot version lives in the content-
-// addressed RecordSet — the verbatim per-accession ndjson report line (RawRecord.Raw),
-// the deterministic per-record SourceAccession, and the set-level SourceVersion —
-// and NEVER in a transient page token, the x-ncbi-total-count / x-ncbi-next-page-token
-// / x-datasets-version headers, wall-clock time, or Go map iteration order. The
-// logical-record hash is over the normalized records (Raw + SourceAccession); the
-// x-datasets-version is recorded as the set-level SourceVersion, which is part of the
-// content-addressed snapshot payload (hence ATTESTED by Verify) but not part of the
-// per-record logical hash.
+// Determinism/hash-purity contract: see engine/contract/doc.go (the shared rule).
 //
-// Three axes mirror the UniProt cursor-header discipline:
-//
-//   - Authoritative total lives in the x-ncbi-total-count RESPONSE HEADER. It is the
-//     value reconciled for complete-or-fail; captured on the first and every later
-//     page so a mid-walk mutation downgrades to BestEffort. It is reconciled ONLY
-//     against this header from the dataset_report query — NEVER against /genome's
-//     record_count, which is a different counter.
-//   - Pagination is an OPAQUE continuation token carried in the
-//     x-ncbi-next-page-token RESPONSE HEADER, absent/empty on the last page, passed
-//     back as &page_token=. The token is transient: NEVER stored in a RawRecord and
-//     NEVER enters the hash.
-//   - SourceVersion is the x-datasets-version RESPONSE HEADER (e.g. "18.30.1"). It is
-//     stamped on RecordSet.SourceVersion and, because the resolver bakes that into
-//     the content-addressed snapshot payload, it is re-derived (and so ATTESTED) by
-//     Verify. A version that changes across the walk downgrades the result to
-//     BestEffort.
-//
-// Determinism is engineered, not incidental:
-//
-//   - There is NO server sort to force (the virus dataset_report rejects
-//     sort.field/sort.direction). Instead Retrieve drives the per-accession fetch
-//     from a sort.Strings(accessions) list, and re-sorts even on get/resolve because
-//     the server reorders multi-accession responses. The server's release-date-desc
-//     list order is discarded before anything is hashed.
-//   - Retrieve walks the dataset_report list ONLY to learn the x-ncbi-total-count
-//     total and the (then-sorted) accession list, then fetches one per-accession
-//     ndjson report line per accession as the RawRecord.Raw. The list page (with its
-//     transient token) is NEVER the RawRecord — only per-accession report lines are.
-//   - Normalize decodes Raw with json.Decoder.UseNumber into a typed struct over
-//     STABLE report paths only (so server byte-churn outside those paths cannot move
-//     the hash), sorts every emitted slice by a Raw-derived key, and reads no clock
-//     and no map order.
-//   - FilterSemantics's Hash is canon.HashBytes over a json.Marshal of an ORDERED
-//     rule slice (never a Go map, which would leak iteration order).
-//
-// Rate limiting stays in the Governor (driven via AcquireWithOutcome), not in the
-// transport, so the fake doer in tests is purely a fixture oracle and the Governor
-// seam is still exercised on every upstream call.
+// Source-specific deltas:
+//   - Total, pagination, version all live in RESPONSE HEADERS: total in
+//     x-ncbi-total-count (reconciled ONLY against this header, NEVER /genome's
+//     record_count, a different counter); opaque token in x-ncbi-next-page-token
+//     (&page_token=, absent on last page); SourceVersion from x-datasets-version.
+//   - Sort is client-imposed: dataset_report exposes NO sort param, so walk order
+//     (release-date desc) is unstable and the server REORDERS multi-accession
+//     responses; Retrieve sorts accessions before fetching and keys each Raw by its
+//     own accession, even on get/resolve.
+//   - RawRecord is the per-accession ndjson report line, NEVER the list page (which
+//     carries the transient token).
 package ncbivirus
 
 import (
@@ -76,29 +35,24 @@ import (
 	"github.com/pinakes/pinakes/engine/contract"
 )
 
-// sourceID is the connector id; it MUST match the Spec.ID, the resolver.Source
-// key, and the SourceID stamped on every RecordSet/Plan.
+// sourceID: connector id; MUST match Spec.ID, the resolver.Source key, and the SourceID on every RecordSet/Plan.
 const sourceID = "ncbi-virus"
 
-// schemaVersion is the normalized domain schema these records conform to. A
-// change to the projected field set bumps it; it participates in the manifest.
+// schemaVersion: normalized domain schema; bump on projected-field-set change; participates in the manifest.
 const schemaVersion = "sequences/1.0.0"
 
 // maxPageSize is the NCBI Datasets v2 virus dataset_report page_size cap.
 const maxPageSize int64 = 1000
 
-// Throttle backoff bounds: a misbehaving upstream cannot hang Retrieve
-// indefinitely, and the retry budget bounds total attempts.
+// Throttle backoff bounds: cap retries/sleep so a misbehaving upstream cannot hang Retrieve.
 const (
 	maxThrottleRetries = 6
 	baseBackoff        = 250 * time.Millisecond
 	maxBackoff         = 8 * time.Second
 )
 
-// headerTotal, headerNextToken, and headerVersion are the response-header names the
-// connector reads. The total, the continuation token, and the source version ALL
-// live in headers — the cursor-header axis. None of these values ever enters a
-// RawRecord or the hash.
+// headerTotal, headerNextToken, headerVersion: the response-header names carrying
+// the total, the continuation token, and the source version (the cursor-header axis).
 const (
 	headerTotal     = "X-Ncbi-Total-Count"
 	headerNextToken = "X-Ncbi-Next-Page-Token"
@@ -109,11 +63,9 @@ const (
 // bare report JSON object per line (the byte-stable Raw source).
 const ndjsonAccept = "application/x-ndjson"
 
-// httpDoer is the ONLY injected seam: production passes an *http.Client, tests pass
-// a header-aware fake that serves recorded fixtures keyed by method+URL and can
-// synthesize 204/404/429/500 responses AND set x-ncbi-total-count /
-// x-ncbi-next-page-token / x-datasets-version response headers. Rate limiting
-// deliberately stays in the Governor, not here.
+// httpDoer is the only injected transport seam (see shared rule); the test fake keys
+// fixtures by method+URL, synthesizes 204/404/429/500, and sets the x-ncbi-total-count
+// / x-ncbi-next-page-token / x-datasets-version response headers.
 type httpDoer interface {
 	Do(req *http.Request) (*http.Response, error)
 }
@@ -342,8 +294,8 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 				seen[id] = true
 				ids = append(ids, id)
 			}
-			// Terminate as soon as the distinct set covers the authoritative total (the
-			// PDB-style bound), or a page returns no rows and no next token.
+			// Terminate as soon as the distinct set covers the authoritative total, or a
+			// page returns no rows and no next token.
 			if authority > 0 && int64(len(ids)) >= authority {
 				break
 			}
@@ -450,9 +402,7 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 // the caller), the x-ncbi-total-count total, the x-datasets-version, and the
 // x-ncbi-next-page-token continuation token ("" on the last page). pageToken is ""
 // for the first page, otherwise appended as &page_token=. A 204 (no content) is zero
-// hits, not an error. A 429 is parsed for Retry-After, reported as OutcomeThrottled,
-// and retried with capped backoff. A 5xx or transport error is reported as
-// OutcomeFailed and returned as an error.
+// hits, not an error (the total/version still come from headers).
 func (c *Connector) listPage(gov *contract.Governor, listURL, pageToken string) (ids []string, total int64, totalKnown bool, version, nextToken string, err error) {
 	pageURL := listURL
 	if pageToken != "" {
@@ -516,10 +466,9 @@ func (c *Connector) listPage(gov *contract.Governor, listURL, pageToken string) 
 // under a Governor permit. It returns the verbatim single-line report bytes (the
 // RawRecord payload), the HTTP status, the x-datasets-version header, and an error. A
 // 404 returns (nil, 404, "", nil) so the caller can skip the missing accession and
-// downgrade. A 429 is reported throttled and retried; a 5xx/transport error is
-// reported failed and returned. The server reorders multi-accession responses, so
-// this connector fetches ONE accession per call and keys the Raw by that accession —
-// response order can never leak into the hash.
+// downgrade. Because the server reorders multi-accession responses, this connector
+// fetches ONE accession per call and keys the Raw by that accession — response order
+// can never leak into the hash.
 func (c *Connector) getReport(gov *contract.Governor, id string) ([]byte, int, string, error) {
 	reportURL := c.rest + "/datasets/v2/virus/accession/" + url.PathEscape(id) + "/dataset_report"
 
@@ -693,9 +642,8 @@ func parseTotal(hdr http.Header) (int64, bool) {
 	return n, true
 }
 
-// backoff sleeps before a throttle retry. It honors a parsed Retry-After when
-// present, otherwise uses capped exponential backoff. It is deliberately the only
-// time-dependent call in the connector and never influences the hash.
+// backoff: sleep before a throttle retry (honors Retry-After, else capped exponential);
+// the only time-dependent call, and never influences the hash.
 func backoff(attempt int, retryAfter time.Duration) {
 	d := retryAfter
 	if d <= 0 {
@@ -759,8 +707,7 @@ func (c *Connector) Normalize(rs contract.RecordSet) (contract.NormalizedRecords
 			SourceAccession: rr.SourceAccession,
 			Fields:          fields,
 			SourceNative:    rr.Raw,
-			// length is a nucleotide count (records.go section 7.4) so a bare number is
-			// never ambiguous.
+			// length is a nucleotide count so a bare number is never ambiguous.
 			Units: map[string]string{
 				"length": "nt",
 			},

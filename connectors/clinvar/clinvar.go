@@ -1,74 +1,21 @@
-// Package clinvar is the ClinVar (NCBI E-utilities, db=clinvar) connector — a
-// clone of the ncbi-protein `eutils-xml-twostep` base specialized for ClinVar's
-// VCV records. It implements the frozen contract.Connector interface over the NCBI
-// E-utilities CGIs on https://eutils.ncbi.nlm.nih.gov and a SECOND host
-// (https://ftp.ncbi.nlm.nih.gov) used only to read the release date, with the same
-// injected httpDoer seam so Retrieve is hermetically testable with zero network.
+// Package clinvar is the ClinVar connector (NCBI E-utilities, db=clinvar): an
+// eutils-xml-twostep clone implementing contract.Connector over the E-utilities
+// CGIs on eutils.ncbi.nlm.nih.gov plus a second FTP-fronted host for the release date.
 //
-// THE SINGLE NON-NEGOTIABLE CORRECTNESS RULE (identical to PDB/UniProt/ncbi-protein):
-// the logical-record hash depends ONLY on the content-addressed RecordSet — the
-// verbatim per-record <VariationArchive> efetch XML (proven byte-stable across
-// repeated pulls, and byte-identical whether a uid is fetched alone or in a batch)
-// and the deterministic per-record SourceAccession (the VCV accession, which feeds
-// LogicalID and is attested). It NEVER depends on the esearch count/idlist body,
-// NEVER on WebEnv/query_key (per-request transient tokens), NEVER on the
-// date/ncbi-sid/ncbi-phid/x-ratelimit-* response headers, NEVER on wall-clock,
-// NEVER on Go map iteration order, and NEVER on VCV XML attribute/element order
-// outside the typed paths Normalize projects.
-//
-// Four ClinVar-specific deltas distinguish this connector from the ncbi-protein
-// base:
-//
-//   - NO usable server-side sort. esearch db=clinvar REJECTS every sort= value
-//     ("Unknown sort schema … ignored"); einfo reports zero issortable fields. Its
-//     DEFAULT order is descending VariationID (newest-first) and therefore mutates
-//     as submissions land. So the determinism keystone is a CLIENT-SIDE ascending
-//     numeric sort of the VariationID list before any per-record fetch — the analog
-//     of PDB's forced rcsb_id asc, done by us because the server cannot. (ncbi-protein
-//     forces sort=accession upstream; we cannot, so we sort the idlist ourselves.)
-//   - efetch rettype=vcv. The per-record body is one <VariationArchive> inside a
-//     <ClinVarResult-Set> root (split on <VariationArchive>…</VariationArchive>),
-//     NOT a <GBSeq>. A missing/invalid id is HTTP 200 with an empty
-//     <ClinVarResult-Set><set/></ClinVarResult-Set> (no <VariationArchive>), the
-//     direct analog of ncbi-protein's empty-<GBSet> case — detected by ABSENCE OF A
-//     <VariationArchive> element, never by HTTP status.
-//   - SourceVersion is the ClinVar ReleaseDate, which lives on a THIRD endpoint:
-//     the bulk-release file root on the FTP host. It is NOT in the efetch body. We
-//     read it via a cheap Range: bytes=0-200000 GET of
-//     ClinVarVCVRelease_00-latest.xml.gz, gunzip the prefix, and regex the root
-//     ReleaseDate. It is read at walk START and re-read at walk END; a ReleaseDate
-//     that changed across the walk (a release landed under us) downgrades to
-//     BestEffort. The START ReleaseDate is the stamped SourceVersion (baked into the
-//     content-addressed snapshot, attested by Verify).
-//   - VariationID != VCV accession. The esearch idlist carries integer VariationIDs
-//     (e.g. 4851990); the record's accession is the zero-padded VCV string
-//     (VCV004851990). efetch needs is_variationid + the integer; LogicalID and the
-//     RawRecord accession use the VCV string read from the record. get/resolve
-//     accepts EITHER form and coerces VCV → integer VariationID for the efetch call.
-//
-// Determinism is engineered, not incidental:
-//
-//   - Plan stores the translated Entrez term (search) or the explicit VariationID
-//     list (get/resolve, VCV-coerced). The forced db=clinvar + retmode=json are
-//     re-applied per page by buildEsearchURL, so a stored plan cannot drift them.
-//   - Retrieve walks esearch ONLY to learn the authoritative count and the
-//     VariationID list, deduplicates it defensively, then SORTS IT ASCENDING
-//     NUMERICALLY (the keystone), then fetches one efetch <VariationArchive> body
-//     per VariationID as the RawRecord.Raw.
-//   - Normalize decodes each Raw with a TYPED encoding/xml struct over STABLE VCV
-//     paths only (so XML attribute/element churn outside those paths cannot move the
-//     hash), PROJECTS AWAY the churny per-record clock attrs (DateLastUpdated,
-//     DateCreated, MostRecentSubmission, NumberOfSubmissions, NumberOfSubmitters),
-//     sorts every emitted set-valued slice by a Raw-derived key, reads no clock and
-//     no map order, and is 1:1 record-count-preserving.
-//   - FilterSemantics's Hash is canon.HashBytes over a json.Marshal of an ORDERED
-//     rule slice (never a Go map, which would leak iteration order).
-//
-// Rate limiting stays in the Governor (driven via AcquireWithOutcome), not in the
-// transport, so the fake doer in tests is purely a fixture oracle and the Governor
-// seam is still exercised on every upstream call (the two release-header reads,
-// every esearch page, every efetch). A 429 carries Retry-After → Governor backoff,
-// never the breaker.
+// Determinism/hash-purity contract: see engine/contract/doc.go (the shared rule).
+// ClinVar-specific deltas:
+//   - Total + idlist: esearch JSON body (WebEnv/query_key never read); offset pagination (retstart/retmax).
+//   - Sort is CLIENT-imposed: esearch db=clinvar rejects every sort= value and its default
+//     order is descending VariationID (mutates as submissions land), so we sort the deduped
+//     idlist ascending numerically before any fetch.
+//   - SourceVersion is the ClinVar ReleaseDate from a THIRD endpoint (bulk VCV release file
+//     root on the FTP host, not the efetch body) via a Range prefix GET; read at walk start
+//     and end, drift downgrades to BestEffort.
+//   - Per-record Raw is one verbatim <VariationArchive> split from the <ClinVarResult-Set>
+//     root; a missing id is HTTP 200 with an empty root, detected by ABSENCE of a
+//     <VariationArchive> element, never by status.
+//   - Gotcha: VariationID (integer, e.g. 4851990) != VCV accession (zero-padded, VCV004851990);
+//     efetch needs the integer (is_variationid), LogicalID/SourceAccession use the VCV string.
 package clinvar
 
 import (
@@ -91,15 +38,13 @@ import (
 	"github.com/pinakes/pinakes/engine/contract"
 )
 
-// sourceID is the connector id; it MUST match the Spec.ID, the resolver.Source
-// key, and the SourceID stamped on every RecordSet/Plan.
+// sourceID: connector id; MUST match Spec.ID, the resolver.Source key, and the SourceID on every RecordSet/Plan.
 const sourceID = "clinvar"
 
 // db is the NCBI Entrez database this connector targets.
 const db = "clinvar"
 
-// schemaVersion is the normalized domain schema these records conform to. A
-// change to the projected field set bumps it; it participates in the manifest.
+// schemaVersion: normalized domain schema; bump on projected-field-set change; participates in the manifest.
 const schemaVersion = "variants/1.0.0"
 
 // maxPageSize is the esearch idlist page size cap the connector clamps to. NCBI
@@ -115,19 +60,15 @@ const releaseFile = "/pub/clinvar/xml/ClinVarVCVRelease_00-latest.xml.gz"
 // prefix that always contains it without pulling the multi-GB body.
 const releaseRangeEnd = 200000
 
-// Throttle backoff bounds: a misbehaving upstream cannot hang Retrieve
-// indefinitely, and the retry budget bounds total attempts. A 429 from NCBI
-// carries Retry-After, which backoff honors when present.
+// Throttle backoff bounds: cap retries/sleep so a misbehaving upstream cannot hang Retrieve.
 const (
 	maxThrottleRetries = 6
 	baseBackoff        = 250 * time.Millisecond
 	maxBackoff         = 8 * time.Second
 )
 
-// httpDoer is the ONLY injected seam: production passes an *http.Client, tests
-// pass a fake that serves recorded fixtures keyed by method+URL and can
-// synthesize a 429 (with Retry-After) for the throttle path. Rate limiting
-// deliberately stays in the Governor, not here.
+// httpDoer is the only injected transport seam (see shared rule); the test fake keys
+// fixtures by method+URL and can synthesize a 429 (with Retry-After) for the throttle path.
 type httpDoer interface {
 	Do(req *http.Request) (*http.Response, error)
 }
@@ -462,9 +403,7 @@ type esearchResponse struct {
 // esearchPage performs one esearch GET under a Governor permit and returns the
 // page's VariationIDs (in upstream-returned order — which we DO NOT trust and
 // re-sort later), the authoritative count, and whether that count was actually
-// reported (an absent/garbled count is UNKNOWN, not zero). A 429 is parsed for
-// Retry-After, reported as OutcomeThrottled, and retried with capped backoff. A
-// 5xx or transport error is reported as OutcomeFailed and returned as an error.
+// reported (an absent/garbled count is UNKNOWN, not zero).
 func (c *Connector) esearchPage(gov *contract.Governor, term string, retstart, retmax int64) (ids []string, count int64, countKnown bool, err error) {
 	pageURL := c.buildEsearchURL(term, retstart, retmax)
 
@@ -522,9 +461,7 @@ func (c *Connector) esearchPage(gov *contract.Governor, term string, retstart, r
 // Governor permit. It returns the verbatim body bytes and a `present` flag:
 // present=false means the record is MISSING — the 200 body is an empty
 // <ClinVarResult-Set><set/></ClinVarResult-Set> with no <VariationArchive>, which
-// is the ClinVar analog of a 404 but signalled in the body, not the status. A 429
-// is reported throttled and retried; a 5xx/transport error is reported failed and
-// returned.
+// is the ClinVar analog of a 404 but signalled in the body, not the status.
 func (c *Connector) efetchRecord(gov *contract.Governor, id string) ([]byte, bool, error) {
 	recURL := c.buildEfetchURL(id)
 
@@ -590,7 +527,7 @@ var releaseDateRe = regexp.MustCompile(`ReleaseDate="([0-9-]+)"`)
 // prefix, and regexes the root ReleaseDate. It is called at walk start AND walk
 // end; a value that changes between the two reads downgrades the result to
 // BestEffort. An unreadable/garbled header yields "" (unknown source version),
-// which also downgrades. A 429 is retried; a 5xx/transport error is returned.
+// which also downgrades.
 //
 // The gz prefix decode is tolerant of a truncated final member (a Range read cuts
 // the gzip stream mid-block), so io.ErrUnexpectedEOF / gzip.ErrUnexpectedEOF after
@@ -683,9 +620,8 @@ func readBody(resp *http.Response) ([]byte, int, time.Duration, error) {
 	return b, resp.StatusCode, ra, nil
 }
 
-// backoff sleeps before a throttle retry. It honors a parsed Retry-After when
-// present, otherwise uses capped exponential backoff. It is deliberately the only
-// time-dependent call in the connector and never influences the hash.
+// backoff: sleep before a throttle retry (honors Retry-After, else capped exponential);
+// the only time-dependent call, and never influences the hash.
 func backoff(attempt int, retryAfter time.Duration) {
 	d := retryAfter
 	if d <= 0 {

@@ -1,62 +1,20 @@
-// Package ncbiprotein is the NCBI protein (E-utilities, db=protein) connector —
-// the FIRST `eutils-xml-twostep` archetype connector for Pinakes and the shared
-// base the clinvar connector clones. It implements the frozen contract.Connector
-// interface over the NCBI E-utilities CGIs on https://eutils.ncbi.nlm.nih.gov and
-// is integrated by the wiring layer exactly like the PDB/UniProt connectors, with
-// the same injected httpDoer seam so Retrieve is hermetically testable with zero
-// network in CI.
+// Package ncbiprotein is the NCBI protein (E-utilities, db=protein) connector over
+// the eutils CGIs on https://eutils.ncbi.nlm.nih.gov — the FIRST eutils-xml-twostep
+// archetype (esearch JSON id list, efetch XML record body), the base clinvar clones.
 //
-// THE SINGLE NON-NEGOTIABLE CORRECTNESS RULE (identical to PDB/UniProt): the
-// logical-record hash depends ONLY on the content-addressed RecordSet — the
-// verbatim per-uid efetch GBSeq XML (proven byte-stable across repeated pulls) and
-// the deterministic per-record SourceAccession (the GI uid, which feeds LogicalID
-// and is attested). It NEVER depends on the esearch count/idlist body, NEVER on
-// WebEnv/query_key (per-request transient tokens), NEVER on the
-// date/ncbi-sid/ncbi-phid/x-ratelimit-* response headers, NEVER on wall-clock,
-// NEVER on Go map iteration order, and NEVER on GBSeq XML attribute/element order
-// outside the typed paths Normalize projects. The set-level SourceVersion (the
-// einfo dbbuild) is baked into the content-addressed snapshot payload by the
-// resolver, so Verify re-derives it from the stored bytes — it is ATTESTED, not
-// merely recorded, but it is set-level provenance, not part of the per-record hash.
+// Determinism/hash-purity contract: see engine/contract/doc.go (the shared rule).
 //
-// Three NCBI-specific twists distinguish this connector from PDB:
-//
-//   - TWO CGI endpoints. The authoritative total + the (sorted) uid list come from
-//     esearch.fcgi (JSON); the byte-stable per-record body comes from a SEPARATE
-//     efetch.fcgi call (XML). The esearch body (with its volatile WebEnv/query_key
-//     and request-echo translationstack/querytranslation) is NEVER the RawRecord —
-//     only efetch bodies are.
-//   - SourceVersion is a THIRD endpoint. einfo.fcgi (einforesult.dbinfo[].dbbuild)
-//     is read at walk START and re-read at walk END; a dbbuild that changes
-//     mid-walk (the db was rebuilt under us) downgrades the result to BestEffort.
-//   - A missing/invalid id is HTTP 200 with an EMPTY <GBSet> (no <GBSeq>, body text
-//     "Error: Failed to understand id"), NOT a clean 404. Missing-record detection
-//     is by ABSENCE OF A <GBSeq> ELEMENT, never by HTTP status — the big deviation
-//     from PDB's clean-404 skip. A skipped uid means fetched < authoritative ->
-//     BestEffort (never a false Complete).
-//
-// Determinism is engineered, not incidental:
-//
-//   - Plan FORCES sort=accession and retmode=json on the esearch query. NCBI's
-//     default esearch order is non-deterministic relevance/recency churn (two
-//     identical no-sort requests returned two completely different idlists);
-//     forcing sort=accession is the walk-order determinism keystone, exactly like
-//     PDB's rcsb_id asc.
-//   - Retrieve walks esearch ONLY to learn the authoritative count and the sorted
-//     GI list, deduplicates the list defensively, then fetches one efetch GBSeq XML
-//     body per GI as the RawRecord.Raw.
-//   - Normalize decodes each Raw with a TYPED encoding/xml struct over STABLE GBSeq
-//     paths only (so XML attribute/element churn outside those paths cannot move
-//     the hash), sorts every emitted set-valued slice by a Raw-derived key, keeps
-//     inherently-ordered lists (the taxonomy lineage) verbatim, reads no clock and
-//     no map order, and is 1:1 record-count-preserving.
-//   - FilterSemantics's Hash is canon.HashBytes over a json.Marshal of an ORDERED
-//     rule slice (never a Go map, which would leak iteration order).
-//
-// Rate limiting stays in the Governor (driven via AcquireWithOutcome), not in the
-// transport, so the fake doer in tests is purely a fixture oracle and the Governor
-// seam is still exercised on every upstream call (einfo, every esearch page, every
-// efetch). A 429 carries Retry-After:2 -> Governor backoff, never the breaker.
+// Source-specific deltas:
+//   - Total/idlist + pagination: esearch.fcgi (JSON) reports the authoritative count
+//     and sorted uid list, paged by retstart/retmax offset; the RawRecord is a
+//     SEPARATE efetch.fcgi XML body (the esearch body's WebEnv/query_key are never one).
+//   - Sort is CLIENT-FORCED: Plan bakes sort=accession into esearch — eutils' default
+//     order is non-deterministic relevance churn — so the walk order is reproducible.
+//   - SourceVersion: einfo.fcgi dbbuild, read at walk START (stamped) and walk END; a
+//     mid-walk change (db rebuilt under us) downgrades to BestEffort.
+//   - Gotcha: a missing id is HTTP 200 with an EMPTY <GBSet> (no <GBSeq>, body "Failed
+//     to understand id"), NOT a 404 — missing-record detection is by ABSENCE of a
+//     <GBSeq> element; a skipped uid means fetched < authoritative -> BestEffort.
 package ncbiprotein
 
 import (
@@ -77,35 +35,29 @@ import (
 	"github.com/pinakes/pinakes/engine/contract"
 )
 
-// sourceID is the connector id; it MUST match the Spec.ID, the resolver.Source
-// key, and the SourceID stamped on every RecordSet/Plan.
+// sourceID: connector id; MUST match Spec.ID, the resolver.Source key, and the SourceID on every RecordSet/Plan.
 const sourceID = "ncbi-protein"
 
 // db is the NCBI Entrez database this connector targets. The eutils machinery is
 // db-parameterized; this first cut targets db=protein (GBSeq XML records).
 const db = "protein"
 
-// schemaVersion is the normalized domain schema these records conform to. A
-// change to the projected field set bumps it; it participates in the manifest.
+// schemaVersion: normalized domain schema; bump on projected-field-set change; participates in the manifest.
 const schemaVersion = "sequences/1.0.0"
 
 // maxPageSize is the esearch idlist page size cap the connector clamps to. NCBI
 // accepts very large retmax values, but a practical batch keeps each page bounded.
 const maxPageSize int64 = 10000
 
-// Throttle backoff bounds: a misbehaving upstream cannot hang Retrieve
-// indefinitely, and the retry budget bounds total attempts. A 429 from NCBI
-// carries Retry-After:2, which backoff honors when present.
+// Throttle backoff bounds: cap retries/sleep so a misbehaving upstream cannot hang Retrieve.
 const (
 	maxThrottleRetries = 6
 	baseBackoff        = 250 * time.Millisecond
 	maxBackoff         = 8 * time.Second
 )
 
-// httpDoer is the ONLY injected seam: production passes an *http.Client, tests
-// pass a fake that serves recorded fixtures keyed by method+URL and can
-// synthesize a 429 (with Retry-After) for the throttle path. Rate limiting
-// deliberately stays in the Governor, not here.
+// httpDoer is the only injected transport seam (see shared rule); the test fake keys
+// fixtures by method+URL and synthesizes a 429 with Retry-After for the throttle path.
 type httpDoer interface {
 	Do(req *http.Request) (*http.Response, error)
 }
@@ -423,9 +375,7 @@ type esearchResponse struct {
 // esearchPage performs one esearch GET under a Governor permit and returns the
 // page's GI uids (in upstream-returned, sorted order), the authoritative count,
 // and whether that count was actually reported (an absent/garbled count is
-// UNKNOWN, not zero). A 429 is parsed for Retry-After, reported as
-// OutcomeThrottled, and retried with capped backoff. A 5xx or transport error is
-// reported as OutcomeFailed and returned as an error.
+// UNKNOWN, not zero). A 429 is throttled+retried, a 5xx/transport error failed.
 func (c *Connector) esearchPage(gov *contract.Governor, term string, retstart, retmax int64) (ids []string, count int64, countKnown bool, err error) {
 	pageURL := c.buildEsearchURL(term, retstart, retmax)
 
@@ -483,9 +433,7 @@ func (c *Connector) esearchPage(gov *contract.Governor, term string, retstart, r
 // permit. It returns the verbatim body bytes (the RawRecord payload) and a
 // `present` flag: present=false means the record is MISSING — the 200 body is an
 // empty <GBSet> with no <GBSeq> element (NCBI's "Failed to understand id" case),
-// which is the eutils analog of a 404 but signalled in the body, not the status.
-// A 429 is reported throttled and retried; a 5xx/transport error is reported
-// failed and returned.
+// the eutils analog of a 404 but signalled in the body, not the status.
 func (c *Connector) efetchRecord(gov *contract.Governor, id string) ([]byte, bool, error) {
 	recURL := c.buildEfetchURL(id)
 
@@ -560,7 +508,7 @@ type einfoResponse struct {
 // einfoDBBuild fetches einfo.fcgi?db=protein&retmode=json under a Governor permit
 // and returns einforesult.dbinfo[].dbbuild (matched by dbname, falling back to the
 // first entry). It is called at walk start AND walk end; a value that changes
-// between the two reads downgrades the result to BestEffort. A 429 is retried.
+// between the two reads downgrades the result to BestEffort.
 func (c *Connector) einfoDBBuild(gov *contract.Governor) (string, error) {
 	infoURL := c.buildEinfoURL()
 
@@ -650,9 +598,8 @@ func readBody(resp *http.Response) ([]byte, int, time.Duration, error) {
 	return b, resp.StatusCode, ra, nil
 }
 
-// backoff sleeps before a throttle retry. It honors a parsed Retry-After when
-// present, otherwise uses capped exponential backoff. It is deliberately the only
-// time-dependent call in the connector and never influences the hash.
+// backoff: sleep before a throttle retry (honors Retry-After, else capped exponential);
+// the only time-dependent call, and never influences the hash.
 func backoff(attempt int, retryAfter time.Duration) {
 	d := retryAfter
 	if d <= 0 {
@@ -829,9 +776,8 @@ func (c *Connector) Normalize(rs contract.RecordSet) (contract.NormalizedRecords
 			SourceAccession: rr.SourceAccession,
 			Fields:          fields,
 			SourceNative:    rr.Raw,
-			// Length is a measured quantity (residue count) and MUST carry a unit
-			// (records.go section 7.4) so a bare number is never ambiguous. For a
-			// protein record the unit is amino acids.
+			// Length is a measured quantity (residue count) and MUST carry a unit so a
+			// bare number is never ambiguous. For a protein record the unit is amino acids.
 			Units: map[string]string{
 				"length": "aa",
 			},

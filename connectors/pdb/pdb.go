@@ -1,40 +1,18 @@
-// Package pdb is the PDB (RCSB) reference connector — the FIRST L2 connector for
-// Pinakes and the pattern the other domain connectors copy. It implements the
-// frozen contract.Connector interface over the two RCSB HTTP APIs (the Search
-// API at search.rcsb.org and the Data API at data.rcsb.org) and is integrated by
-// the wiring layer exactly like resolver/mock_test.go's mockConnector, with ONE
-// addition: an injected httpDoer seam so Retrieve is hermetically testable with
-// zero network in CI.
+// Package pdb is the PDB (RCSB) reference connector and the archetype the other
+// domain connectors clone: an offset-json, two-step connector implementing
+// contract.Connector over the RCSB Search (search.rcsb.org) and Data
+// (data.rcsb.org) APIs.
 //
-// THE SINGLE NON-NEGOTIABLE CORRECTNESS RULE: the logical-record hash must depend
-// ONLY on RawRecord.Raw bytes (the verbatim RCSB Data-API /core/entry JSON),
-// never on the Search API's query_id/score, never on wall-clock time, never on Go
-// map order. The resolver's serveFresh round-trips the RAW RecordSet through the
-// content-addressed store and Verify reloads those exact bytes and re-runs
-// Normalize to re-derive the same hash (resolver.go serveFresh; verify.go
-// rederive). Every byte that moves the hash therefore lives in RawRecord.Raw.
+// Determinism/hash-purity contract: see engine/contract/doc.go (the shared rule).
 //
-// Determinism is engineered, not incidental:
-//
-//   - Plan FORCES a deterministic Search sort (sort_by rcsb_id asc) and
-//     results_content_type:[experimental]. RCSB's default sort is relevance
-//     "score", which is non-deterministic; forcing rcsb_id asc is what makes the
-//     pagination walk order reproducible.
-//   - Retrieve paginates Search only to learn the authoritative total_count and
-//     the (sorted) identifier list, then fetches one /core/entry/{id} Data-API
-//     body per identifier as the RawRecord.Raw. The Search response (with its
-//     volatile query_id/score) is NEVER the RawRecord — only entry bodies are.
-//   - Normalize decodes Raw with json.Decoder.UseNumber into a typed struct over
-//     STABLE entry paths only (so server byte-churn outside those paths cannot
-//     move the hash), sorts every emitted slice by a Raw-derived key, and derives
-//     SourceVersion deterministically from the data (max initial_release_date),
-//     never from time.
-//   - FilterSemantics's Hash is canon.HashBytes over a json.Marshal of an ORDERED
-//     rule slice (never a Go map, which would leak iteration order).
-//
-// Rate limiting stays in the Governor (driven via AcquireWithOutcome), not in the
-// transport, so the fake doer in tests is purely a fixture oracle and the Governor
-// seam is still exercised on every upstream call.
+// PDB-specific deltas:
+//   - Two-step: paginate Search only to learn total + the sorted id list, then
+//     fetch one /core/entry/{id} body per id as the RawRecord.Raw. The Search
+//     response (volatile query_id/score) is NEVER the RawRecord — only entries.
+//   - Total: total_count from the Search body. Pagination: offset+limit via
+//     paginate.{start,rows}. SourceVersion: max initial_release_date.
+//   - Sort: server-forced sort_by rcsb_id asc (RCSB's default "score" sort is
+//     non-deterministic). Gotcha: a 404 entry lets the caller skip + downgrade.
 package pdb
 
 import (
@@ -53,29 +31,23 @@ import (
 	"github.com/pinakes/pinakes/engine/contract"
 )
 
-// sourceID is the connector id; it MUST match the Spec.ID, the resolver.Source
-// key, and the SourceID stamped on every RecordSet/Plan.
+// sourceID: connector id; MUST match Spec.ID, the resolver.Source key, and the SourceID on every RecordSet/Plan.
 const sourceID = "pdb"
 
-// schemaVersion is the normalized domain schema these records conform to. A
-// change to the projected field set bumps it; it participates in the manifest.
+// schemaVersion: normalized domain schema; bump on projected-field-set change; participates in the manifest.
 const schemaVersion = "structures/1.0.0"
 
 // maxPageSize is the RCSB Search API's hard cap on request_options.paginate.rows.
 const maxPageSize int64 = 10000
 
-// maxSearchBackoff caps the throttle backoff so a misbehaving upstream cannot
-// hang Retrieve indefinitely; the retry budget below also bounds total attempts.
+// Throttle backoff bounds: cap retries/sleep so a misbehaving upstream cannot hang Retrieve.
 const (
 	maxThrottleRetries = 6
 	baseBackoff        = 250 * time.Millisecond
 	maxBackoff         = 8 * time.Second
 )
 
-// httpDoer is the ONLY injected seam: production passes an *http.Client, tests
-// pass a fake that serves recorded fixtures keyed by method+URL and can synthesize
-// 204/404/429/500 responses. No transport seam existed in the repo before this
-// connector; rate limiting deliberately stays in the Governor, not here.
+// httpDoer is the only injected transport seam (see shared rule); the test fake keys fixtures by method+URL and synthesizes 204/404/429/500.
 type httpDoer interface {
 	Do(req *http.Request) (*http.Response, error)
 }
@@ -136,9 +108,8 @@ type planSteps struct {
 // For get/resolve the identifier list is authoritative (total = len(IDs)). For
 // search it translates the query's normalized filters into RCSB terminal text
 // nodes (via the same rule table FilterSemantics publishes) AND-combined under a
-// group node, and ALWAYS injects request_options.sort=[{rcsb_id asc}] and
-// results_content_type:[experimental]. Forcing the sort is what makes the walk
-// order reproducible; without it RCSB sorts by relevance score (non-deterministic).
+// group node, and ALWAYS injects request_options.sort=[{rcsb_id asc}] (the forced
+// deterministic sort) and results_content_type:[experimental].
 func (c *Connector) Plan(q contract.NormalizedQuery) (contract.Plan, error) {
 	st := planSteps{PageSize: c.pageSize, Reconcile: c.reconcile}
 	switch q.Operation {
@@ -168,12 +139,11 @@ func (c *Connector) Plan(q contract.NormalizedQuery) (contract.Plan, error) {
 	}, nil
 }
 
-// Retrieve executes the Plan through the Governor and paginates to completion
-// with count reconciliation, honoring the complete-or-fail invariant: it returns
-// CompleteState only when the fetched count reconciles against the source's
-// authoritative total AND the total did not mutate mid-walk; otherwise BestEffort
-// with a reason. NewComplete PANICS on count!=authoritative, so the guard below is
-// load-bearing.
+// Retrieve executes the Plan through the Governor and paginates to completion,
+// honoring complete-or-fail (see shared rule): Complete only when the fetched
+// count reconciles against the authoritative total AND the total did not mutate
+// mid-walk; otherwise BestEffort with a reason. NewComplete PANICS on
+// count!=authoritative, so the guard below is load-bearing.
 func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.RecordSet, contract.Completeness, error) {
 	var st planSteps
 	if err := json.Unmarshal(p.Steps, &st); err != nil {
@@ -254,9 +224,9 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 }
 
 // searchResponse is the typed view over the RCSB Search API 200 body. Only the
-// stable, load-bearing fields are decoded: total_count and the identifier list.
-// query_id and per-hit score are intentionally NOT decoded — they vary run to run
-// and must never reach the RawRecord or the hash.
+// stable fields are decoded: total_count and the identifier list. query_id and
+// per-hit score are intentionally NOT decoded — they vary run to run (the Search
+// body is never the RawRecord; see shared rule).
 type searchResponse struct {
 	TotalCount int64 `json:"total_count"`
 	ResultSet  []struct {
@@ -266,9 +236,8 @@ type searchResponse struct {
 
 // searchPage performs one Search API POST under a Governor permit. It returns the
 // page's identifiers (in upstream-returned, already-sorted order) and the reported
-// total_count. A 204 (no content) is zero hits, not an error. A 429 is parsed for
-// Retry-After, reported as OutcomeThrottled, and retried with capped backoff. A
-// 5xx or transport error is reported as OutcomeFailed and returned as an error.
+// total_count. Outcome routing follows the shared rule; a 204 (no content) is the
+// search-specific downgrade: honest zero hits, not an error.
 func (c *Connector) searchPage(gov *contract.Governor, baseBody json.RawMessage, start, pageSize int64) ([]string, int64, error) {
 	// Re-stamp the paginate.start for this page while preserving the forced sort
 	// and filters captured at plan time.
@@ -336,9 +305,8 @@ func (c *Connector) searchPage(gov *contract.Governor, baseBody json.RawMessage,
 
 // getEntry fetches one /core/entry/{id} body under a Governor permit. It returns
 // the verbatim body bytes (the RawRecord payload), the HTTP status, and an error.
-// A 404 returns (nil, 404, nil) so the caller can skip the missing id and
-// downgrade. A 429 is reported throttled and retried; a 5xx/transport error is
-// reported failed and returned.
+// Outcome routing follows the shared rule; the entry-specific downgrade is a 404,
+// which returns (nil, 404, nil) so the caller skips the missing id and downgrades.
 func (c *Connector) getEntry(gov *contract.Governor, id string) ([]byte, int, error) {
 	url := c.data + "/rest/v1/core/entry/" + id
 
@@ -411,9 +379,7 @@ func readBody(resp *http.Response) ([]byte, int, time.Duration, error) {
 	return b, resp.StatusCode, ra, nil
 }
 
-// backoff sleeps before a throttle retry. It honors a parsed Retry-After when
-// present, otherwise uses capped exponential backoff. It is deliberately the only
-// time-dependent call in the connector and never influences the hash.
+// backoff: sleep before a throttle retry (honors Retry-After, else capped exponential); the only time-dependent call, and never influences the hash.
 func backoff(attempt int, retryAfter time.Duration) {
 	d := retryAfter
 	if d <= 0 {
@@ -425,13 +391,12 @@ func backoff(attempt int, retryAfter time.Duration) {
 	time.Sleep(d)
 }
 
-// Normalize maps the source-native RecordSet to NormalizedRecords. It is a PURE
-// function of rs.Records[*].Raw: it decodes each Raw with json.Decoder.UseNumber
-// (so the integer-vs-float distinction survives into canon), projects only STABLE
-// entry paths, sorts every emitted slice by a Raw-derived key, and stamps the
-// mandatory unit context. SourceNative carries the verbatim Raw (excluded from the
-// digest by canon). It never reads the clock, a Go map iteration order, or the
-// Search response.
+// Normalize maps the source-native RecordSet to NormalizedRecords as a pure
+// function of rs.Records[*].Raw (see shared rule). PDB specifics: it decodes each
+// Raw with json.Decoder.UseNumber (so the integer-vs-float distinction survives
+// into canon), projects only STABLE entry paths, sorts every emitted slice by a
+// Raw-derived key, and stamps the mandatory unit context. SourceNative carries the
+// verbatim Raw (excluded from the digest by canon).
 func (c *Connector) Normalize(rs contract.RecordSet) (contract.NormalizedRecords, error) {
 	out := make([]contract.NormalizedRecord, 0, len(rs.Records))
 	for _, rr := range rs.Records {
@@ -469,8 +434,7 @@ func (c *Connector) Normalize(rs contract.RecordSet) (contract.NormalizedRecords
 			SourceAccession: rr.SourceAccession,
 			Fields:          fields,
 			SourceNative:    rr.Raw,
-			// Measured quantities MUST carry units (records.go section 7.4) so a
-			// bare number is never ambiguous.
+			// Measured quantities MUST carry units so a bare number is never ambiguous.
 			Units: map[string]string{
 				"resolution":       "angstrom",
 				"molecular_weight": "kDa",
@@ -488,11 +452,10 @@ func (c *Connector) Normalize(rs contract.RecordSet) (contract.NormalizedRecords
 // FilterSemantics returns the precomputed, versioned, hashed semantics spec.
 func (c *Connector) FilterSemantics() contract.SemanticsSpec { return c.sem }
 
-// deterministicSourceVersion derives the RecordSet.SourceVersion as a PURE,
-// order-stable function of the Raw bodies: the maximum initial_release_date over
-// the records (lexicographic max of the ISO-8601 strings, which is also
-// chronological for this format). It reads no clock and no map order, so the
-// snapshot SourceVersion that Verify re-derives from the stored bytes is stable.
+// deterministicSourceVersion derives the RecordSet.SourceVersion as an order-
+// stable function of the Raw bodies: the maximum initial_release_date over the
+// records (lexicographic max of the ISO-8601 strings, which is also chronological
+// for this format), so Verify re-derives the same watermark from the stored bytes.
 // An empty record set yields "" (no records, no version).
 func deterministicSourceVersion(raws []contract.RawRecord) string {
 	var max string
@@ -614,11 +577,9 @@ func jsonNumberOrNil(n json.Number) any {
 // --- Search request body construction --------------------------------------
 
 // buildSearchBody constructs an RCSB Search API request body from the normalized
-// filters, with the FORCED deterministic sort and experimental content type baked
-// in. It is the determinism-critical function: RCSB's default sort is relevance
-// "score" (non-deterministic across runs); forcing sort_by rcsb_id asc is what
-// makes the pagination walk reproducible. An empty filter set yields the
-// match-all query (all experimental entries).
+// filters, with the forced deterministic sort (sort_by rcsb_id asc; see header)
+// and experimental content type baked in. An empty filter set yields the match-all
+// query (all experimental entries).
 func buildSearchBody(filters []contract.Filter, pageSize, start int64) (json.RawMessage, error) {
 	nodes, err := filtersToNodes(filters)
 	if err != nil {
@@ -654,8 +615,7 @@ func buildSearchBody(filters []contract.Filter, pageSize, start int64) (json.Raw
 		"return_type": "entry",
 		"request_options": map[string]any{
 			"results_content_type": []any{"experimental"},
-			// FORCED deterministic sort — the single most important line for
-			// reproducible pagination order.
+			// Forced deterministic sort (see header).
 			"sort": []any{
 				map[string]any{"sort_by": "rcsb_id", "direction": "asc"},
 			},
@@ -740,9 +700,8 @@ func coerceValue(typ, v string) any {
 // --- filter semantics ------------------------------------------------------
 
 // rule is one ORDERED filter-semantics rule mapping a normalized field to an RCSB
-// search attribute/operator. The slice order is load-bearing: the semantics Hash
-// is computed over json.Marshal of the ordered slice, NEVER a Go map (which would
-// leak iteration order into the hash).
+// search attribute/operator. The slice order is load-bearing for the semantics
+// Hash (taken over the ordered slice, never a Go map; see shared rule).
 type rule struct {
 	Field         string   `json:"field"`
 	Op            string   `json:"op"`             // normalized operator the caller uses
@@ -805,10 +764,10 @@ func defaultRules() []rule {
 	}
 }
 
-// buildSemantics builds the SemanticsSpec returned by FilterSemantics. The Hash is
-// canon.HashBytes over json.Marshal of the ORDERED rule slice — never a map.
-// BenchmarkVerified is false until a live BioRetrievalBench run confirms the
-// encoded semantics match the RCSB web UI (the network-gated follow-up).
+// buildSemantics builds the SemanticsSpec returned by FilterSemantics; its Hash is
+// taken over the ordered rule slice (see shared rule). BenchmarkVerified is false
+// until a live BioRetrievalBench run confirms the encoded semantics match the RCSB
+// web UI (the network-gated follow-up).
 func buildSemantics() contract.SemanticsSpec {
 	rules := defaultRules()
 	b, err := json.Marshal(rules)

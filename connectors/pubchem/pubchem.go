@@ -1,42 +1,18 @@
-// Package pubchem is the PubChem (PUG-REST) L2 connector for the "compounds"
-// domain. It is an offset-into-sorted-ID-list, per-entry-JSON-fetch archetype —
-// structurally the PDB connector (search -> ID list -> per-entry fetch) over the
-// single PUG-REST base at pubchem.ncbi.nlm.nih.gov/rest/pug. It implements the
-// frozen contract.Connector interface with an injected httpDoer seam so Retrieve
-// is hermetically testable with zero network.
+// Package pubchem is the PubChem (PUG-REST) connector for the "compounds" domain
+// over pubchem.ncbi.nlm.nih.gov/rest/pug; an offset-json clone of pdb (search ->
+// CID list -> per-entry JSON fetch).
 //
-// THE SINGLE NON-NEGOTIABLE CORRECTNESS RULE: the logical-record hash depends
-// ONLY on the content-addressed RecordSet — the verbatim per-CID
-// /compound/cid/{cid}/record/JSON body bytes (RawRecord.Raw) plus the
-// deterministic per-record accession (the CID, which also feeds LogicalID). It
-// NEVER depends on the volatile search/listkey envelope (ListKey, EntrezWebEnv,
-// EntrezQueryKey, EntrezURL, Size), the x-throttling-control header, wall-clock
-// time, or Go map order. The resolver round-trips the RAW RecordSet through the
-// content-addressed store and Verify reloads those exact bytes and re-runs
-// Normalize to re-derive the same hash.
+// Determinism/hash-purity contract: see engine/contract/doc.go (the shared rule).
 //
-// Determinism is engineered, not incidental. The decisive PubChem twists vs PDB:
-//
-//   - NO server-side sort. PubChem returns CIDs in RELEVANCE order, not sorted.
-//     Retrieve FORCES a numeric-ascending CID sort client-side after collecting
-//     the full listkey set — that forced sort is the reproducible-walk keystone
-//     (the analogue of PDB forcing sort_by rcsb_id asc).
-//   - The authoritative total is IdentifierList.Size, a BODY field on the
-//     listkey search response (like PDB's total_count, but never a header). It is
-//     tracked with a totalKnown flag: an absent/unparseable Size is UNKNOWN, not
-//     zero, so we never emit a false Complete(0,0).
-//   - NO per-record version and NO release endpoint. SourceVersion is a
-//     data-derived digest over the sorted CIDs + each Raw body digest (like PDB's
-//     deterministicSourceVersion), a pure order-stable function of the verbatim
-//     Raw set, attested by Verify.
-//   - Throttling is HTTP 503 with NO Retry-After (not 429). 503 maps to
-//     OutcomeThrottled + capped exponential backoff; it does NOT trip the breaker
-//     (a rate limit is not an outage). A genuine 5xx other than 503 is a hard
-//     failure.
-//
-// Rate limiting stays in the Governor (driven via AcquireWithOutcome), not in the
-// transport, so the fake doer in tests is purely a fixture oracle and the Governor
-// seam is exercised on every upstream call.
+// PubChem-specific deltas:
+//   - Sort is CLIENT-imposed: PUG-REST has no sort_by, so Retrieve forces a
+//     numeric-ascending CID sort over the listkey set.
+//   - Total: IdentifierList.Size, a BODY field (never a header); absent/unparseable
+//     Size is UNKNOWN (totalKnown=false), never 0, so we never falsely Complete(0,0).
+//   - Pagination: opaque Entrez-history listkey, paged via listkey_start/_count.
+//   - SourceVersion: data-derived (no release endpoint) — digest over sorted CIDs + Raw digests.
+//   - Throttling is HTTP 503 with NO Retry-After (not 429): throttled + capped
+//     backoff, no breaker trip; any other 5xx is a hard failure.
 package pubchem
 
 import (
@@ -55,12 +31,10 @@ import (
 	"github.com/pinakes/pinakes/engine/contract"
 )
 
-// sourceID is the connector id; it MUST match the Spec.ID, the resolver.Source
-// key, and the SourceID stamped on every RecordSet/Plan.
+// sourceID: connector id; MUST match Spec.ID, the resolver.Source key, and the SourceID on every RecordSet/Plan.
 const sourceID = "pubchem"
 
-// schemaVersion is the normalized domain schema these records conform to. A
-// change to the projected field set bumps it; it participates in the manifest.
+// schemaVersion: normalized domain schema; bump on projected-field-set change; participates in the manifest.
 const schemaVersion = "compounds/1.0.0"
 
 // maxPageSize clamps the listkey slice size (listkey_count). PUG-REST handles
@@ -68,8 +42,8 @@ const schemaVersion = "compounds/1.0.0"
 // absurd page.
 const maxPageSize int64 = 10000
 
-// Throttle/backoff budget. PubChem overload is HTTP 503 with NO Retry-After, so
-// backoff is always the capped exponential schedule; there is no header to honor.
+// Throttle backoff bounds: cap retries/sleep so a misbehaving upstream cannot hang Retrieve.
+// (PubChem 503 carries no Retry-After, so the schedule is always capped exponential.)
 const (
 	maxThrottleRetries = 6
 	baseBackoff        = 250 * time.Millisecond
@@ -81,10 +55,8 @@ const (
 // cannot loop forever. The walk also stops on Size reached or an empty page.
 const hardPageCap = 100000
 
-// httpDoer is the ONLY injected seam: production passes an *http.Client, tests
-// pass a fake that serves recorded fixtures keyed by method+URL and can
-// synthesize 404/503/500 responses. Rate limiting deliberately stays in the
-// Governor, not here.
+// httpDoer is the only injected transport seam (see shared rule); the test fake keys
+// fixtures by method+URL and synthesizes 404/503/500.
 type httpDoer interface {
 	Do(req *http.Request) (*http.Response, error)
 }
@@ -403,10 +375,9 @@ func (c *Connector) getRecord(gov *contract.Governor, cid int64) ([]byte, int, e
 	return body, status, nil
 }
 
-// get performs one GET under a Governor permit with the PubChem throttle policy:
-// a 200 is success; a 404 is reported success (a downgrade signal, not an outage);
-// a 503 is OutcomeThrottled + capped backoff (NO Retry-After to honor) and is
-// retried; any other 5xx is OutcomeFailed and returned as an error.
+// get performs one GET under a Governor permit. PubChem specifics: a 404 is reported
+// success (a downgrade/zero signal, not an outage); a 503 is OutcomeThrottled + retried
+// (not a breaker failure); any other 5xx is OutcomeFailed.
 func (c *Connector) get(gov *contract.Governor, u string) ([]byte, int, error) {
 	for attempt := 0; ; attempt++ {
 		report, err := gov.AcquireWithOutcome(sourceID, 1)
@@ -438,8 +409,7 @@ func (c *Connector) get(gov *contract.Governor, u string) ([]byte, int, error) {
 			report(contract.OutcomeSuccess, 0)
 			return nil, status, nil
 		case status == http.StatusServiceUnavailable:
-			// PubChem overload. 503 with NO Retry-After -> throttled + capped backoff;
-			// it is NOT a breaker failure (a rate limit is not an outage).
+			// PubChem overload: 503 with no Retry-After -> throttled + capped backoff.
 			report(contract.OutcomeThrottled, 0)
 			if attempt >= maxThrottleRetries {
 				return nil, status, fmt.Errorf("pubchem: GET %s: throttled (503) after %d retries", u, attempt)
@@ -456,8 +426,7 @@ func (c *Connector) get(gov *contract.Governor, u string) ([]byte, int, error) {
 	}
 }
 
-// readBody reads and closes resp, returning the body bytes and status. PubChem
-// carries no Retry-After (503 throttling is header-less), so none is parsed.
+// readBody reads and closes resp, returning the body bytes and status.
 func readBody(resp *http.Response) ([]byte, int, error) {
 	defer func() {
 		_, _ = io.Copy(io.Discard, resp.Body)
@@ -470,9 +439,8 @@ func readBody(resp *http.Response) ([]byte, int, error) {
 	return b, resp.StatusCode, nil
 }
 
-// backoff sleeps before a throttle retry using capped exponential backoff. There
-// is no Retry-After on a PubChem 503, so the schedule is purely time-based. It is
-// the only time-dependent call in the connector and never influences the hash.
+// backoff: sleep before a throttle retry (no Retry-After on a PubChem 503, so capped exponential);
+// the only time-dependent call, and never influences the hash.
 func backoff(attempt int) {
 	d := baseBackoff << attempt
 	if d > maxBackoff || d <= 0 {
@@ -543,8 +511,8 @@ func (c *Connector) Normalize(rs contract.RecordSet) (contract.NormalizedRecords
 			SourceAccession: rr.SourceAccession,
 			Fields:          fields,
 			SourceNative:    rr.Raw,
-			// Measured quantities MUST carry units (records.go 7.4) so a bare number
-			// is never ambiguous. Only emitted properties that carry a unit appear.
+			// Measured quantities MUST carry units so a bare number is never ambiguous.
+			// Only emitted properties that carry a unit appear.
 			Units: map[string]string{
 				"molecular_weight":               "g/mol",
 				"exact_mass":                     "g/mol",

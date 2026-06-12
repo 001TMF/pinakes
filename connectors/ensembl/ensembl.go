@@ -1,53 +1,21 @@
-// Package ensembl is the Ensembl (rest.ensembl.org) L2 connector. It implements
-// the frozen contract.Connector interface over the Ensembl REST API and is wired
-// into the resolver exactly like the PDB reference, with the same injected
-// httpDoer seam so Retrieve is hermetically testable with zero network.
+// Package ensembl is the Ensembl (rest.ensembl.org) connector implementing
+// contract.Connector over the Ensembl REST API. It is its own archetype: a
+// lookup-oriented (no /search endpoint) region-enumeration clone.
 //
-// Ensembl is its OWN archetype (see .planning/connector-fanout-plan.md §1.E). It
-// is lookup-oriented, not search-oriented: there is NO /search endpoint, NO
-// total_count body field, and NO count header. So the "search→list→per-entry"
-// shape is built on /overlap/region (genomic-region enumeration) and the
-// authoritative total is DERIVED in-connector — len(deduped + id-sorted overlap
-// array) for a region search, len(ids) for a get/resolve — never a number the
-// server hands us.
-//
-// THE SINGLE LOAD-BEARING DEVIATION FROM PDB: the per-record raw body is NOT
-// byte-stable. Ensembl is Perl/Catalyst with hash-key randomization, so the SAME
-// logical record comes back with DIFFERENT JSON key order on every request
-// (proven live: 3 identical GETs → 3 different sha256). PDB hashes verbatim
-// /core/entry bytes; here that would make the snapshot version churn every
-// request. So the Raw we store is CANONICALIZED — decoded (UseNumber, so the
-// integer-vs-float distinction survives) and re-serialized with recursively
-// sorted keys — BEFORE it is stored as RawRecord.Raw. That canonical form is what
-// the resolver content-addresses, hashes, and Verify re-derives. Two requests for
-// the same gene therefore collapse to ONE snapshot version and ONE logical hash.
-//
-// Everything else is the engineered-determinism discipline shared with PDB and
-// the hardened UniProt/ncbiprotein connectors:
-//
-//   - Plan FORCES the walk order: there is no upstream sort param and the overlap
-//     array order is stable-but-undocumented, so we impose our own sort by gene id
-//     ascending in Retrieve, and Plan enforces the hard 5 Mb /overlap/region
-//     window cap up front (never a silent truncation that would fake a Complete).
-//   - Retrieve reads the integer release from /info/data ONCE at the start and
-//     RE-CHECKS it at the end; a release change mid-walk → BestEffort. The release
-//     becomes RecordSet.SourceVersion (baked into the content-addressed snapshot,
-//     attested by Verify).
-//   - ids are de-duplicated (first-seen, preserving the forced sort) so a re-listed
-//     id is neither counted toward reconciliation nor fetched twice; an id absent
-//     from the lookup response is skipped → fetched < authoritative → BestEffort
-//     (never a false Complete).
-//   - Normalize is a PURE function of the canonicalized Raw: it decodes a TYPED
-//     struct over stable paths with json.Decoder.UseNumber, projects only those
-//     paths, and stamps the mandatory unit context. It is 1:1 record-count-
-//     preserving (checkedNormalize enforces); drops happen only in Retrieve.
-//   - FilterSemantics's Hash is canon.HashBytes over a json.Marshal of an ORDERED
-//     rule slice (never a Go map, which would leak iteration order).
-//
-// Rate limiting stays in the Governor (AcquireWithOutcome on every upstream call),
-// not in the transport, so the fake doer in tests is purely a fixture oracle and
-// the Governor seam is exercised on every call. 429 Retry-After is honored via the
-// Governor backoff path, never on the hash path.
+// Determinism/hash-purity contract: see engine/contract/doc.go (the shared rule).
+// Ensembl-specific deltas:
+//   - Total: no count body field or header; DERIVED as len(deduped, id-sorted
+//     /overlap/region array) for search, len(ids) for get.
+//   - Pagination: none; one /overlap/region call is the whole window (hard 5 Mb span
+//     cap, rejected at Plan, never truncated). Sort: client-imposed ascending gene
+//     id, since upstream has no sort param and the array order is undocumented.
+//   - SourceVersion: integer data release from /info/data (NOT /info/rest, which
+//     echoes the REST server version independently of the data release).
+//   - Canonicalized Raw (the load-bearing deviation): Ensembl is Perl/Catalyst with
+//     hash-key randomization, so a record returns different JSON key order per request
+//     (proven live: 3 identical GETs -> 3 sha256). Hashing the verbatim body would
+//     churn the snapshot, so the stored Raw is decoded (UseNumber, preserving
+//     integer-vs-float) and re-serialized with recursively sorted keys before storage.
 package ensembl
 
 import (
@@ -67,12 +35,10 @@ import (
 	"github.com/pinakes/pinakes/engine/contract"
 )
 
-// sourceID is the connector id; it MUST match the Spec.ID, the resolver.Source
-// key, and the SourceID stamped on every RecordSet/Plan.
+// sourceID: connector id; MUST match Spec.ID, the resolver.Source key, and the SourceID on every RecordSet/Plan.
 const sourceID = "ensembl"
 
-// schemaVersion is the normalized domain schema these records conform to. A
-// change to the projected field set bumps it; it participates in the manifest.
+// schemaVersion: normalized domain schema; bump on projected-field-set change; participates in the manifest.
 const schemaVersion = "genomics/1.0.0"
 
 // maxRegionSpan is the Ensembl /overlap/region hard window cap: a request whose
@@ -85,17 +51,14 @@ const maxRegionSpan int64 = 5_000_000
 // the spec does not declare one.
 const defaultBatchSize int64 = 1000
 
-// throttle/backoff budget — identical discipline to the PDB reference. The only
-// time-dependent calls in the connector; they never influence the hash.
+// Throttle backoff bounds: cap retries/sleep so a misbehaving upstream cannot hang Retrieve.
 const (
 	maxThrottleRetries = 6
 	baseBackoff        = 250 * time.Millisecond
 	maxBackoff         = 8 * time.Second
 )
 
-// httpDoer is the ONLY injected seam: production passes an *http.Client, tests
-// pass a fake that serves recorded fixtures keyed by method+URL and can synthesize
-// 404/429/500 responses. Rate limiting deliberately stays in the Governor.
+// httpDoer is the only injected transport seam (see shared rule); the test fake keys fixtures by method+URL and synthesizes 404/429/500.
 type httpDoer interface {
 	Do(req *http.Request) (*http.Response, error)
 }
@@ -139,8 +102,8 @@ func New(s connectors.Spec, doer httpDoer) (*Connector, error) {
 // planSteps is the connector-private, JSON-serialized plan carried opaquely in
 // contract.Plan.Steps. The engine never interprets it; only Retrieve does. It
 // snapshots the policy at plan time (BatchSize/Reconcile) so a stored plan
-// executes EXACTLY as planned, not against the connector's current fields
-// (review-hardening checklist §6.6: honor the plan, not live config).
+// executes EXACTLY as planned, against the snapshot — not the connector's current
+// live fields.
 type planSteps struct {
 	// Region search fields. Species + Region + Feature are populated for a
 	// `search`; empty for a `get`/`resolve`.
@@ -212,7 +175,7 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 	}
 
 	// 1. Authoritative source version: the integer release from /info/data, read
-	// ONCE at the start. This is the only version authority (review-hardening §6.5).
+	// ONCE at the start. This is the only version authority.
 	startRelease, err := c.fetchRelease(gov)
 	if err != nil {
 		return contract.RecordSet{}, contract.Completeness{}, err
@@ -260,7 +223,7 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 
 	// 4. Re-check the release at the END of the walk. A drift between the start and
 	// end reads means the source mutated mid-walk → BestEffort, never Complete
-	// (review-hardening §6.4: per-walk drift, not first-vs-last-of-a-paged-list).
+	// (per-walk drift, not first-vs-last-of-a-paged-list).
 	endRelease, err := c.fetchRelease(gov)
 	if err != nil {
 		return contract.RecordSet{}, contract.Completeness{}, err
@@ -276,7 +239,7 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 
 	fetched := int64(len(raws))
 	// Honor the PLAN-snapshotted reconcile policy (st.Reconcile), not the connector's
-	// current field, so a stored plan executes exactly as planned (review-hardening §6.6).
+	// current field, so a stored plan executes exactly as planned.
 	if st.Reconcile && startRelease == endRelease && fetched == authority {
 		return rs, contract.NewComplete(fetched, authority), nil
 	}
@@ -380,8 +343,7 @@ func (c *Connector) overlapIDs(gov *contract.Governor, species, region, feature 
 // lookupID fetches one GET /lookup/id/{id} body under a Governor permit. It
 // returns the VERBATIM body bytes (canonicalization is the caller's job, after the
 // HTTP plumbing), the HTTP status, and an error. A 404 returns (nil, 404, nil) so
-// the caller can skip the missing id and downgrade. A 429 is reported throttled
-// and retried; a 5xx/transport error is reported failed and returned.
+// the caller can skip the missing id and downgrade.
 func (c *Connector) lookupID(gov *contract.Governor, id string) ([]byte, int, error) {
 	u := c.rest + "/lookup/id/" + url.PathEscape(id) + "?content-type=application/json"
 
@@ -431,10 +393,9 @@ func (c *Connector) lookupID(gov *contract.Governor, id string) ([]byte, int, er
 	}
 }
 
-// getJSON performs one GET under a Governor permit, with the same 429-retry /
-// 5xx-fail discipline as lookupID. It is used for the body-only endpoints
-// (/info/data, /overlap/region) where a 404 has no special meaning. label is used
-// only for error context.
+// getJSON performs one GET under a Governor permit, used for the body-only
+// endpoints (/info/data, /overlap/region) where a 404 has no special meaning
+// (so it is treated as an unexpected status, not a skip). label is error context.
 func (c *Connector) getJSON(gov *contract.Governor, u, label string) ([]byte, int, error) {
 	for attempt := 0; ; attempt++ {
 		report, err := gov.AcquireWithOutcome(sourceID, 1)
@@ -498,9 +459,7 @@ func readBody(resp *http.Response) ([]byte, int, time.Duration, error) {
 	return b, resp.StatusCode, ra, nil
 }
 
-// backoff sleeps before a throttle retry. It honors a parsed Retry-After when
-// present, otherwise uses capped exponential backoff. It is deliberately the only
-// time-dependent call in the connector and never influences the hash.
+// backoff: sleep before a throttle retry (honors Retry-After, else capped exponential); the only time-dependent call, and never influences the hash.
 func backoff(attempt int, retryAfter time.Duration) {
 	d := retryAfter
 	if d <= 0 {
@@ -682,10 +641,10 @@ func (c *Connector) Normalize(rs contract.RecordSet) (contract.NormalizedRecords
 			Fields:          fields,
 			SourceNative:    rr.Raw,
 			// Coordinates are genome-assembly-bound; the assembly is MANDATORY for any
-			// coordinate-bearing record (records.go §7.4).
+			// coordinate-bearing record.
 			Assembly: g.AssemblyName,
 			// Measured/positional quantities MUST carry units so a bare number is
-			// never ambiguous (records.go §7.4).
+			// never ambiguous.
 			Units: map[string]string{
 				"start": "bp",
 				"end":   "bp",
@@ -716,7 +675,7 @@ func sourceVersion(release int64) string {
 // then deduping (rather than dedup-first) yields the forced, reproducible walk
 // order regardless of the upstream/caller-supplied order. A caller-supplied
 // duplicate on get/resolve is benign — collapsed silently here so it is neither
-// double-fetched nor double-counted (review-hardening §6.2).
+// double-fetched nor double-counted.
 func dedupSorted(ids []string) []string {
 	cp := append([]string(nil), ids...)
 	sort.Strings(cp)
