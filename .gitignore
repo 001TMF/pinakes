@@ -31,3 +31,6 @@ exports/
 
 # Local Claude settings (per-machine, not shared)
 .claude/settings.local.json
+
+# local demo build artifact
+/pinakes
