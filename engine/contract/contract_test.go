@@ -1,6 +1,30 @@
 package contract
 
-import "testing"
+import (
+	"errors"
+	"strings"
+	"testing"
+)
+
+// TestUnsatisfiableQuery asserts the caller-error classifier preserves both the
+// ErrUnsatisfiableQuery sentinel (so idl.Translate maps it to a 422) and the original
+// cause (so the actionable reason survives), and is nil-safe.
+func TestUnsatisfiableQuery(t *testing.T) {
+	if UnsatisfiableQuery(nil) != nil {
+		t.Fatal("UnsatisfiableQuery(nil) must return nil")
+	}
+	cause := errors.New("a region search requires a non-empty species filter")
+	got := UnsatisfiableQuery(cause)
+	if !errors.Is(got, ErrUnsatisfiableQuery) {
+		t.Fatal("wrapped error must satisfy errors.Is(ErrUnsatisfiableQuery)")
+	}
+	if !errors.Is(got, cause) {
+		t.Fatal("wrapped error must preserve the original cause for errors.Is")
+	}
+	if !strings.Contains(got.Error(), "species") {
+		t.Fatalf("message must carry the actionable reason, got %q", got.Error())
+	}
+}
 
 // reproManifest builds a baseline reproducible manifest (snapshot-served,
 // complete, single L3 source on a pinned snapshot) that the tests then perturb.

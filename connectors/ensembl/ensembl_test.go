@@ -236,6 +236,45 @@ func TestPlan_RegionSearchNoUpstreamCall(t *testing.T) {
 	}
 }
 
+// TestPlan_CallerErrorsAreUnsatisfiable asserts every caller-fixable region-search
+// rejection wraps contract.ErrUnsatisfiableQuery, so the surfaces render a 422
+// "fix your query" (idl.CodeUnsatisfiableQuery) rather than a 500. Without the wrap
+// these plain fmt.Errorf values fell through idl.Translate to CodeInternal — telling
+// an agent to retry a permanently-bad query.
+func TestPlan_CallerErrorsAreUnsatisfiable(t *testing.T) {
+	c := newConn(t, newFakeDoer())
+	cases := []struct {
+		name    string
+		filters []contract.Filter
+	}{
+		{"missing species", []contract.Filter{{Field: "region", Operator: "eq", Value: "13:1-1000"}}},
+		{"missing region", []contract.Filter{{Field: "species", Operator: "eq", Value: "human"}}},
+		{"unknown field", []contract.Filter{{Field: "nonsense", Operator: "eq", Value: "x"}}},
+		{"oversize region", []contract.Filter{
+			{Field: "species", Operator: "eq", Value: "human"},
+			{Field: "region", Operator: "eq", Value: "13:1-6000000"},
+		}},
+		{"bad feature enum", []contract.Filter{
+			{Field: "species", Operator: "eq", Value: "human"},
+			{Field: "region", Operator: "eq", Value: "13:1-1000"},
+			{Field: "feature", Operator: "eq", Value: "exon"},
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := c.Plan(contract.NormalizedQuery{
+				SourceID: "ensembl", Operation: "search", Filters: tc.filters,
+			})
+			if err == nil {
+				t.Fatalf("%s: expected a caller error", tc.name)
+			}
+			if !errors.Is(err, contract.ErrUnsatisfiableQuery) {
+				t.Fatalf("%s: err must wrap contract.ErrUnsatisfiableQuery (=> 422 UNSATISFIABLE_QUERY), got %v", tc.name, err)
+			}
+		})
+	}
+}
+
 func TestPlan_RejectsOversizeRegion(t *testing.T) {
 	c := newConn(t, newFakeDoer())
 	// 0..6,000,000 spans 6,000,001 bp > the 5 Mb /overlap/region cap.

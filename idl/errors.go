@@ -3,6 +3,7 @@ package idl
 import (
 	"errors"
 
+	"github.com/pinakes/pinakes/engine/contract"
 	"github.com/pinakes/pinakes/engine/resolver"
 )
 
@@ -41,6 +42,21 @@ const (
 	// does not permit (SemanticField.Operators), a value that does not parse to
 	// the field's Type, or a malformed predicate. Raised locally (PRD section 9.3).
 	CodeInvalidFilter Code = "INVALID_FILTER"
+)
+
+// Connector caller-refusal code. This is a fourth, narrow band between local
+// validation and engine refusal: a CALLER-fixable query a connector rejects DURING
+// planning/retrieval because it violates a source-specific rule the generic catalog
+// schema cannot express (so validate-vs-catalog passes, but the source still cannot
+// satisfy the query as posed). It is translated from contract.ErrUnsatisfiableQuery
+// and, like the local-validation band, maps to a 4xx — never a 500.
+const (
+	// CodeUnsatisfiableQuery <- contract.ErrUnsatisfiableQuery. A well-formed query a
+	// source cannot satisfy as posed (e.g. a missing required co-filter, an oversize
+	// region window). Caller-fixable; the message carries the source-specific reason.
+	// Maps to HTTP 422 (StatusFor) — the difference between an agent self-correcting
+	// and retrying a permanently-bad query forever.
+	CodeUnsatisfiableQuery Code = "UNSATISFIABLE_QUERY"
 )
 
 // Engine-refusal codes. Each is the translation target of exactly one resolver
@@ -228,6 +244,15 @@ func Translate(err error) Error {
 	var already Error
 	if errors.As(err, &already) {
 		return already
+	}
+
+	// A connector caller-refusal (contract.ErrUnsatisfiableQuery, wrapped with %w):
+	// the query is well-formed but unsatisfiable for this source. It is caller-fixable,
+	// so it gets a distinct caller code and is matched HERE — before the
+	// resolver-sentinel table — which keeps that table in exact lockstep with
+	// engine/resolver/errors.go (errors_test.go asserts len/contents equality).
+	if errors.Is(err, contract.ErrUnsatisfiableQuery) {
+		return Error{Code: CodeUnsatisfiableQuery, Message: err.Error(), Cause: err}
 	}
 
 	for _, t := range translations {

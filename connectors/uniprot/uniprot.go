@@ -177,7 +177,8 @@ func (c *Connector) Plan(q contract.NormalizedQuery) (contract.Plan, error) {
 	default: // "search" (any unknown verb is treated as a filter-driven search)
 		u, err := c.buildSearchURL(q.Filters)
 		if err != nil {
-			return contract.Plan{}, fmt.Errorf("uniprot: plan: %w", err)
+			// Caller-fixable filter problem (e.g. an `in` filter with only blank values). 422.
+			return contract.Plan{}, contract.UnsatisfiableQuery(fmt.Errorf("uniprot: plan: %w", err))
 		}
 		st.SearchURL = u
 	}

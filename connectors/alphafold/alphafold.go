@@ -178,7 +178,8 @@ func (c *Connector) Plan(q contract.NormalizedQuery) (contract.Plan, error) {
 	default: // "search" (any unknown verb is treated as a filter-driven search)
 		u, err := c.buildSearchURL(q.Filters, 0)
 		if err != nil {
-			return contract.Plan{}, fmt.Errorf("alphafold: plan: %w", err)
+			// Caller-fixable filter problem (e.g. an `in` filter with only blank values). 422.
+			return contract.Plan{}, contract.UnsatisfiableQuery(fmt.Errorf("alphafold: plan: %w", err))
 		}
 		st.SearchURL = u
 	}
@@ -511,9 +512,10 @@ func (c *Connector) getPrediction(gov *contract.Governor, id string) ([]byte, in
 			report(contract.OutcomeSuccess, 0)
 			return nil, status, nil
 		case status == http.StatusBadRequest:
-			// Bad-format accession: a caller error. Surface it LOUDLY (do not skip).
+			// Bad-format accession: a caller error. Surface it LOUDLY (do not skip) and
+			// classify it unsatisfiable so it renders 422 "fix your id", not 500.
 			report(contract.OutcomeFailed, 0)
-			return nil, status, fmt.Errorf("alphafold: get prediction %q: bad identifier format (400) — caller error, not a downgrade", id)
+			return nil, status, contract.UnsatisfiableQuery(fmt.Errorf("alphafold: get prediction %q: bad identifier format (400) — caller error, not a downgrade", id))
 		case status == http.StatusTooManyRequests:
 			report(contract.OutcomeThrottled, retryAfter)
 			if attempt >= maxThrottleRetries {

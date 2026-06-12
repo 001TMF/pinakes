@@ -173,7 +173,11 @@ func (c *Connector) Plan(q contract.NormalizedQuery) (contract.Plan, error) {
 	default: // "search" (and any unknown verb is treated as a filter-driven search)
 		sp, err := buildRegionSearch(q.Filters)
 		if err != nil {
-			return contract.Plan{}, fmt.Errorf("ensembl: plan: %w", err)
+			// Every buildRegionSearch error is a caller-fixable filter problem
+			// (missing/blank species or region, a non-region field, an oversize
+			// window). Classify it unsatisfiable so the surfaces render a 422 "fix
+			// your query" with the specific reason — not a 500 that reads as "retry".
+			return contract.Plan{}, contract.UnsatisfiableQuery(fmt.Errorf("ensembl: plan: %w", err))
 		}
 		st.Species, st.Region, st.Feature = sp.species, sp.region, sp.feature
 	}

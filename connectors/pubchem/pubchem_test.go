@@ -224,6 +224,18 @@ func TestPlan_UnknownFilterFieldRejected(t *testing.T) {
 	if err == nil {
 		t.Fatal("unknown filter field must be rejected, not silently dropped")
 	}
+	if !errors.Is(err, contract.ErrUnsatisfiableQuery) {
+		t.Fatalf("rejected search filter must wrap ErrUnsatisfiableQuery (=> 422), got %v", err)
+	}
+}
+
+func TestPlan_ZeroFilterSearchIsUnsatisfiable(t *testing.T) {
+	c := newConn(t, newFakeDoer())
+	// pubchem search requires exactly one filter; zero filters is caller-fixable.
+	_, err := c.Plan(contract.NormalizedQuery{SourceID: "pubchem", Operation: "search"})
+	if err == nil || !errors.Is(err, contract.ErrUnsatisfiableQuery) {
+		t.Fatalf("zero-filter search must wrap ErrUnsatisfiableQuery (=> 422), got %v", err)
+	}
 }
 
 func TestPlan_WrongOperatorRejected(t *testing.T) {

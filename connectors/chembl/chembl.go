@@ -173,7 +173,8 @@ func (c *Connector) Plan(q contract.NormalizedQuery) (contract.Plan, error) {
 	default: // "search" (any unknown verb is treated as a filter-driven search)
 		query, err := buildListQuery(q.Filters)
 		if err != nil {
-			return contract.Plan{}, fmt.Errorf("chembl: plan: %w", err)
+			// Caller-fixable filter problem (unknown field/operator/value). 422, not 500.
+			return contract.Plan{}, contract.UnsatisfiableQuery(fmt.Errorf("chembl: plan: %w", err))
 		}
 		st.ListQuery = query
 	}

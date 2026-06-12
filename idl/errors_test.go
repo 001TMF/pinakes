@@ -3,8 +3,10 @@ package idl
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
+	"github.com/pinakes/pinakes/engine/contract"
 	"github.com/pinakes/pinakes/engine/resolver"
 )
 
@@ -98,6 +100,31 @@ func TestTranslatePreservesWrappedSentinel(t *testing.T) {
 	}
 	if !errors.Is(e, resolver.ErrUnknownSource) {
 		t.Fatal("errors.Is(translated, ErrUnknownSource) is false — Unwrap chain broken")
+	}
+}
+
+// TestTranslateUnsatisfiableQuery asserts a connector caller-refusal
+// (contract.ErrUnsatisfiableQuery, wrapped with %w the way a connector does) maps to
+// the distinct caller code CodeUnsatisfiableQuery — NOT CodeInternal — and that
+// errors.Is survives translation. This is the fix for caller-fixable queries that
+// previously rendered as a 500 and invited infinite retries.
+func TestTranslateUnsatisfiableQuery(t *testing.T) {
+	wrapped := fmt.Errorf("ensembl: plan: %w (%w)",
+		errors.New("a region search requires a non-empty species (eq) filter"),
+		contract.ErrUnsatisfiableQuery)
+	e := Translate(wrapped)
+	if e.Code != CodeUnsatisfiableQuery {
+		t.Fatalf("Translate(unsatisfiable) = %q, want %q", e.Code, CodeUnsatisfiableQuery)
+	}
+	if e.Code == CodeInternal {
+		t.Fatal("unsatisfiable query must not fall through to CodeInternal (would render as a 500)")
+	}
+	if !errors.Is(e, contract.ErrUnsatisfiableQuery) {
+		t.Fatal("errors.Is(translated, ErrUnsatisfiableQuery) is false — Unwrap chain broken")
+	}
+	// The actionable, source-specific reason must survive into the surfaced message.
+	if e.Message == "" || !strings.Contains(e.Message, "species") {
+		t.Fatalf("translated message lost the specific reason: %q", e.Message)
 	}
 }
 

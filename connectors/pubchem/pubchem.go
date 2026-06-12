@@ -155,7 +155,8 @@ func (c *Connector) Plan(q contract.NormalizedQuery) (contract.Plan, error) {
 	default: // "search" (any unknown verb is treated as a filter-driven search)
 		path, err := buildSearchPath(q.Filters)
 		if err != nil {
-			return contract.Plan{}, fmt.Errorf("pubchem: plan: %w", err)
+			// Caller-fixable: search requires exactly one non-empty filter. 422, not 500.
+			return contract.Plan{}, contract.UnsatisfiableQuery(fmt.Errorf("pubchem: plan: %w", err))
 		}
 		st.SearchPath = path
 	}
@@ -205,7 +206,8 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 		var derr error
 		cids, derr = parseAndDedupGetIDs(st.IDs)
 		if derr != nil {
-			return contract.RecordSet{}, contract.Completeness{}, derr
+			// Caller-fixable: a get/resolve id that is not a numeric pubchem_cid. 422.
+			return contract.RecordSet{}, contract.Completeness{}, contract.UnsatisfiableQuery(fmt.Errorf("pubchem: retrieve: %w", derr))
 		}
 		n := int64(len(cids))
 		startSize, endSize = n, n

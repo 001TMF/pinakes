@@ -160,6 +160,49 @@ func TestSearchUnknownSource(t *testing.T) {
 	}
 }
 
+// TestSearchNegativeLimit asserts a negative limit is refused locally as
+// INVALID_FILTER (a caller mistake), before any engine call — shared core guard so
+// all three surfaces inherit it.
+func TestSearchNegativeLimit(t *testing.T) {
+	h := newHandler(t)
+	resp, err := h.Search(context.Background(), &idl.SearchRequest{SourceID: "mock", Limit: -1})
+	if err != nil {
+		t.Fatalf("Search returned a transport error: %v", err)
+	}
+	if resp.Error == nil || resp.Error.Code != idl.CodeInvalidFilter {
+		t.Fatalf("Search(limit=-1) error = %+v, want code %s", resp.Error, idl.CodeInvalidFilter)
+	}
+}
+
+// TestGetEmptyIDElement asserts a blank id element (distinct from an empty list) is
+// refused locally as INVALID_FILTER, so a caller typo never becomes an opaque
+// downstream miss.
+func TestGetEmptyIDElement(t *testing.T) {
+	h := newHandler(t)
+	resp, err := h.Get(context.Background(), &idl.GetRequest{SourceID: "mock", IDs: []string{"A1", "  "}})
+	if err != nil {
+		t.Fatalf("Get returned a transport error: %v", err)
+	}
+	if resp.Error == nil || resp.Error.Code != idl.CodeInvalidFilter {
+		t.Fatalf("Get(blank id) error = %+v, want code %s", resp.Error, idl.CodeInvalidFilter)
+	}
+}
+
+// TestResolveEmptyIDElement asserts the same element-emptiness guard applies on the
+// resolve verb (parity).
+func TestResolveEmptyIDElement(t *testing.T) {
+	h := newHandler(t)
+	resp, err := h.Resolve(context.Background(), &idl.ResolveRequest{
+		SourceID: "mock", IDs: []string{""}, ResolveTo: "mock",
+	})
+	if err != nil {
+		t.Fatalf("Resolve returned a transport error: %v", err)
+	}
+	if resp.Error == nil || resp.Error.Code != idl.CodeInvalidFilter {
+		t.Fatalf("Resolve(empty id) error = %+v, want code %s", resp.Error, idl.CodeInvalidFilter)
+	}
+}
+
 // TestGetHappy asserts the id-driven get path returns records + a manifest.
 func TestGetHappy(t *testing.T) {
 	h := newHandler(t)
@@ -349,6 +392,7 @@ func TestStatusFor(t *testing.T) {
 		{idl.CodeBadEnum, http.StatusBadRequest},
 		{idl.CodeUnknownField, http.StatusBadRequest},
 		{idl.CodeInvalidFilter, http.StatusBadRequest},
+		{idl.CodeUnsatisfiableQuery, http.StatusUnprocessableEntity},
 		{idl.CodeUnknownSource, http.StatusNotFound},
 		{idl.CodeSnapshotNotFound, http.StatusNotFound},
 		{idl.CodeNotReproducible, http.StatusUnprocessableEntity},

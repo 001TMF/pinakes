@@ -212,6 +212,9 @@ func TestPlan_SearchWithoutTaxonRejected(t *testing.T) {
 	if err == nil {
 		t.Fatal("a search with no organism_taxon_id must be rejected (the taxon path is required)")
 	}
+	if !errors.Is(err, contract.ErrUnsatisfiableQuery) {
+		t.Fatalf("missing-taxon search must wrap ErrUnsatisfiableQuery (=> 422 UNSATISFIABLE_QUERY), got %v", err)
+	}
 }
 
 func TestPlan_GetUsesIDsNoListURL(t *testing.T) {
