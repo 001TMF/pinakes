@@ -1,0 +1,68 @@
+# surface/provider/specs/ncbi-datasets.yaml — the declarative part of the NCBI
+# Datasets v2 GENE connector. Deserializes into connectors.Spec and MUST pass
+# Spec.Validate(). The typed plugin (connectors/ncbidatasets/ncbidatasets.go)
+# implements contract.Connector for the part that is genuinely code: query
+# planning, the next_page_token cursor walk, count reconciliation, normalization,
+# and the encoded web-UI filter semantics. This is a CURSOR (opaque page_token)
+# archetype whose authoritative total (total_count) and continuation token
+# (next_page_token) are BODY fields, and whose gene dataset_report exposes no sort
+# knob — so the imposed TOTAL order over the NCBI GeneID is applied client-side
+# (numeric ascending) before emit (see the plugin header). Scope: non-pathogen
+# GENE metadata (the /gene endpoints), NOT the virus/pathogen genome endpoints
+# (that is the separate ncbi-virus connector).
+id: ncbi-datasets
+domain: genes
+maturity: L2
+endpoints:
+  # Validate requires every endpoint URL to be https:// (SSRF/egress allowlist;
+  # spec.go). One REST host serves both the taxon-search and the per-GeneID paths:
+  #   GET /gene/taxon/{taxon}/dataset_report?page_size=...&page_token=...&gene_type=...
+  #       -> {"reports":[{"gene":{"gene_id":"2629",...}}],
+  #           "total_count": N, "next_page_token": "..."}
+  #   GET /gene/id/{gene_id}/dataset_report -> {"reports":[{"gene":{...}}],"total_count":1}
+  rest: https://api.ncbi.nlm.nih.gov/datasets/v2
+auth: none           # no API key required. An NCBI API key only RAISES the rate
+                     # limit; the engine does not require/store keys, so auth is
+                     # "none" and the Governor enforces a conservative keyless rps.
+upstream_limit:
+  # NCBI's keyless guidance is ~3 requests/second (an API key raises it to ~10);
+  # these keyless-conservative values satisfy Validate (burst >= rps). on_429 must be
+  # backoff/queue/fail — the plugin maps HTTP 429 -> OutcomeThrottled + capped backoff
+  # (honoring Retry-After if present); it does NOT trip the breaker.
+  rps: 3
+  burst: 6
+  on_429: backoff
+identifiers:
+  - ncbi_gene        # the per-gene NCBI GeneID, an integer (e.g. 2629)
+license:
+  # NCBI/NLM data are produced by the US National Library of Medicine (an agency of
+  # the US Government) and are in the public domain (no copyright, no required
+  # attribution). CC0-1.0 is the engine-correct public-domain mapping (matches
+  # clinicaltrials/openfda/pubchem/pdb): spec.Validate's requiresAttribution does NOT
+  # fire. copyleft:false + redistribute:true => HostServe => materializable, so an L2
+  # pinned snapshot is byte-reproducible.
+  spdx: CC0-1.0
+  redistribute: true
+  snapshot: true
+  copyleft: false
+pagination:
+  # The /gene dataset_report endpoints page by an OPAQUE page_token cursor: the first
+  # page sends no token, each response carries next_page_token, and the walk continues
+  # until it is empty/absent. reconcile_count:true — total_count (a body field) is the
+  # authoritative total the connector reconciles against for complete-or-fail. The
+  # page_token is transient: it is NEVER stored in a RawRecord and NEVER enters the
+  # hash. page_size is the API cap (1000).
+  style: cursor
+  reconcile_count: true
+  page_size: 1000
+outputs:
+  - json
+manifest:
+  # The NCBI gene dataset_report has no single per-query release watermark in the
+  # report body, so the connector stamps RecordSet.SourceVersion as a data-derived
+  # digest over the canonicalized record bytes (the resolver bakes it into the
+  # content-addressed snapshot, so Verify re-derives it from the stored bytes — it is
+  # ATTESTED).
+  source_version_field: data_digest
+  hash: sha256
+plugin: connectors/ncbidatasets/ncbidatasets.go

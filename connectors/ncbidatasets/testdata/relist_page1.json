@@ -1,0 +1,8 @@
+{
+  "total_count": 3,
+  "next_page_token": "RELIST_TOKEN2",
+  "reports": [
+    {"gene": {"gene_id": "100", "symbol": "ADA", "description": "adenosine deaminase", "tax_id": 9606, "taxname": "Homo sapiens", "type": "PROTEIN_CODING", "chromosomes": ["20"], "transcript_count": 5, "protein_count": 4}},
+    {"gene": {"gene_id": "9", "symbol": "NAT1", "description": "N-acetyltransferase 1", "tax_id": 9606, "taxname": "Homo sapiens", "type": "PROTEIN_CODING", "chromosomes": ["8"], "transcript_count": 4, "protein_count": 3}}
+  ]
+}

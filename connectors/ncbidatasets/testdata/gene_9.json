@@ -1,0 +1,6 @@
+{
+  "total_count": 1,
+  "reports": [
+    {"gene": {"gene_id": "9", "symbol": "NAT1", "description": "N-acetyltransferase 1", "tax_id": 9606, "taxname": "Homo sapiens", "type": "PROTEIN_CODING", "chromosomes": ["8"], "synonyms": ["AAC1", "MNAT", "NATI"], "transcript_count": 4, "protein_count": 3, "nomenclature_authority": {"nomenclature_authority": "HGNC", "authority_id": "HGNC:7645"}, "ensembl_gene_ids": ["ENSG00000171428"], "swiss_prot_accessions": ["P18440"]}, "query": ["9"]}
+  ]
+}
