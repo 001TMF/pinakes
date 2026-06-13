@@ -2,25 +2,22 @@ package contract
 
 import "time"
 
-// Governor is the upstream rate Governor — Pinakes's #1 moat (PRD sections 8.1,
-// 9.5; DECISIONS F7). It caps the aggregate call rate to each upstream source
-// with per-tenant weighted-fair-queuing and a reserved slice for paid tiers, so
-// a free user crawling NCBI cannot stall paying customers. On 429/outage it
-// queues or serves cache stamped cache(stale) — never silently as fresh.
+// Governor is the upstream-rate seam — Pinakes's #1 moat (DECISIONS F7). It caps
+// the aggregate call rate to each upstream source with per-tenant weighted-fair-
+// queuing and a reserved slice for paid tiers, so a free user crawling NCBI cannot
+// stall paying customers; on 429/outage it queues or serves cache stamped
+// cache(stale), never silently as fresh.
 //
-// This is a MINIMAL PLACEHOLDER so the Connector interface compiles and freezes
-// now (it is passed to Retrieve). The full implementation — static budgets plus
-// adaptive 429/Retry-After mode plus per-tenant fair-queuing — is authored in
-// Stage 0B (DECISIONS F7; BUILD_ROADMAP Stage 0). The placeholder fixes only the
-// shape the contract depends on: connectors acquire upstream call permits
-// through it. Stage 0B may ADD methods/fields; the existing shape is frozen.
+// This type is the CONTRACT SEAM connectors depend on (it is passed to Retrieve).
+// The real adaptive implementation lives in engine/governor and is installed
+// through this seam by governor.Bind (→ NewReportingGovernor); the split keeps
+// connectors depending only on contract, never on the governor implementation.
 //
-// Stage 0B ADDITION (additive, the existing shape unchanged): an outcome-report
-// path. The original Acquire returns only an error and so cannot carry the call's
-// outcome back to the Governor — which means a connector using only that method
-// can never drive the adaptive 429 backoff or trip the circuit breaker. The added
-// AcquireWithOutcome returns a ReportFunc the connector calls with the real
-// outcome, making this seam feedback-complete without breaking any existing call.
+// Two acquire paths, both LIVE: AcquireWithOutcome is the feedback-complete path
+// every connector uses — it returns a ReportFunc the connector calls with the real
+// upstream outcome, driving the adaptive 429 backoff and the circuit breaker. The
+// simpler Acquire (error-only) is the test/fallback path; on a reporting Governor
+// it auto-reports success. The struct shape is frozen (CONTRACTS.md A.2).
 type Governor struct {
 	// TenantID identifies the tenant whose weighted-fair share applies. The
 	// engine sets it; connectors only read it.
@@ -32,17 +29,17 @@ type Governor struct {
 	// tests) grants permits immediately.
 	acquire func(sourceID string, weight int) error
 
-	// acquireReporting is the Stage-0B richer hook (ADDITIVE): it blocks for a
-	// permit and returns a ReportFunc the connector calls once with the real
-	// upstream outcome, so adaptive backoff and the breaker engage through this
-	// seam. The engine installs it via NewReportingGovernor; nil for a Governor
-	// built with the original NewGovernor (which keeps its simple behavior).
+	// acquireReporting is the outcome-report hook the production engine installs
+	// (governor.Bind → NewReportingGovernor). It blocks for a permit and returns a
+	// ReportFunc the connector calls once with the real upstream outcome, so
+	// adaptive backoff and the breaker engage through this seam. nil for the simple
+	// test/mock Governor built with NewGovernor.
 	acquireReporting func(sourceID string, weight int) (ReportFunc, error)
 }
 
 // Outcome is the result of an upstream call made under a Governor permit, fed
-// back so the Governor can adapt its per-source rate and circuit breaker (Stage
-// 0B addition). The zero value is OutcomeSuccess.
+// back so the Governor can adapt its per-source rate and circuit breaker. The
+// zero value is OutcomeSuccess.
 type Outcome int
 
 const (
@@ -63,18 +60,19 @@ const (
 // defer.
 type ReportFunc func(outcome Outcome, retryAfter time.Duration)
 
-// NewGovernor constructs a Governor for tenant with the given permit-acquisition
-// hook. The engine (Stage 0B) calls this; connectors never do. A nil acquire
-// makes every Acquire succeed immediately, which is what unit tests want.
+// NewGovernor constructs a simple (error-only) Governor for tenant. Tests and the
+// mock provider call this; production binds the real adaptive impl via
+// NewReportingGovernor instead. A nil acquire makes every Acquire succeed
+// immediately, which is what unit tests want.
 func NewGovernor(tenantID string, acquire func(sourceID string, weight int) error) *Governor {
 	return &Governor{TenantID: tenantID, acquire: acquire}
 }
 
 // NewReportingGovernor constructs a Governor whose permits carry an outcome-report
-// path (Stage 0B addition). The engine (governor.Bind) installs the hook; connectors
-// never call this. It is ADDITIVE to NewGovernor: a Governor built this way still
-// satisfies the simple Acquire (which auto-reports success), and additionally
-// supports AcquireWithOutcome for connectors that need adaptive feedback.
+// path. This is the PRODUCTION constructor: engine/governor.Bind installs the real
+// adaptive impl through it. A Governor built this way satisfies the simple Acquire
+// (which auto-reports success) and the feedback-complete AcquireWithOutcome that
+// every connector uses.
 func NewReportingGovernor(tenantID string, acquireReporting func(sourceID string, weight int) (ReportFunc, error)) *Governor {
 	return &Governor{TenantID: tenantID, acquireReporting: acquireReporting}
 }

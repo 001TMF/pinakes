@@ -25,16 +25,16 @@
 //
 // # Composition with the frozen contract (no edits to engine/contract)
 //
-// The frozen contract.Governor (engine/contract/governor.go) is a deliberately
-// minimal placeholder: a TenantID plus an unexported permit-acquisition hook
-// installed via contract.NewGovernor(tenantID, acquire). Connectors only ever
-// call (*contract.Governor).Acquire(sourceID, weight); they cannot fabricate a
-// Governor that bypasses the budget.
+// The frozen contract.Governor (engine/contract/governor.go) is the seam connectors
+// depend on: a TenantID plus unexported permit-acquisition hooks. Connectors call
+// (*contract.Governor).AcquireWithOutcome (the feedback-complete path) or the simple
+// Acquire; they cannot fabricate a Governor that bypasses the budget.
 //
 // This package does NOT modify that frozen seam. The real Governor lives here as
-// a distinct type, and (*Governor).Bind(tenantID, class) ADAPTS it to the
-// contract by producing a *contract.Governor whose acquire closure routes into
-// this Governor's per-source, per-tenant machinery. That is the compose/adapt
+// a distinct type, and (*Governor).Bind(tenant, tier, priority) ADAPTS it to the
+// contract by producing a *contract.Governor (via contract.NewReportingGovernor)
+// whose reporting closure routes into this Governor's per-source, per-tenant
+// machinery and feeds the adaptive controller + breaker. That is the compose/adapt
 // pattern the freeze policy mandates: build AGAINST the contract, extend it from
 // the outside, never edit it (CONTRACTS.md A.2).
 //
