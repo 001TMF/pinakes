@@ -41,6 +41,11 @@ func validKey(k string) bool { return keyRe.MatchString(k) }
 // same set. Each method takes an *OpStats (may be nil) and increments it by the
 // number of underlying store operations it performed, because object stores bill
 // per operation and the store surfaces that cost (PRD section 7.6).
+//
+// Single production impl today (FSBackend) plus memBackend in tests. The interface
+// is kept deliberately — not premature — because the second impl is concretely
+// planned (the R2/S3 backend at Stage 4) and the op-billing seam is its whole point
+// (issue #13).
 type Backend interface {
 	// Put stores content under key, which MUST be the lowercase-hex SHA-256 of
 	// content. Because the key IS the content hash, Put is idempotent: storing

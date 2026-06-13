@@ -7,6 +7,10 @@ import "time"
 // test suite) while production uses the real wall clock. Every time-dependent
 // component (token bucket, adaptive controller, circuit breaker, dispatcher
 // timers) reads time and waits through this one interface.
+//
+// Single production impl (realClock/realTimer) + the virtual test impls: this seam
+// is kept deliberately — it is the only way to test the time-dependent rate logic
+// deterministically, which is its whole justification (issue #13).
 type clock interface {
 	// Now returns the current time.
 	Now() time.Time

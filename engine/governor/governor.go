@@ -169,7 +169,7 @@ func (g *Governor) Acquire(ctx context.Context, sourceID string, weight int, opt
 // only ever see the *contract.Governor; they cannot bypass the budget
 // (CONTRACTS.md A.2; doc.go "Composition").
 //
-// The returned seam is FEEDBACK-COMPLETE: it installs the Stage-0B reporting hook
+// The returned seam is FEEDBACK-COMPLETE: it installs the reporting hook
 // (contract.NewReportingGovernor), so a connector that calls
 // AcquireWithOutcome(sourceID, weight) gets back a ReportFunc and, by reporting
 // the real outcome, drives the adaptive 429 backoff and the circuit breaker
