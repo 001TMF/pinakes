@@ -396,6 +396,17 @@ func (r *Resolver) assembleManifest(src Source, res resolved) *contract.Manifest
 		FilterLogicHash:       src.Connector.FilterSemantics().Hash,
 		SerializerCodec:       contract.DefaultSerializerCodec(canon.SerializerVersion),
 		Query:                 res.queryOut,
+		// SINGLE-SOURCE INVARIANT — keep in LOCKSTEP with Verify. The resolver serves
+		// exactly one source per query today, so this is always a one-element slice.
+		// If a future multi-source join makes assembleManifest emit MORE than one
+		// SourceProvenance, the multi-source path in Verify MUST be implemented in the
+		// SAME change: Verify currently refuses any >1-source manifest with
+		// ErrMultiSourceUnsupported (verify.go, refusal step 4) precisely so a
+		// multi-source manifest can never be produced here and then silently "verify"
+		// against only its first source. Multi-source verification needs per-source
+		// FilterLogicHash/spec/schema checks and multi-snapshot re-derivation; do not
+		// emit a multi-source manifest until that exists (and do not remove the
+		// verify.go refusal before it does).
 		Sources: []contract.SourceProvenance{{
 			SourceID:        src.ID,
 			Maturity:        src.Maturity,
