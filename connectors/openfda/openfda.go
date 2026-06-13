@@ -224,9 +224,28 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 		startTotal, endTotal int64
 		startKnown, endKnown bool
 		usedSearchAfter      bool
-		unstable             bool // a record id re-appeared across pages -> unstable enumeration
-		notEnumerable        bool // total > offset window and search_after not available
+		unstable             bool  // a record id re-appeared across pages -> unstable enumeration
+		notEnumerable        bool  // total > offset window and search_after not available
+		totalMutated         bool  // ANY page after page 0 diverged from page 0's total (A->B->A still caught)
+		mutatedTo            int64 // the FIRST divergent total observed (for the reason; -1 == an unknown total)
 	)
+	// trackTotal latches a whole-walk divergence as it is OBSERVED on any page after
+	// page 0, so an A->B->A mutation (an interior page reports a different total, then a
+	// later page reverts to page 0's) is still caught — comparing only page 0 against
+	// the final page (the old bookend check) would miss it. An UNKNOWN total on a later
+	// page is also a divergence.
+	trackTotal := func(p pageResult) {
+		if !p.totalKnown || !startKnown || p.total != startTotal {
+			if !totalMutated {
+				totalMutated = true
+				if p.totalKnown {
+					mutatedTo = p.total
+				} else {
+					mutatedTo = -1 // a later page dropped the total entirely
+				}
+			}
+		}
+	}
 
 	// Walk the offset window first (skip/limit). The first page also carries the
 	// authoritative meta.results.total (start) and the search_after cursor.
@@ -257,17 +276,25 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 		if len(page.records) == 0 {
 			// An empty page terminates the offset walk. On a SUBSEQUENT (past-the-end)
 			// page its echoed meta/total and any cursor are not a usable continuation,
-			// so neither the end-total nor the cursor is taken from it — both stay at
-			// the last record-bearing page's values.
+			// so neither the end-total, the cursor, NOR the total-mutation tracker is
+			// taken from it — all stay at the last record-bearing page's values.
 			break
+		}
+		if skip != 0 {
+			// Latch a whole-walk divergence as it is observed on a record-bearing page
+			// (A->B->A caught). A trailing empty page is excluded above so its echoed
+			// total cannot spuriously trip the mutation latch.
+			trackTotal(page)
 		}
 		endTotal, endKnown = page.total, page.totalKnown
 		cursor = page.nextCursor // only a record-bearing page yields a usable cursor
 		appendRecords(&raws, seen, page.records, &unstable)
-		// Stop the offset walk once we have the whole reported total.
-		if page.totalKnown && int64(len(raws)) >= page.total {
-			break
-		}
+		// We deliberately do NOT stop early at len(raws) >= total: the offset window is
+		// DRAINED to exhaustion (an empty page, or the skip>maxSkip cap). An under-
+		// reported total that a later record-bearing page exceeds — or an A->B->A total
+		// mutation on a page past the reported total — would be missed by a len>=total
+		// early stop and falsely Complete; draining surfaces the extra record as
+		// fetched != total -> BestEffort and runs trackTotal over every page.
 	}
 
 	// Deep pagination: if the offset window could not reach the whole set
@@ -297,15 +324,23 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 					notEnumerable = true
 					break
 				}
+				// Latch a whole-walk divergence on every deep page too (A->B->A caught).
+				trackTotal(page)
 				endTotal, endKnown = page.total, page.totalKnown
 				cursor = page.nextCursor
 				appendRecords(&raws, seen, page.records, &unstable)
-				if page.totalKnown && int64(len(raws)) >= page.total {
-					break
-				}
+				// Drain the cursor to exhaustion rather than stopping early at
+				// len(raws) >= total: a lingering search_after cursor past the reported
+				// total could reveal an under-reported total or a late total mutation;
+				// stopping early on the count alone would let either go unobserved and
+				// falsely Complete. We stop only when the cursor is exhausted (an empty
+				// page above, or no further cursor below) or the hard page cap trips.
 				if cursor == "" {
-					// Cursor dried up before reaching total -> cannot enumerate further.
-					notEnumerable = true
+					// Cursor exhausted: the deep walk is done. If we are still short of the
+					// total, the set could not be enumerated to completion.
+					if endKnown && int64(len(raws)) < endTotal {
+						notEnumerable = true
+					}
 					break
 				}
 			}
@@ -326,6 +361,10 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 		authoritative, totalKnown = getTotal, true
 		startTotal, endTotal = getTotal, getTotal
 		startKnown, endKnown = true, true
+		// For get/resolve the authoritative total is len(ids), NOT the server's
+		// echoed total for the id:(...) query — so a server total that differs from
+		// len(ids) (e.g. some ids missing) is NOT a mutation. Clear the latch.
+		totalMutated = false
 	} else {
 		authoritative, totalKnown = startTotal, startKnown
 	}
@@ -339,7 +378,9 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 	}
 
 	fetched := int64(len(raws))
-	stableTotal := startKnown && endKnown && startTotal == endTotal
+	// Total stability is tracked across the WHOLE walk (totalMutated), not by comparing
+	// page 0 to the final page — so an A->B->A revert on a later page is still unstable.
+	stableTotal := startKnown && !totalMutated
 
 	switch {
 	case c.reconcile && totalKnown && !unstable && !notEnumerable && stableTotal && fetched == authoritative:
@@ -352,7 +393,11 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 	case unstable:
 		return rs, contract.NewBestEffort(fetched, fmt.Sprintf("openfda: unstable enumeration (a record id re-listed across pages); fetched %d — count not reconciled", fetched)), nil
 	case !stableTotal:
-		return rs, contract.NewBestEffort(fetched, fmt.Sprintf("openfda: meta.results.total mutated mid-walk (%d->%d); fetched %d — count not reconciled", startTotal, endTotal, fetched)), nil
+		to := strconv.FormatInt(mutatedTo, 10)
+		if mutatedTo < 0 {
+			to = "UNKNOWN"
+		}
+		return rs, contract.NewBestEffort(fetched, fmt.Sprintf("openfda: meta.results.total mutated mid-walk (%d->%s); fetched %d — count not reconciled", startTotal, to, fetched)), nil
 	case notEnumerable:
 		var reason string
 		switch {

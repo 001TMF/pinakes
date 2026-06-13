@@ -480,6 +480,97 @@ func TestRetrieve_TotalMutationDowngrades(t *testing.T) {
 	}
 }
 
+func TestRetrieve_TotalMutationABARevertDowngrades(t *testing.T) {
+	// A->B->A: page 0 reports total 3, an INTERIOR page reports 4, then a later page
+	// REVERTS to 3. fetched (3) == page-0 total (3) and the LAST record-bearing page's
+	// total (3) == page-0 total, so the old BOOKEND-ONLY stability check
+	// (startTotal == endTotal) would see "stable" and FALSELY emit Complete(3,3). The
+	// whole-walk totalMutated latch catches the interior divergence -> BestEffort.
+	const (
+		id1 = "aaaa1111-0000-0000-0000-000000000001"
+		id2 = "bbbb2222-0000-0000-0000-000000000002"
+		id3 = "cccc3333-0000-0000-0000-000000000003"
+	)
+	body := func(total int64, id string) []byte {
+		return mustJSON(map[string]any{
+			"meta":    map[string]any{"results": map[string]any{"total": total}},
+			"results": []any{map[string]any{"id": id, "openfda": map[string]any{"brand_name": []any{"Aspirin"}}}},
+		})
+	}
+	f := newFakeDoer()
+	f.set("GET", searchURL(brandExpr, 0, 1), 200, body(3, id1)) // page 0: total 3 (A)
+	f.set("GET", searchURL(brandExpr, 1, 1), 200, body(4, id2)) // page 1: total 4 (B) — DIVERGES
+	f.set("GET", searchURL(brandExpr, 2, 1), 200, body(3, id3)) // page 2: total 3 (A) — REVERTS
+	f.set("GET", searchURL(brandExpr, 3, 1), 200, loadFixture(t, "search_page_empty.json"))
+	c, err := New(specWithPageSize(1), f)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	p := retrievePlan(t, c, searchQuery())
+
+	rs, comp, err := c.Retrieve(p, noGov())
+	if err != nil {
+		t.Fatalf("Retrieve: %v", err)
+	}
+	// The non-vacuous proof: fetched == page-0 total AND first==last total, so the OLD
+	// bookend logic would Complete here. The whole-walk latch must downgrade instead.
+	if comp.State != contract.BestEffortState {
+		t.Fatalf("an A->B->A total mutation must downgrade to BestEffort, got %s (%s)", comp.State, comp.Reason)
+	}
+	if !strings.Contains(comp.Reason, "mutated") {
+		t.Fatalf("reason should name the mutation, got %q", comp.Reason)
+	}
+	// All three distinct records were fetched (the walk DRAINED past the reported total
+	// rather than stopping early at len>=total), and the interior page WAS visited.
+	if len(rs.Records) != 3 {
+		t.Fatalf("expected 3 records (walk drained to the empty page), got %d", len(rs.Records))
+	}
+	if !f.sawRequest(searchURL(brandExpr, 1, 1)) {
+		t.Fatal("expected the interior (diverging) page skip=1 to be fetched")
+	}
+}
+
+func TestRetrieve_UnderReportedTotalWithMoreRecordsDowngrades(t *testing.T) {
+	// An under-reported total: page 0 says total 1 but the walk (draining, not stopping
+	// at len>=total) keeps going and a LATER in-window page reveals a second record. The
+	// old "stop early at len(raws) >= total" logic would halt after page 0, fetch 1, and
+	// FALSELY Complete(1,1). Draining surfaces fetched(2) != total(1) -> BestEffort, and
+	// the extra record's page is proven fetched.
+	const (
+		id1 = "aaaa1111-0000-0000-0000-000000000001"
+		id2 = "bbbb2222-0000-0000-0000-000000000002"
+	)
+	body := func(total int64, id string) []byte {
+		return mustJSON(map[string]any{
+			"meta":    map[string]any{"results": map[string]any{"total": total}},
+			"results": []any{map[string]any{"id": id, "openfda": map[string]any{"brand_name": []any{"Aspirin"}}}},
+		})
+	}
+	f := newFakeDoer()
+	f.set("GET", searchURL(brandExpr, 0, 1), 200, body(1, id1)) // total UNDER-reported as 1
+	f.set("GET", searchURL(brandExpr, 1, 1), 200, body(1, id2)) // a real second record still in-window
+	f.set("GET", searchURL(brandExpr, 2, 1), 200, loadFixture(t, "search_page_empty.json"))
+	c, err := New(specWithPageSize(1), f)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	p := retrievePlan(t, c, searchQuery())
+
+	rs, comp, err := c.Retrieve(p, noGov())
+	if err != nil {
+		t.Fatalf("Retrieve: %v", err)
+	}
+	if comp.State != contract.BestEffortState {
+		t.Fatalf("an under-reported total uncovered by draining must be BestEffort, got %s (%s)", comp.State, comp.Reason)
+	}
+	if len(rs.Records) != 2 {
+		t.Fatalf("expected 2 records (the drain found the extra), got %d", len(rs.Records))
+	}
+	if !f.sawRequest(searchURL(brandExpr, 1, 1)) {
+		t.Fatal("expected the walk to drain past the reported total to skip=1 (the extra record)")
+	}
+}
+
 func TestRetrieve_GetByIDReconcilesComplete(t *testing.T) {
 	// get by a single id: id:("..."), authoritative total = len(ids) = 1.
 	id := "aaaa1111-0000-0000-0000-000000000001"
