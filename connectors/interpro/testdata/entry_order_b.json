@@ -1,0 +1,12 @@
+{
+  "metadata": {
+    "counters": {"taxa": 4639, "structures": 135, "proteins": 19901},
+    "go_terms": null,
+    "member_databases": {"smart": {"SM00130": "KR"}, "pfam": {"PF00051": "Kringle"}},
+    "integrated": null,
+    "name": {"short": "Kringle", "name": "Kringle"},
+    "source_database": "interpro",
+    "type": "domain",
+    "accession": "IPR000001"
+  }
+}

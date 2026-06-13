@@ -1,0 +1,7 @@
+{
+  "databases": {
+    "interpro": {"name": "InterPro", "version": "109.0", "release_date": "2026-06-11T00:00:00Z", "type": "entry"},
+    "pfam": {"name": "Pfam", "version": "37.4", "type": "protein_family"}
+  },
+  "sources": {"mysql": {"status": "green"}, "elasticsearch": {"status": "green"}}
+}

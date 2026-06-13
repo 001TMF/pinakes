@@ -1,0 +1,12 @@
+{
+  "metadata": {
+    "accession": "IPR000999",
+    "type": "domain",
+    "source_database": "interpro",
+    "name": {"name": "Some Other Entry", "short": "Other"},
+    "integrated": null,
+    "member_databases": {},
+    "go_terms": null,
+    "counters": {"proteins": 1, "structures": 0, "taxa": 1, "matches": 1}
+  }
+}

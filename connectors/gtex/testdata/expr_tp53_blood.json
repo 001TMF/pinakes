@@ -1,0 +1,9 @@
+{
+  "median": 42,
+  "tissueSiteDetailId": "Whole_Blood",
+  "ontologyId": "UBERON:0000178",
+  "datasetId": "gtex_v10",
+  "gencodeId": "ENSG00000141510.18",
+  "geneSymbol": "TP53",
+  "unit": "TPM"
+}

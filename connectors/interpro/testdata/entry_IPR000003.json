@@ -1,0 +1,18 @@
+{
+  "metadata": {
+    "accession": "IPR000003",
+    "type": "family",
+    "source_database": "interpro",
+    "name": {"name": "Retinoid X receptor/HNF4", "short": "RXR/HNF4"},
+    "integrated": null,
+    "member_databases": {
+      "pfam": {"PF00104": "Hormone receptor"},
+      "profile": {"PS00031": "NUCLEAR_REC_DBD_1"}
+    },
+    "go_terms": [
+      {"identifier": "GO:0003677", "name": "DNA binding", "category": {"code": "F", "name": "molecular_function"}},
+      {"identifier": "GO:0003700", "name": "DNA-binding transcription factor activity", "category": {"code": "F", "name": "molecular_function"}}
+    ],
+    "counters": {"proteins": 5021, "structures": 88, "taxa": 410, "matches": 6100}
+  }
+}

@@ -1,0 +1,58 @@
+# surface/provider/specs/opentargets.yaml — the declarative part of the Open
+# Targets Platform connector. Deserializes into connectors.Spec and MUST pass
+# Spec.Validate(). The typed plugin (connectors/opentargets/opentargets.go)
+# implements contract.Connector for the part that is genuinely code: planning over
+# a single GraphQL endpoint, the page:{index,size} association walk with count
+# reconciliation, get/resolve-by-id with body-id verification, normalization, and
+# the encoded filter semantics. This is the GraphQL archetype (mirrors gnomad's
+# transport) layered over an offset/page walk (mirrors cbioportal).
+id: opentargets
+domain: target-disease
+maturity: L2
+endpoints:
+  # Validate requires every endpoint URL to be https:// (SSRF/egress allowlist;
+  # spec.go). Open Targets exposes a SINGLE GraphQL POST endpoint — list-vs-detail-
+  # vs-which-id is discriminated by the request body (query + variables), not the URL.
+  graphql: https://api.platform.opentargets.org/api/v4/graphql # POST {query,variables} -> {data,errors}
+auth: none
+upstream_limit:
+  # Open Targets publishes no hard numeric rate limit and no guaranteed Retry-After.
+  # These are conservative; burst >= rps as Validate requires. on_429 must be
+  # backoff/queue/fail — 429 is a rate limit, not an outage, so the connector
+  # reports OutcomeThrottled and backs off (it does NOT trip the breaker).
+  rps: 5
+  burst: 10
+  on_429: backoff
+identifiers:
+  - ensembl_gene # target stable id, e.g. ENSG00000157764 (BRAF)
+  - efo # disease ontology id, e.g. EFO_0000756 (melanoma)
+  - mondo # disease ontology id, e.g. MONDO_0015280
+license:
+  # Open Targets Platform data is dedicated to the public domain under CC0 1.0
+  # (verified platform-docs.opentargets.org/licence: "Open Targets Platform is
+  # marked with CC0 1.0 ... allowing downstream users to consume the data without
+  # restriction"). copyleft:false + redistribute:true => HostServe posture =>
+  # materializable, so an L2 pinned snapshot is byte-reproducible. CC0 carries no
+  # attribution obligation, so no attribution string is required.
+  spdx: CC0-1.0
+  redistribute: true
+  snapshot: true
+  copyleft: false
+pagination:
+  # page:{index,size} (0-based index) walk over a target's associatedDiseases or a
+  # disease's associatedTargets. reconcile_count:true is honest — the authoritative
+  # total is the response-body `count` field on the association list, drained to
+  # exhaustion and reconciled against the fetched record count.
+  style: offset
+  reconcile_count: true
+  page_size: 50
+outputs:
+  - json
+manifest:
+  # Open Targets has no per-query server version field, so SourceVersion is a
+  # deterministic content digest over the id-sorted canonical Raw bodies (computed
+  # in the plugin). This names the manifest field that carries it; it is
+  # data-derived and baked into the content-addressed snapshot (attested by Verify).
+  source_version_field: data_version
+  hash: sha256
+plugin: connectors/opentargets/opentargets.go

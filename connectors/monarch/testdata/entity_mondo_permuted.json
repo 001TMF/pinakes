@@ -1,0 +1,25 @@
+{
+  "namespace": "MONDO",
+  "has_count": 42,
+  "type": null,
+  "symbol": null,
+  "full_name": null,
+  "provided_by": "phenio_nodes",
+  "iri": null,
+  "in_taxon_label": null,
+  "in_taxon": null,
+  "deprecated": null,
+  "synonym": [
+    "HD",
+    "Huntington chorea"
+  ],
+  "xref": [
+    "DOID:12858",
+    "OMIM:143100",
+    "Orphanet:399"
+  ],
+  "description": "Huntington disease (HD) is a rare neurodegenerative disorder.",
+  "name": "Huntington disease",
+  "category": "biolink:Disease",
+  "id": "MONDO:0007739"
+}

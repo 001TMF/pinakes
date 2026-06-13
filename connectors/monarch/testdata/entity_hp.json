@@ -1,0 +1,18 @@
+{
+  "id": "HP:0000118",
+  "category": "biolink:PhenotypicFeature",
+  "name": "Phenotypic abnormality",
+  "description": "A phenotypic abnormality.",
+  "xref": null,
+  "synonym": null,
+  "deprecated": null,
+  "in_taxon": null,
+  "in_taxon_label": null,
+  "iri": null,
+  "provided_by": "phenio_nodes",
+  "full_name": null,
+  "symbol": null,
+  "type": null,
+  "has_count": null,
+  "namespace": "HP"
+}

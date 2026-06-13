@@ -1,0 +1,37 @@
+{
+  "id": "uuid:bbbbbbbb-0002",
+  "predicate": "biolink:has_phenotype",
+  "category": "biolink:DiseaseToPhenotypicFeatureAssociation",
+  "agent_type": "manual_agent",
+  "aggregator_knowledge_source": [
+    "infores:monarchinitiative",
+    "infores:hpo-annotations"
+  ],
+  "knowledge_level": "knowledge_assertion",
+  "original_predicate": null,
+  "primary_knowledge_source": "infores:omim",
+  "provided_by": "hpoa_disease_to_phenotype_edges",
+  "publications": null,
+  "qualifiers": null,
+  "has_evidence": [
+    "ECO:0000304"
+  ],
+  "frequency_qualifier": "HP:0040283",
+  "negated": false,
+  "onset_qualifier": null,
+  "sex_qualifier": null,
+  "subject": "MONDO:0007739",
+  "object": "HP:0001824",
+  "original_subject": "OMIM:143100",
+  "original_object": null,
+  "evidence_count": 1,
+  "grouping_key": "MONDO:0007739|False|biolink:has_phenotype|HP:0001824",
+  "subject_label": "Huntington disease",
+  "subject_category": "biolink:Disease",
+  "subject_namespace": "MONDO",
+  "subject_taxon": null,
+  "subject_taxon_label": null,
+  "object_label": "Weight loss",
+  "object_category": "biolink:PhenotypicFeature",
+  "object_namespace": "HP"
+}

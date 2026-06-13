@@ -1,0 +1,63 @@
+# surface/provider/specs/interpro.yaml — the declarative part of the InterPro
+# connector. Deserializes into connectors.Spec and MUST pass Spec.Validate(). The
+# typed plugin (connectors/interpro/interpro.go) implements contract.Connector for
+# the part that is genuinely code: query planning, the cursor walk + count
+# reconciliation, normalization, and the encoded web-UI filter semantics. InterPro
+# is a CURSOR archetype whose authoritative total (`count`) and continuation cursor
+# (a full `next` URL) both live in the response BODY — closest sibling is
+# clinicaltrials — and whose missing-entry signal is an HTTP 204 (NOT a 404), which
+# the connector handles explicitly.
+id: interpro
+domain: protein_families
+maturity: L2
+endpoints:
+  # Validate requires every endpoint URL to be https:// (SSRF/egress allowlist;
+  # spec.go). The EBI InterPro REST host serves both the entry list and the
+  # per-entry paths:
+  #   GET /entry/interpro/            -> {"count":N,"next":<url|null>,"results":[{"metadata":{...}}]}
+  #   GET /entry/interpro/{accession}/ -> {"metadata":{...}}  (204 if the accession does not exist)
+  #   GET /                           -> {"databases":{"interpro":{"version":"109.0",...}}}  (the release)
+  rest: https://www.ebi.ac.uk/interpro/api
+auth: none
+upstream_limit:
+  # EBI's published guidance is a small number of requests/second; these are
+  # conservative and satisfy Validate (burst >= rps). on_429 must be
+  # backoff/queue/fail — a 429 carries Retry-After, which the connector honors
+  # (OutcomeThrottled + capped backoff); it does NOT trip the breaker.
+  rps: 5
+  burst: 10
+  on_429: backoff
+identifiers:
+  - interpro # InterPro accession, e.g. IPR000001
+license:
+  # InterPro is released under the Creative Commons CC0 1.0 Public Domain
+  # Dedication (https://www.ebi.ac.uk/interpro/ — "InterPro data are freely
+  # available ... CC0"). CC0 is a public-domain dedication: redistribute:true +
+  # snapshot:true + copyleft:false => HostServe posture => materializable, so an L2
+  # pinned snapshot is byte-reproducible. CC0 carries NO attribution obligation
+  # (Spec.Validate's requiresAttribution is false for CC0), so no attribution string
+  # is set — mirroring the PDB/ClinicalTrials.gov CC0 connectors.
+  spdx: CC0-1.0
+  redistribute: true
+  snapshot: true
+  copyleft: false
+pagination:
+  # The list endpoint pages by an opaque cursor carried as a FULL `next` URL in the
+  # response body (absent/null on the last page). reconcile_count:true — the body
+  # `count` is the authoritative total the connector reconciles against for
+  # complete-or-fail. The cursor URL is transient: it is followed VERBATIM and NEVER
+  # stored in a RawRecord and NEVER enters the hash. page_size is the InterPro cap.
+  style: cursor
+  reconcile_count: true
+  page_size: 200
+outputs:
+  - json
+manifest:
+  # version is the InterPro release at databases.interpro.version in the API root
+  # (e.g. 109.0). The connector stamps it on RecordSet.SourceVersion (falling back to
+  # a deterministic data digest only if the root is unavailable); the resolver bakes
+  # it into the content-addressed snapshot payload, so Verify re-derives it from the
+  # stored bytes — it is ATTESTED, not merely recorded.
+  source_version_field: version
+  hash: sha256
+plugin: connectors/interpro/interpro.go

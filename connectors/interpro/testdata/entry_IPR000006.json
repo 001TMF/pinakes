@@ -1,0 +1,12 @@
+{
+  "metadata": {
+    "accession": "IPR000006",
+    "type": "family",
+    "source_database": "interpro",
+    "name": {"name": "Metallothionein, vertebrate", "short": "Metalthion_vert"},
+    "integrated": null,
+    "member_databases": {"pfam": {"PF00131": "Metallothionein"}},
+    "go_terms": null,
+    "counters": {"proteins": 700, "structures": 12, "taxa": 90, "matches": 800}
+  }
+}

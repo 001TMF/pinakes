@@ -1,0 +1,37 @@
+{
+  "id": "uuid:eeeeeeee-0005",
+  "predicate": "biolink:has_phenotype",
+  "category": "biolink:DiseaseToPhenotypicFeatureAssociation",
+  "agent_type": "manual_agent",
+  "aggregator_knowledge_source": [
+    "infores:monarchinitiative",
+    "infores:hpo-annotations"
+  ],
+  "knowledge_level": "knowledge_assertion",
+  "original_predicate": null,
+  "primary_knowledge_source": "infores:omim",
+  "provided_by": "hpoa_disease_to_phenotype_edges",
+  "publications": null,
+  "qualifiers": null,
+  "has_evidence": [
+    "ECO:0000304"
+  ],
+  "frequency_qualifier": "HP:0040283",
+  "negated": false,
+  "onset_qualifier": null,
+  "sex_qualifier": null,
+  "subject": "MONDO:OTHER",
+  "object": "HP:0002063",
+  "original_subject": "OMIM:999999",
+  "original_object": null,
+  "evidence_count": 1,
+  "grouping_key": "MONDO:OTHER|False|biolink:has_phenotype|HP:0002063",
+  "subject_label": "Some other disease",
+  "subject_category": "biolink:Disease",
+  "subject_namespace": "MONDO",
+  "subject_taxon": null,
+  "subject_taxon_label": null,
+  "object_label": "Rigidity",
+  "object_category": "biolink:PhenotypicFeature",
+  "object_namespace": "HP"
+}
