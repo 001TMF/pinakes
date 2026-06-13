@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/pinakes/pinakes/engine/contract"
+	"pinakes.sh/pinakes/engine/contract"
 )
 
 // TestRetrieve_GetSubstitutedID_BestEffort proves a get/resolve body whose own id is

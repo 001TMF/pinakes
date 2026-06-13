@@ -3,7 +3,7 @@ package core
 import (
 	"net/http"
 
-	"github.com/pinakes/pinakes/idl"
+	"pinakes.sh/pinakes/idl"
 )
 
 // StatusFor maps a stable idl.Code to the HTTP status the REST surface renders. It

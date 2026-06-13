@@ -31,8 +31,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/pinakes/pinakes/idl"
-	"github.com/pinakes/pinakes/surface/core"
+	"pinakes.sh/pinakes/idl"
+	"pinakes.sh/pinakes/surface/core"
 )
 
 // genTools is the seeded, generated tool catalog ({tools:[...]}) returned

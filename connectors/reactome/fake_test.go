@@ -9,8 +9,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/pinakes/pinakes/connectors"
-	"github.com/pinakes/pinakes/engine/contract"
+	"pinakes.sh/pinakes/connectors"
+	"pinakes.sh/pinakes/engine/contract"
 )
 
 // fakeDoer is a hermetic httpDoer: it serves recorded responses keyed by HTTP

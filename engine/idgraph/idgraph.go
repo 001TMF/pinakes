@@ -8,9 +8,9 @@ import (
 	"sort"
 	"strconv"
 
-	"github.com/pinakes/pinakes/engine/canon"
-	"github.com/pinakes/pinakes/engine/contract"
 	"golang.org/x/text/unicode/norm"
+	"pinakes.sh/pinakes/engine/canon"
+	"pinakes.sh/pinakes/engine/contract"
 )
 
 // VersionPrefix prefixes a graph's content-addressed version string.

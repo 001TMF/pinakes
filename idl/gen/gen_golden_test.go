@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/pinakes/pinakes/idl"
+	"pinakes.sh/pinakes/idl"
 )
 
 // regenEnv, when set to "1", makes the golden tests REWRITE their checked-in golden

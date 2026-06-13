@@ -1,6 +1,6 @@
 package idl
 
-import "github.com/pinakes/pinakes/engine/contract"
+import "pinakes.sh/pinakes/engine/contract"
 
 // This file holds the HAND-WRITTEN typed response struct for every verb. Like the
 // requests, they are explicit (no reflection) and serializer-stable: they embed

@@ -1,7 +1,7 @@
 package gen
 
 import (
-	"github.com/pinakes/pinakes/idl"
+	"pinakes.sh/pinakes/idl"
 )
 
 // jsonSchemaDraft is the JSON Schema dialect every MCP tool inputSchema declares.

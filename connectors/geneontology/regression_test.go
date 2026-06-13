@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/pinakes/pinakes/engine/contract"
+	"pinakes.sh/pinakes/engine/contract"
 )
 
 // TestPlan_EmptyGetIDs_422 proves a get/resolve with no ids is rejected as

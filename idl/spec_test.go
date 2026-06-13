@@ -3,7 +3,7 @@ package idl
 import (
 	"testing"
 
-	"github.com/pinakes/pinakes/engine/contract"
+	"pinakes.sh/pinakes/engine/contract"
 )
 
 // allVerbs is the full set the registry must contain. Kept independent of the

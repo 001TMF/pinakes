@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pinakes/pinakes/engine/canon"
-	"github.com/pinakes/pinakes/engine/contract"
-	"github.com/pinakes/pinakes/engine/idgraph"
+	"pinakes.sh/pinakes/engine/canon"
+	"pinakes.sh/pinakes/engine/contract"
+	"pinakes.sh/pinakes/engine/idgraph"
 )
 
 // TestKeystone_EndToEnd is the load-bearing test: a fresh L2 Complete query is

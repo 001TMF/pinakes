@@ -7,12 +7,12 @@ import (
 	"path/filepath"
 	"sort"
 
-	"github.com/pinakes/pinakes/connectors"
-	"github.com/pinakes/pinakes/engine/contract"
-	"github.com/pinakes/pinakes/engine/governor"
-	"github.com/pinakes/pinakes/engine/resolver"
-	"github.com/pinakes/pinakes/engine/snapshot"
-	"github.com/pinakes/pinakes/idl"
+	"pinakes.sh/pinakes/connectors"
+	"pinakes.sh/pinakes/engine/contract"
+	"pinakes.sh/pinakes/engine/governor"
+	"pinakes.sh/pinakes/engine/resolver"
+	"pinakes.sh/pinakes/engine/snapshot"
+	"pinakes.sh/pinakes/idl"
 )
 
 // Engine is the concrete idl.ResolverProvider for the in-process binary. It builds

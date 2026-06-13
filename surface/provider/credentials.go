@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/pinakes/pinakes/connectors"
+	"pinakes.sh/pinakes/connectors"
 )
 
 // credAttach describes HOW a resolved api_key is attached to an outbound request

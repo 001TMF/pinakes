@@ -37,8 +37,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pinakes/pinakes/idl"
-	"github.com/pinakes/pinakes/idl/gen"
+	"pinakes.sh/pinakes/idl"
+	"pinakes.sh/pinakes/idl/gen"
 )
 
 // repoRoot locates the module root robustly from this test file's own location

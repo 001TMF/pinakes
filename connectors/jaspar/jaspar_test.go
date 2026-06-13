@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pinakes/pinakes/connectors"
-	"github.com/pinakes/pinakes/engine/canon"
-	"github.com/pinakes/pinakes/engine/contract"
+	"pinakes.sh/pinakes/connectors"
+	"pinakes.sh/pinakes/engine/canon"
+	"pinakes.sh/pinakes/engine/contract"
 )
 
 // isUnsat reports whether err is the caller-fixable UnsatisfiableQuery (422) class.

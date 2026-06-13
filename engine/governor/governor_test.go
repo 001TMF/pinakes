@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pinakes/pinakes/connectors"
+	"pinakes.sh/pinakes/connectors"
 )
 
 // Integration tests of the public Governor surface. Grants from a fresh full

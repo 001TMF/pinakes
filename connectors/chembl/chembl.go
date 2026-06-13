@@ -29,9 +29,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/pinakes/pinakes/connectors"
-	"github.com/pinakes/pinakes/engine/canon"
-	"github.com/pinakes/pinakes/engine/contract"
+	"pinakes.sh/pinakes/connectors"
+	"pinakes.sh/pinakes/engine/canon"
+	"pinakes.sh/pinakes/engine/contract"
 )
 
 // sourceID: connector id; MUST match Spec.ID, the resolver.Source key, and the SourceID on every RecordSet/Plan.

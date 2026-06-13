@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/pinakes/pinakes/engine/canon"
-	"github.com/pinakes/pinakes/engine/contract"
-	"github.com/pinakes/pinakes/engine/idgraph"
-	"github.com/pinakes/pinakes/engine/snapshot"
+	"pinakes.sh/pinakes/engine/canon"
+	"pinakes.sh/pinakes/engine/contract"
+	"pinakes.sh/pinakes/engine/idgraph"
+	"pinakes.sh/pinakes/engine/snapshot"
 )
 
 // Source is one registry entry: the connector plus the per-source metadata the

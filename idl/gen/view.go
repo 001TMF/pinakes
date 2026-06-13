@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"sort"
 
-	"github.com/pinakes/pinakes/idl"
+	"pinakes.sh/pinakes/idl"
 )
 
 // Verb is the pure, surface-neutral projection of one idl.VerbSpec that all three

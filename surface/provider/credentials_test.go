@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pinakes/pinakes/connectors"
+	"pinakes.sh/pinakes/connectors"
 )
 
 // errURLTransport is a base transport that fails with an error embedding the full

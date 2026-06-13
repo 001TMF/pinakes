@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pinakes/pinakes/idl"
-	"github.com/pinakes/pinakes/mcp"
-	"github.com/pinakes/pinakes/surface/core"
-	"github.com/pinakes/pinakes/surface/provider"
+	"pinakes.sh/pinakes/idl"
+	"pinakes.sh/pinakes/mcp"
+	"pinakes.sh/pinakes/surface/core"
+	"pinakes.sh/pinakes/surface/provider"
 )
 
 // rawFrame wraps an arbitrary (possibly malformed) JSON body in the

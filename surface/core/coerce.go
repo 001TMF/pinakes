@@ -1,8 +1,8 @@
 package core
 
 import (
-	"github.com/pinakes/pinakes/engine/contract"
-	"github.com/pinakes/pinakes/idl"
+	"pinakes.sh/pinakes/engine/contract"
+	"pinakes.sh/pinakes/idl"
 )
 
 // This file is step 3 of the five-step pattern: COERCE the validated, surface-

@@ -26,8 +26,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/pinakes/pinakes/idl"
-	"github.com/pinakes/pinakes/idl/gen"
+	"pinakes.sh/pinakes/idl"
+	"pinakes.sh/pinakes/idl/gen"
 )
 
 // artifact is one generated file the driver maintains: a path relative to the

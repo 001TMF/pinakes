@@ -4,7 +4,7 @@ Single source of truth for build-gating decisions. **No code-producing stage sta
 
 Status: 🔴 open · 🟡 in progress · 🟢 resolved
 
-**Brand: Pinakes — LOCKED ✅ (see F3).** From the Greek *Pínakes* — the catalogue of the **Library of Alexandria**, the first index of all knowledge — fitting for a deterministic, verifiable catalogue of knowledge for agents. Full identity: domain **pinakes.sh** (the `.com` is taken; `.sh` is the brand domain — fits the CLI/install `curl … | sh` story) · CLI `pinakes` · package `pinakes` (PyPI + npm, both free) · env `PINAKES_API_KEY` · API-key prefix `pk_live_` · repo on the **founder's personal GitHub account** (no org) · Go module `github.com/pinakes/pinakes`. The product is multi-domain (biology beachhead **+** literature/arXiv); Pinakes is domain-neutral, so that requirement is satisfied. The code rename is done.
+**Brand: Pinakes — LOCKED ✅ (see F3).** From the Greek *Pínakes* — the catalogue of the **Library of Alexandria**, the first index of all knowledge — fitting for a deterministic, verifiable catalogue of knowledge for agents. Full identity: domain **pinakes.sh** (the `.com` is taken; `.sh` is the brand domain — fits the CLI/install `curl … | sh` story) · CLI `pinakes` · package `pinakes` (PyPI + npm, both free) · env `PINAKES_API_KEY` · API-key prefix `pk_live_` · repo on the **founder's personal GitHub account** (no org) · Go module `pinakes.sh/pinakes`. The product is multi-domain (biology beachhead **+** literature/arXiv); Pinakes is domain-neutral, so that requirement is satisfied. The code rename is done.
 
 ## North star
 

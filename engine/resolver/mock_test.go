@@ -10,8 +10,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/pinakes/pinakes/engine/contract"
-	"github.com/pinakes/pinakes/engine/snapshot"
+	"pinakes.sh/pinakes/engine/contract"
+	"pinakes.sh/pinakes/engine/snapshot"
 )
 
 // mockRec is one source-native record the mock connector emits: a stable

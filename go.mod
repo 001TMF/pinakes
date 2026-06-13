@@ -1,4 +1,4 @@
-module github.com/pinakes/pinakes
+module pinakes.sh/pinakes
 
 go 1.26
 

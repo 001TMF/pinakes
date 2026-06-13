@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/pinakes/pinakes/idl"
-	"github.com/pinakes/pinakes/surface/core"
+	"pinakes.sh/pinakes/idl"
+	"pinakes.sh/pinakes/surface/core"
 )
 
 // Run is the CLI surface entry point: a thin client over the ONE shared core

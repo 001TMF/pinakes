@@ -33,11 +33,11 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/pinakes/pinakes/connectors"
-	"github.com/pinakes/pinakes/connectors/chembl"
-	"github.com/pinakes/pinakes/engine/contract"
-	"github.com/pinakes/pinakes/engine/resolver"
-	"github.com/pinakes/pinakes/engine/snapshot"
+	"pinakes.sh/pinakes/connectors"
+	"pinakes.sh/pinakes/connectors/chembl"
+	"pinakes.sh/pinakes/engine/contract"
+	"pinakes.sh/pinakes/engine/resolver"
+	"pinakes.sh/pinakes/engine/snapshot"
 )
 
 // ---------------------------------------------------------------------------

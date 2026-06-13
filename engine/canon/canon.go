@@ -42,7 +42,7 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
-	"github.com/pinakes/pinakes/engine/contract"
+	"pinakes.sh/pinakes/engine/contract"
 )
 
 // SerializerVersion is the version of THIS canonical serializer. Any change to

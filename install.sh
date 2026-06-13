@@ -9,11 +9,11 @@
 #
 #   PINAKES_VERSION  tag to install (default: latest release)       e.g. v0.1.0
 #   PINAKES_BINDIR   install dir (default: /usr/local/bin else ~/.local/bin)
-#   PINAKES_REPO     owner/repo to fetch from (default: pinakes/pinakes)
+#   PINAKES_REPO     owner/repo to fetch from (default: 001TMF/pinakes)
 #
 set -eu
 
-REPO="${PINAKES_REPO:-pinakes/pinakes}"
+REPO="${PINAKES_REPO:-001TMF/pinakes}"
 BIN="pinakes"
 
 info() { printf '\033[36m==>\033[0m %s\n' "$*"; }
