@@ -3,8 +3,8 @@ package idl
 import (
 	"context"
 
-	"github.com/pinakes/pinakes/engine/contract"
-	"github.com/pinakes/pinakes/engine/resolver"
+	"pinakes.sh/pinakes/engine/contract"
+	"pinakes.sh/pinakes/engine/resolver"
 )
 
 // This file defines the WIRING SEAM between the frozen IDL and the engine: the

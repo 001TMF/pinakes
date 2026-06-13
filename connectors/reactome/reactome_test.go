@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/pinakes/pinakes/engine/canon"
-	"github.com/pinakes/pinakes/engine/contract"
+	"pinakes.sh/pinakes/engine/canon"
+	"pinakes.sh/pinakes/engine/contract"
 )
 
 // registerEntities wires the three reference entity bodies + the version endpoint.

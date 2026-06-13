@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/pinakes/pinakes/idl"
-	"github.com/pinakes/pinakes/surface/core"
+	"pinakes.sh/pinakes/idl"
+	"pinakes.sh/pinakes/surface/core"
 )
 
 // This file owns the REST surface's RENDER half of the five-step pattern

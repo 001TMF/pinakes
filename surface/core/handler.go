@@ -34,8 +34,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/pinakes/pinakes/engine/contract"
-	"github.com/pinakes/pinakes/idl"
+	"pinakes.sh/pinakes/engine/contract"
+	"pinakes.sh/pinakes/idl"
 )
 
 // Handler is the single concrete idl.SurfaceHandler. It is stateless apart from

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pinakes/pinakes/engine/contract"
-	"github.com/pinakes/pinakes/engine/resolver"
+	"pinakes.sh/pinakes/engine/contract"
+	"pinakes.sh/pinakes/engine/resolver"
 )
 
 // allResolverSentinels is the COMPLETE set of sentinel errors the resolver/verify

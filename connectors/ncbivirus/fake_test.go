@@ -10,7 +10,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/pinakes/pinakes/engine/contract"
+	"pinakes.sh/pinakes/engine/contract"
 )
 
 // fakeDoer is a hermetic, HEADER-AWARE httpDoer: it serves recorded testdata keyed

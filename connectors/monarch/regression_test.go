@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pinakes/pinakes/engine/contract"
+	"pinakes.sh/pinakes/engine/contract"
 )
 
 // These regression tests pin three codex-verified determinism findings. Each reproduces

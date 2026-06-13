@@ -166,6 +166,6 @@ current-truth block this pass was driven from. This file records (a) the truth i
 `WORK_DESIGNATION.md`, `RESUME.md`, `ARXIV.md`, `REHOSTING.md`, or `web/index.html` on the
 name / scope / stack / hosting-ownership / GitHub / first-wave axes. All Supabase and Stripe
 mentions remaining in the corpus are correctly negated ("NO Supabase", "no Stripe until Stage 4")
-or are historical PRD body text under the banner. The provisional Go module path
-`github.com/pinakes/pinakes` (DECISIONS.md, RESUME.md, WORK_DESIGNATION.md) is consistently
-flagged as provisional with a planned one-pass mechanical rename — consistent, not a contradiction.
+or are historical PRD body text under the banner. The Go module path was renamed in a one-pass
+mechanical sweep to `pinakes.sh/pinakes` (the locked vanity import path resolved via a go-import
+meta tag at pinakes.sh/pinakes → github.com/001TMF/pinakes) — rename complete.

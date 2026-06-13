@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/pinakes/pinakes/engine/contract"
+	"pinakes.sh/pinakes/engine/contract"
 )
 
 // ============================================================================

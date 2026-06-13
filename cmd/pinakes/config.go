@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/pinakes/pinakes/surface/provider"
+	"pinakes.sh/pinakes/surface/provider"
 )
 
 // runConfig implements `pinakes config <subcommand>`. It is a CLI-ONLY surface:

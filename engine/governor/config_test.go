@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pinakes/pinakes/connectors"
+	"pinakes.sh/pinakes/connectors"
 )
 
 // Config plumbing: defaults, validation, the spec bridge, and the tier/priority

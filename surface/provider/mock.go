@@ -3,9 +3,9 @@ package provider
 import (
 	"testing"
 
-	"github.com/pinakes/pinakes/engine/contract"
-	"github.com/pinakes/pinakes/engine/resolver"
-	"github.com/pinakes/pinakes/engine/snapshot"
+	"pinakes.sh/pinakes/engine/contract"
+	"pinakes.sh/pinakes/engine/resolver"
+	"pinakes.sh/pinakes/engine/snapshot"
 )
 
 // MockSource describes one in-memory source for NewMock: a source id plus the

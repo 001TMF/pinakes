@@ -44,7 +44,7 @@ source repo with `PINAKES_REPO=owner/repo`.
 sha256sum --ignore-missing -c checksums.txt
 # signature (keyless; identity is pinned to the tagged release workflow)
 cosign verify-blob \
-  --certificate-identity "https://github.com/pinakes/pinakes/.github/workflows/release.yml@refs/tags/vX.Y.Z" \
+  --certificate-identity "https://github.com/001TMF/pinakes/.github/workflows/release.yml@refs/tags/vX.Y.Z" \
   --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
   --signature checksums.txt.sig --certificate checksums.txt.pem \
   checksums.txt
@@ -64,16 +64,25 @@ release*. In rough priority order:
    source-available / BSL license to limit third-party hosting of the engine), swap the
    `LICENSE` file before tagging — re-licensing later, once external contributors exist,
    is much harder.
-2. **Publish under the public owner `pinakes/pinakes`.** The cosign certificate identity
+2. **Publish under the public owner `001TMF/pinakes`.** The cosign certificate identity
    `install.sh` checks is pinned to
-   `https://github.com/pinakes/pinakes/.github/workflows/release.yml@refs/tags/<tag>`. If
-   the repo is released from a different owner (e.g. `001TMF/pinakes`), default signature
-   verification will **fail** for users — either release from `pinakes/pinakes`, or update
+   `https://github.com/001TMF/pinakes/.github/workflows/release.yml@refs/tags/<tag>`. If
+   the repo is ever released from a different owner, default signature
+   verification will **fail** for users — either keep releasing from `001TMF/pinakes`, or update
    the `REPO` default in `install.sh` (and this doc's verify command) to match the actual
    owner.
 3. **Register the domains.** Register `pinakes.sh` and stand up **`get.pinakes.sh`** to
    serve `install.sh` (e.g. a Cloudflare Pages/Worker that returns the `install.sh` from
    the latest tag). Until this exists, the `curl | sh` one-liner has nothing to fetch.
+   **Vanity import path (REQUIRED for `go get`/`go install`).** The Go module path is
+   `pinakes.sh/pinakes`, so `https://pinakes.sh/pinakes` must serve a static page carrying
+   the go-import meta tag pointing at the GitHub repo:
+   `<meta name="go-import" content="pinakes.sh/pinakes git https://github.com/001TMF/pinakes">`
+   (also serve it for any `?go-get=1` subpath request). Until this page is live, `go install
+   pinakes.sh/pinakes/cmd/pinakes@latest` cannot resolve — though `curl | sh` and a local
+   `replace` directive are unaffected (they bypass module resolution). Cosign signing identity
+   is independent of the module path: it follows the GitHub repo where `release.yml` runs
+   (`github.com/001TMF/pinakes`), so the vanity path does not change verification.
 4. **Reserve the package names.** Reserve `pinakes` on **PyPI** and **npm** if shipping
    `pip`/`npm` wrapper packages (see the setup-UX plan for the npm wrapper design).
 5. **Wire Homebrew.** Create the **`pinakes-sh/homebrew-tap`** repo and a

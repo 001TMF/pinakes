@@ -3,8 +3,8 @@ package idl
 import (
 	"errors"
 
-	"github.com/pinakes/pinakes/engine/contract"
-	"github.com/pinakes/pinakes/engine/resolver"
+	"pinakes.sh/pinakes/engine/contract"
+	"pinakes.sh/pinakes/engine/resolver"
 )
 
 // Code is the stable, surface-independent IDL error code. It is the single

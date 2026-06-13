@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pinakes/pinakes/api"
-	"github.com/pinakes/pinakes/idl"
-	"github.com/pinakes/pinakes/surface/core"
-	"github.com/pinakes/pinakes/surface/provider"
+	"pinakes.sh/pinakes/api"
+	"pinakes.sh/pinakes/idl"
+	"pinakes.sh/pinakes/surface/core"
+	"pinakes.sh/pinakes/surface/provider"
 )
 
 // newServer spins up the REST surface over a network-free mock engine (one "mock"

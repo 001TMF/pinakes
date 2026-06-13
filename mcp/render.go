@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/pinakes/pinakes/idl"
-	"github.com/pinakes/pinakes/surface/core"
+	"pinakes.sh/pinakes/idl"
+	"pinakes.sh/pinakes/surface/core"
 )
 
 // This file owns the MCP tool-result envelope and the verb-invoker table: the

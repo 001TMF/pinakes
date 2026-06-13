@@ -6,8 +6,8 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/pinakes/pinakes/engine/contract"
-	"github.com/pinakes/pinakes/engine/resolver"
+	"pinakes.sh/pinakes/engine/contract"
+	"pinakes.sh/pinakes/engine/resolver"
 )
 
 // TestRegistryMatchesLoadedSpecs is the factory-drift guard: the registry's key

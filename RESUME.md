@@ -35,10 +35,10 @@ One Go engine that gives AI agents **deterministic, verifiable** access to data 
 - Determinism bugs are non-local — pin `SerializerVersion`, keep golden fixtures, bisect drift.
 
 ## Naming (LOCKED)
-Name is **Pinakes** — from the Greek *Pínakes*, the catalogue of the **Library of Alexandria**, the first index of all knowledge — fitting for a deterministic, verifiable catalogue of knowledge for agents. It is domain-neutral (product spans biology + literature + future). Identity: domain **pinakes.ai** (`.com` taken) · CLI/pkg `pinakes` (free on PyPI + npm) · env `PINAKES_API_KEY` · key prefix `pk_live_` · **founder's personal GitHub** (no org) · Go module `github.com/pinakes/pinakes`. The code rename is **done**. Rejected along the way: Operon, Cistron/Regulon/Contig, Provenir, the truth/provenance cluster (collision-checked), the bio names (Cladon/Phylos/Cladine), and runner-up Pinakon (had the `.com`; Pinakes won on meaning).
+Name is **Pinakes** — from the Greek *Pínakes*, the catalogue of the **Library of Alexandria**, the first index of all knowledge — fitting for a deterministic, verifiable catalogue of knowledge for agents. It is domain-neutral (product spans biology + literature + future). Identity: domain **pinakes.sh** (`.com` taken) · CLI/pkg `pinakes` (free on PyPI + npm) · env `PINAKES_API_KEY` · key prefix `pk_live_` · **founder's personal GitHub** (no org) · Go module `pinakes.sh/pinakes`. The code rename is **done**. Rejected along the way: Operon, Cistron/Regulon/Contig, Provenir, the truth/provenance cluster (collision-checked), the bio names (Cladon/Phylos/Cladine), and runner-up Pinakon (had the `.com`; Pinakes won on meaning).
 
 ## Coordination facts
-- **GitHub: github.com/001TMF/pinakes** (founder's personal account, PRIVATE). Remote `origin` wired, `main` pushed/tracking. Module path stays `github.com/pinakes/pinakes` (locked import-path identity, independent of the repo URL).
+- **GitHub: github.com/001TMF/pinakes** (founder's personal account, PRIVATE). Remote `origin` wired, `main` pushed/tracking. Module path is `pinakes.sh/pinakes` (locked import-path identity, independent of the repo URL).
 - Other agent = arXiv ingestion + all cloud (`WORK_DESIGNATION.md`); do not build hosting/ingest yourself.
 - Founder-ops team (`founder-ops`) is idle, standing by to claim PyPI/npm names once the founder provides tokens.
 - Open founder/counsel gates: X1–X9 in `DECISIONS.md` (none block the engine).

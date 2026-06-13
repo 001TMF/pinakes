@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pinakes/pinakes/engine/contract"
+	"pinakes.sh/pinakes/engine/contract"
 )
 
 // Tests for the fixes applied after the independent adversarial review. Each one

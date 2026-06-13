@@ -21,12 +21,12 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/pinakes/pinakes/api"
-	"github.com/pinakes/pinakes/cli"
-	"github.com/pinakes/pinakes/idl"
-	"github.com/pinakes/pinakes/mcp"
-	"github.com/pinakes/pinakes/surface/core"
-	"github.com/pinakes/pinakes/surface/provider"
+	"pinakes.sh/pinakes/api"
+	"pinakes.sh/pinakes/cli"
+	"pinakes.sh/pinakes/idl"
+	"pinakes.sh/pinakes/mcp"
+	"pinakes.sh/pinakes/surface/core"
+	"pinakes.sh/pinakes/surface/provider"
 )
 
 // defaultServeAddr is the loopback bind for `pinakes serve`. The REST surface is

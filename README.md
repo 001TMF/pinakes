@@ -4,7 +4,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/version-v0.1.0-2563eb?style=flat-square" alt="Version v0.1.0">
-  <a href="https://github.com/pinakes/pinakes/actions"><img src="https://img.shields.io/github/actions/workflow/status/pinakes/pinakes/ci.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
+  <a href="https://github.com/001TMF/pinakes/actions"><img src="https://img.shields.io/github/actions/workflow/status/001TMF/pinakes/ci.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
   <a href="#install"><img src="https://img.shields.io/badge/install-brew%20%7C%20curl%20%7C%20go-2563eb?style=flat-square" alt="Install"></a>
   <img src="https://img.shields.io/badge/MCP-stdio%20server-7c3aed?style=flat-square" alt="MCP server">
   <img src="https://img.shields.io/badge/release-cosign%20signed%20%2B%20SBOM-0ea5e9?style=flat-square" alt="Signed releases">
@@ -74,7 +74,7 @@ Pending the public Homebrew tap — **not live yet**. Until then, use the `curl 
 <summary><b>Go toolchain</b></summary>
 
 ```sh
-go install github.com/pinakes/pinakes/cmd/pinakes@latest
+go install pinakes.sh/pinakes/cmd/pinakes@latest
 ```
 </details>
 
@@ -219,7 +219,7 @@ Every tool's name, parameters, and description are served via MCP `tools/list`, 
 ## Docs & links
 
 - Website: **[pinakes.sh](https://pinakes.sh)**
-- CLI: `pinakes` · Go module: `github.com/pinakes/pinakes`
+- CLI: `pinakes` · Go module: `pinakes.sh/pinakes`
 - Reproducibility case study: [`case-studies/ebola/README.md`](case-studies/ebola/README.md)
 
 > A future hosted tier (accounts, metering) will use `PINAKES_API_KEY`. The local binary in this repository needs **no key** — it is the open, local engine, fully usable offline.

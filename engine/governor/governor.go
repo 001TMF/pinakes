@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/pinakes/pinakes/connectors"
-	"github.com/pinakes/pinakes/engine/contract"
+	"pinakes.sh/pinakes/connectors"
+	"pinakes.sh/pinakes/engine/contract"
 )
 
 // Governor is Pinakes's upstream rate governor (PRD sections 8.1, 8.4, 9.5;

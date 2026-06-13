@@ -3,7 +3,7 @@ package resolver
 import (
 	"encoding/json"
 
-	"github.com/pinakes/pinakes/engine/contract"
+	"pinakes.sh/pinakes/engine/contract"
 )
 
 // recordSetToJSON serializes a RAW, source-native RecordSet into the bytes that

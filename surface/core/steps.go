@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/pinakes/pinakes/engine/contract"
-	"github.com/pinakes/pinakes/idl"
+	"pinakes.sh/pinakes/engine/contract"
+	"pinakes.sh/pinakes/idl"
 )
 
 // validateVsCatalog is step 2 of the five-step pattern: it checks every filter a

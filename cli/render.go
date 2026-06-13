@@ -6,7 +6,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/pinakes/pinakes/idl"
+	"pinakes.sh/pinakes/idl"
 )
 
 // This file is the RENDER half of step 5 (idl/seam.go) for the CLI surface. core

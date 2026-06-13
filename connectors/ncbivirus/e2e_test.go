@@ -34,11 +34,11 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/pinakes/pinakes/connectors"
-	"github.com/pinakes/pinakes/connectors/ncbivirus"
-	"github.com/pinakes/pinakes/engine/contract"
-	"github.com/pinakes/pinakes/engine/resolver"
-	"github.com/pinakes/pinakes/engine/snapshot"
+	"pinakes.sh/pinakes/connectors"
+	"pinakes.sh/pinakes/connectors/ncbivirus"
+	"pinakes.sh/pinakes/engine/contract"
+	"pinakes.sh/pinakes/engine/resolver"
+	"pinakes.sh/pinakes/engine/snapshot"
 )
 
 // ---------------------------------------------------------------------------

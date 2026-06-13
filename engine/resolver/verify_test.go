@@ -6,9 +6,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/pinakes/pinakes/engine/contract"
-	"github.com/pinakes/pinakes/engine/idgraph"
-	"github.com/pinakes/pinakes/engine/snapshot"
+	"pinakes.sh/pinakes/engine/contract"
+	"pinakes.sh/pinakes/engine/idgraph"
+	"pinakes.sh/pinakes/engine/snapshot"
 )
 
 // materializeOne resolves a single reproducible manifest and returns the resolver

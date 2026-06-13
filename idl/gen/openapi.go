@@ -3,7 +3,7 @@ package gen
 import (
 	"strings"
 
-	"github.com/pinakes/pinakes/idl"
+	"pinakes.sh/pinakes/idl"
 )
 
 // openapiVersion is the OpenAPI specification version the generated document

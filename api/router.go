@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/pinakes/pinakes/idl"
-	"github.com/pinakes/pinakes/surface/core"
+	"pinakes.sh/pinakes/idl"
+	"pinakes.sh/pinakes/surface/core"
 )
 
 // This file owns the REST surface's wiring: NewMux binds every frozen verb's

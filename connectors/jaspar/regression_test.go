@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/pinakes/pinakes/engine/contract"
+	"pinakes.sh/pinakes/engine/contract"
 )
 
 // TestRetrieve_GetProfile400_NotStored proves a profile-level HTTP 400 (the upstream

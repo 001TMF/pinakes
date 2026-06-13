@@ -16,9 +16,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/pinakes/pinakes/engine/contract"
-	"github.com/pinakes/pinakes/engine/resolver"
-	"github.com/pinakes/pinakes/surface/provider"
+	"pinakes.sh/pinakes/engine/contract"
+	"pinakes.sh/pinakes/engine/resolver"
+	"pinakes.sh/pinakes/surface/provider"
 )
 
 // denyTransport fails every HTTP attempt and counts it, so a test can assert the

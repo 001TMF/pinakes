@@ -6,7 +6,7 @@ import (
 	"go/format"
 	"strconv"
 
-	"github.com/pinakes/pinakes/idl"
+	"pinakes.sh/pinakes/idl"
 )
 
 // genHeader is the generated-file marker prepended to every emitted Go source. It
