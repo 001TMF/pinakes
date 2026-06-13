@@ -193,6 +193,44 @@ func (r *Resolver) serveFresh(ctx context.Context, q contract.NormalizedQuery, s
 		return resolved{}, fmt.Errorf("resolver: %q returned an invalid Complete: reconciled=%d != authoritative=%d (a Complete result must reconcile)", src.ID, completeness.ReconciledCount, completeness.AuthoritativeCount)
 	}
 
+	// Limit hard ceiling. A positive q.Limit caps the number of records this fresh
+	// retrieval may normalize/hash/store/serve. Enforced HERE — after the false-
+	// Complete guard above and BEFORE the `capable` gate below — so the downgrade it
+	// performs flows naturally through that gate.
+	//
+	// When the ceiling is actually hit (q.Limit > 0 AND it is below the retrieved
+	// count), we:
+	//
+	//   1. truncate the RAW RecordSet to the FIRST q.Limit records. The connector's
+	//      determinism contract (engine/contract/doc.go, invariant 3: IMPOSED
+	//      DETERMINISTIC SORT) guarantees Retrieve emits records in a reproducible
+	//      order, so "the first q.Limit in that emitted order" is itself reproducible
+	//      across runs — this is the load-bearing reason a truncated set is still
+	//      byte-stable. We also clamp the start/end reconciliation counts so the raw
+	//      set we serialize/normalize is internally consistent with its own length.
+	//   2. DOWNGRADE completeness to BestEffort. A truncated answer is NOT the whole
+	//      answer, so it must never be presented as Complete (the complete-or-fail
+	//      invariant). The downgrade is what makes the result honest.
+	//
+	// Because the result is now BestEffort, completeness.IsComplete() below is false,
+	// so the `capable` gate fails and the result is served LIVE / non-reproducible:
+	// NO snapshot is ever materialized for a truncated set. THIS is what keeps the
+	// determinism spine intact — a truncated set is never content-addressed, so
+	// servePinned/rederive/Verify never observe a truncated snapshot and the
+	// "snapshot => Complete" invariant they trust is untouched.
+	//
+	// When the ceiling is NOT hit (q.Limit == 0, i.e. unbounded, OR q.Limit >=
+	// len(rs.Records)) this is a NO-OP: a genuinely-Complete set within the limit
+	// keeps its Complete completeness and still materializes a reproducible snapshot,
+	// exactly as before this change.
+	if total := int64(len(rs.Records)); q.Limit > 0 && total > q.Limit {
+		rs.Records = rs.Records[:q.Limit]
+		rs.RetrievalStartCount = q.Limit
+		rs.RetrievalEndCount = q.Limit
+		completeness = contract.NewBestEffort(q.Limit,
+			fmt.Sprintf("limited to %d of %d records by query.Limit (a bounded result is not the whole answer, so it is best-effort and non-reproducible)", q.Limit, total))
+	}
+
 	capable := !forceLive &&
 		src.Maturity.DeterminismClaimable() &&
 		completeness.IsComplete() &&
@@ -277,6 +315,16 @@ func (r *Resolver) serveFresh(ctx context.Context, q contract.NormalizedQuery, s
 // so a pinned read is Complete by that invariant. This is the SHARED core used by
 // both Resolve's pinned path and Verify's re-derivation, so a manifest verifies
 // against exactly the construction that produced it.
+//
+// query.Limit is deliberately NOT applied here. Limit is a FRESH-retrieval ceiling
+// (enforced in serveFresh) that bounds what is normalized/hashed/stored; a pinned
+// snapshot is an immutable, exact, Complete artifact and truncating it would change
+// its hash and break reproduction. Crucially, because serveFresh only ever
+// materializes a NON-truncated Complete set, any materialized snapshot's stored
+// query had Limit >= the set size — so the ceiling was never actually hit for a
+// pinned read, and ignoring Limit here reproduces the same Complete result.
+// Verify reconstructs from the manifest's stored query and re-runs THIS path, so it
+// stays consistent for the same reason.
 func (r *Resolver) servePinned(ctx context.Context, q contract.NormalizedQuery, src Source, snapshotVersion string) (resolved, error) {
 	rs, err := r.loadSnapshot(snapshotVersion)
 	if err != nil {
