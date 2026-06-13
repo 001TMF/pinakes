@@ -101,6 +101,14 @@ func (r *Resolver) Verify(ctx context.Context, m *contract.Manifest) error {
 		return ErrNoSources
 	}
 	if len(m.Sources) > 1 {
+		// LOCKSTEP with assembleManifest (resolver.go): the resolver only ever emits a
+		// single-source manifest today, so a >1-source manifest is either malformed or
+		// from a future multi-source join that has NOT yet taught Verify to attest every
+		// source (each source's FilterLogicHash / ConnectorSpecVersion / schema, plus a
+		// multi-snapshot re-derivation and per-source license/served-from checks).
+		// Refuse loudly rather than verify only m.Sources[0] and rubber-stamp the rest.
+		// When multi-source joins land, implement that per-source attestation HERE, in
+		// the same change that makes assembleManifest emit more than one source.
 		return fmt.Errorf("%w: %d sources", ErrMultiSourceUnsupported, len(m.Sources))
 	}
 	sp := m.Sources[0]
