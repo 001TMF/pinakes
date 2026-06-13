@@ -1,0 +1,8 @@
+{
+  "complexAC": "CPX-MOUSE1",
+  "complexName": "Mouse eIF3 complex",
+  "organismName": "Mus musculus; 10090",
+  "description": "Mouse orthologue complex.",
+  "predictedComplex": false,
+  "complexType": "protein-protein"
+}

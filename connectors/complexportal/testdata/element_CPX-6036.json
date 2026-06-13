@@ -1,0 +1,8 @@
+{
+  "complexAC": "CPX-6036",
+  "complexName": "Eukaryotic translation initiation factor 3 complex",
+  "organismName": "Homo sapiens; 9606",
+  "description": "Required for several steps in the initiation of protein synthesis.",
+  "predictedComplex": false,
+  "complexType": "protein-protein"
+}

@@ -1,0 +1,8 @@
+{
+  "complexAC": "CPX-2716",
+  "complexName": "Eukaryotic translation initiation factor 2 complex",
+  "organismName": "Homo sapiens; 9606",
+  "description": "Guides the initiator methionyl-tRNA to the 40S ribosomal subunit.",
+  "predictedComplex": false,
+  "complexType": "protein-protein"
+}

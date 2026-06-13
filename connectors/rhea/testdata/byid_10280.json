@@ -1,0 +1,15 @@
+{
+  "count": 1,
+  "results": [
+    {
+      "id": "10280",
+      "equation": "1,7-dimethylxanthine + S-adenosyl-L-methionine = caffeine + S-adenosyl-L-homocysteine + H(+)",
+      "htmlequation": "<a data-molid=\"chebi:25858\">1,7-dimethylxanthine</a>",
+      "status": "approved",
+      "comment": "",
+      "balanced": true,
+      "transport": false
+    }
+  ],
+  "suggestions": []
+}

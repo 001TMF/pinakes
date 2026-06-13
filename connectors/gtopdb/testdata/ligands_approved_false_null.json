@@ -1,0 +1,22 @@
+[
+  {
+    "ligandId": 1,
+    "name": "flesinoxan",
+    "abbreviation": "",
+    "inn": "flesinoxan",
+    "type": "Synthetic organic",
+    "approved": false,
+    "immuno": false,
+    "malaria": false
+  },
+  {
+    "ligandId": 2,
+    "name": "metitepine",
+    "abbreviation": "",
+    "inn": "metitepine",
+    "type": "Synthetic organic",
+    "approved": null,
+    "immuno": false,
+    "malaria": false
+  }
+]

@@ -1,0 +1,10 @@
+{
+  "targetId": 2,
+  "name": "5-HT<sub>1B</sub> receptor",
+  "abbreviation": "5-HT1B",
+  "type": "GPCR",
+  "approved": false,
+  "familyIds": [1],
+  "subunitIds": [],
+  "complexIds": []
+}

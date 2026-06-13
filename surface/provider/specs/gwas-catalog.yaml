@@ -1,0 +1,40 @@
+id: gwas-catalog
+domain: gwas
+maturity: L2
+endpoints:
+  rest: https://www.ebi.ac.uk/gwas/rest/api
+auth: none              # the public GWAS Catalog REST API requires no key
+upstream_limit:
+  rps: 5                # courteous shared-public-resource budget
+  burst: 5              # burst must be >= rps (Validate)
+  on_429: backoff       # the plugin maps HTTP 429 -> throttled backoff (honors Retry-After if present)
+identifiers:
+  - gwas_study          # study accessionId, e.g. GCST000854
+  - gwas_association    # numeric associationId
+  - dbsnp_rs            # SNP rsId, e.g. rs7329174
+  - pubmed_id           # cross-source publication id
+  - efo                 # Experimental Factor Ontology trait id
+license:
+  # The GWAS Catalog is an EMBL-EBI resource. EMBL-EBI places NO additional restrictions
+  # beyond the original data owners', but the catalog AGGREGATES published GWAS data that
+  # may carry third-party rights (per the EMBL-EBI terms of use), and EMBL-EBI EXPECTS
+  # attribution. We take the CONSERVATIVE posture (mirroring monarch, another aggregator
+  # of heterogeneously-licensed upstream data): redistribute:false => Posture IndexProxy
+  # (index-and-proxy, never host-and-serve as our own blob). Non-copyleft. A non-empty
+  # attribution string is embedded in exports. We deliberately do NOT assert CC0/public
+  # domain over the underlying study data we did not author.
+  spdx: LicenseRef-EMBL-EBI-Terms
+  redistribute: false
+  snapshot: false
+  copyleft: false
+  attribution: "Data from the NHGRI-EBI GWAS Catalog (https://www.ebi.ac.uk/gwas), an EMBL-EBI resource; aggregated published GWAS data is subject to the original authors' terms. Please cite the GWAS Catalog and the underlying studies."
+pagination:
+  style: page             # Spring-Data-REST/HAL numbered pages (page=N&size=K)
+  reconcile_count: true   # page.totalElements is the authoritative total
+  page_size: 200          # HAL page size; clamped to [1,500] by the plugin
+outputs:
+  - json
+manifest:
+  source_version_field: data_digest   # data-derived watermark over canonicalized record bytes
+  hash: sha256
+plugin: connectors/gwascatalog/gwascatalog.go

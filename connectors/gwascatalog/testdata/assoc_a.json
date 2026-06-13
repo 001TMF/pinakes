@@ -1,0 +1,12 @@
+{
+  "associationId": "1001",
+  "riskFrequency": "0.25",
+  "pvalueMantissa": 5,
+  "pvalueExponent": -8,
+  "orPerCopyNum": 1.23,
+  "betaNum": null,
+  "betaUnit": null,
+  "betaDirection": null,
+  "range": "[1.1-1.4]",
+  "_links": { "self": { "href": "https://www.ebi.ac.uk/gwas/rest/api/associations/1001" } }
+}

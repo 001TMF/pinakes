@@ -1,0 +1,7 @@
+{
+  "complexAc": "CPX-9999",
+  "name": "Some other merged complex",
+  "species": "Homo sapiens; 9606",
+  "predictedComplex": false,
+  "complexType": "protein-protein"
+}

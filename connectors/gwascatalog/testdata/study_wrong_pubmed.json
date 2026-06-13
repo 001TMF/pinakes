@@ -1,0 +1,20 @@
+{
+  "accessionId": "GCST000098",
+  "initialSampleSize": "1,500 cases",
+  "replicationSampleSize": "600 controls",
+  "snpCount": 9,
+  "fullPvalueSet": false,
+  "gxe": false,
+  "gxg": false,
+  "imputed": true,
+  "pooled": false,
+  "diseaseTrait": { "trait": "Asthma" },
+  "publicationInfo": {
+    "pubmedId": "99999999",
+    "publication": "Nature Genetics",
+    "title": "An unrelated asthma study with the wrong pubmed id",
+    "author": { "fullname": "Okafor C" },
+    "publicationDate": "2013-03-01"
+  },
+  "_links": { "self": { "href": "https://www.ebi.ac.uk/gwas/rest/api/studies/GCST000098" } }
+}

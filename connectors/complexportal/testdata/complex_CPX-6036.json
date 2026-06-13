@@ -1,0 +1,11 @@
+{
+  "complexAc": "CPX-6036",
+  "name": "Eukaryotic translation initiation factor 3 complex",
+  "species": "Homo sapiens; 9606",
+  "systematicName": "EIF3A:EIF3B:EIF3C",
+  "synonyms": ["eIF3 complex"],
+  "functions": ["Required for several steps in the initiation of protein synthesis."],
+  "predictedComplex": false,
+  "complexType": "protein-protein",
+  "evidenceType": "physical interaction evidence"
+}

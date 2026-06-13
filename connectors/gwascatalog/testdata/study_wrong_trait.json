@@ -1,0 +1,20 @@
+{
+  "accessionId": "GCST000099",
+  "initialSampleSize": "900 cases",
+  "replicationSampleSize": "400 controls",
+  "snpCount": 5,
+  "fullPvalueSet": false,
+  "gxe": false,
+  "gxg": false,
+  "imputed": false,
+  "pooled": false,
+  "diseaseTrait": { "trait": "Diabetes" },
+  "publicationInfo": {
+    "pubmedId": "20860503",
+    "publication": "Nature Genetics",
+    "title": "A genome-wide association study of diabetes",
+    "author": { "fullname": "Nguyen T" },
+    "publicationDate": "2010-07-01"
+  },
+  "_links": { "self": { "href": "https://www.ebi.ac.uk/gwas/rest/api/studies/GCST000099" } }
+}

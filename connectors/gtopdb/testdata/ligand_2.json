@@ -1,0 +1,16 @@
+{
+  "ligandId": 2,
+  "name": "metitepine",
+  "abbreviation": "",
+  "inn": "metitepine",
+  "type": "Synthetic organic",
+  "approved": false,
+  "withdrawn": false,
+  "labelled": false,
+  "radioactive": false,
+  "approvalSource": "",
+  "whoEssential": false,
+  "immuno": false,
+  "malaria": false,
+  "antibacterial": false
+}

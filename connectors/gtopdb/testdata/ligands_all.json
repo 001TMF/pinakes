@@ -1,0 +1,32 @@
+[
+  {
+    "ligandId": 2,
+    "name": "metitepine",
+    "abbreviation": "",
+    "inn": "metitepine",
+    "type": "Synthetic organic",
+    "approved": false,
+    "immuno": false,
+    "malaria": false
+  },
+  {
+    "ligandId": 1,
+    "name": "flesinoxan",
+    "abbreviation": "",
+    "inn": "flesinoxan",
+    "type": "Synthetic organic",
+    "approved": false,
+    "immuno": false,
+    "malaria": false
+  },
+  {
+    "ligandId": 7,
+    "name": "ketanserin",
+    "abbreviation": "",
+    "inn": "ketanserin",
+    "type": "Synthetic organic",
+    "approved": true,
+    "immuno": false,
+    "malaria": false
+  }
+]
