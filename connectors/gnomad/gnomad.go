@@ -40,6 +40,107 @@ import (
 	"github.com/pinakes/pinakes/engine/contract"
 )
 
+// canonicalizeJSON is the connector-local sorted-key canonicalizer (mirrored from
+// ensembl): it decodes the inner data.short_tandem_repeat object (UseNumber, so the
+// integer-vs-float distinction survives) into a generic value and re-emits it with
+// EVERY object's keys recursively sorted, producing byte-identical output for any
+// key-order permutation of the same logical JSON. GraphQL returns object keys in
+// field-listing order today, but that order is not contractually stable, so without
+// this a re-ordered key set would churn the content-addressed SnapshotVersion even
+// though the logical record is identical (a pin-stability bug, NOT a determinism-claim
+// break — Verify re-derives from the stored bytes either way). The result is what is
+// stored as RawRecord.Raw, content-addressed, hashed, and re-derived by Verify.
+//
+// A top-level JSON null decodes to a nil value and returns (nil, nil): the caller
+// treats that as a missing record and skips it (mirroring the existing data:null
+// skip path), so the not-found invariant is preserved.
+func canonicalizeJSON(raw []byte) ([]byte, error) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var v any
+	if err := dec.Decode(&v); err != nil {
+		return nil, fmt.Errorf("decode: %w", err)
+	}
+	if v == nil {
+		return nil, nil
+	}
+	var buf bytes.Buffer
+	if err := encodeCanonical(&buf, v); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+// encodeCanonical writes v to buf as deterministic JSON: object keys are sorted
+// ascending by their raw string bytes, arrays preserve their element order (the STR
+// detail object's nested arrays — reference_regions — are themselves projected and
+// re-sorted by Normalize; the hazard this guards is object key order only), and
+// scalars are emitted via marshalNoEscape (total and deterministic for json.Number,
+// string, bool, and nil).
+func encodeCanonical(buf *bytes.Buffer, v any) error {
+	switch t := v.(type) {
+	case map[string]any:
+		keys := make([]string, 0, len(t))
+		for k := range t {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		buf.WriteByte('{')
+		for i, k := range keys {
+			if i > 0 {
+				buf.WriteByte(',')
+			}
+			kb, err := marshalNoEscape(k)
+			if err != nil {
+				return err
+			}
+			buf.Write(kb)
+			buf.WriteByte(':')
+			if err := encodeCanonical(buf, t[k]); err != nil {
+				return err
+			}
+		}
+		buf.WriteByte('}')
+		return nil
+	case []any:
+		buf.WriteByte('[')
+		for i, e := range t {
+			if i > 0 {
+				buf.WriteByte(',')
+			}
+			if err := encodeCanonical(buf, e); err != nil {
+				return err
+			}
+		}
+		buf.WriteByte(']')
+		return nil
+	default:
+		// Scalars: string, json.Number, bool, nil. Emitted deterministically with
+		// HTML-escaping DISABLED so a string value containing <, >, or & is preserved
+		// verbatim in the canonical Raw (json.Marshal would rewrite them). The decoded
+		// field value is identical either way, so the logical-record hash is unaffected.
+		b, err := marshalNoEscape(t)
+		if err != nil {
+			return fmt.Errorf("encode scalar %T: %w", t, err)
+		}
+		buf.Write(b)
+		return nil
+	}
+}
+
+// marshalNoEscape JSON-encodes v with HTML-escaping disabled and the trailing newline
+// json.Encoder appends trimmed, so it is a drop-in for json.Marshal inside the
+// canonicalizer that does not rewrite <, >, & in string values/keys.
+func marshalNoEscape(v any) ([]byte, error) {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	return bytes.TrimRight(b.Bytes(), "\n"), nil
+}
+
 // sourceID: connector id; MUST match Spec.ID, the resolver.Source key, and the SourceID on every RecordSet/Plan.
 const sourceID = "gnomad"
 
@@ -212,7 +313,19 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 			// (never a false Complete, never an error envelope in Raw).
 			continue
 		}
-		raws = append(raws, contract.RawRecord{SourceAccession: id, Raw: raw})
+		// CANONICALIZE the inner object (decode → sorted-key re-serialize) before
+		// storing it as RawRecord.Raw, so a key-order permutation of the same logical
+		// record can never move the content-addressed SnapshotVersion. A canonical nil
+		// (a top-level JSON null) is treated as missing → skip, mirroring the data:null
+		// path above so the not-found invariant holds either way.
+		canonical, err := canonicalizeJSON(raw)
+		if err != nil {
+			return contract.RecordSet{}, contract.Completeness{}, fmt.Errorf("gnomad: canonicalize %q: %w", id, err)
+		}
+		if canonical == nil {
+			continue
+		}
+		raws = append(raws, contract.RawRecord{SourceAccession: id, Raw: canonical})
 	}
 
 	rs := contract.RecordSet{
