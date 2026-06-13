@@ -1,0 +1,18 @@
+{
+  "metadata": {
+    "accession": "IPR000001",
+    "type": "domain",
+    "source_database": "interpro",
+    "name": {"name": "Kringle", "short": "Kringle"},
+    "integrated": null,
+    "member_databases": {
+      "pfam": {"PF00051": "Kringle"},
+      "smart": {"SM00130": "KR"},
+      "cdd": {"cd00108": "KR"},
+      "profile": {"PS50070": "KRINGLE_2"}
+    },
+    "go_terms": null,
+    "counters": {"proteins": 19901, "structures": 135, "taxa": 4639, "matches": 37640},
+    "description": [{"text": "Kringles are triple-looped, disulfide cross-linked domains."}]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "count": 3,
+  "next": null,
+  "previous": null,
+  "results": [
+    {"metadata": {"accession": "IPR000006", "name": "Metallothionein, vertebrate", "source_database": "interpro", "type": "family", "integrated": null, "member_databases": {}, "go_terms": null}},
+    {"metadata": {"accession": "IPR000001", "name": "Kringle", "source_database": "interpro", "type": "domain", "integrated": null, "member_databases": {}, "go_terms": null}},
+    {"metadata": {"accession": "IPR000003", "name": "Retinoid X receptor/HNF4", "source_database": "interpro", "type": "family", "integrated": null, "member_databases": {}, "go_terms": null}}
+  ]
+}

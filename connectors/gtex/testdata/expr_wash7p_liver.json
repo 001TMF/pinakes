@@ -1,0 +1,9 @@
+{
+  "median": 0.123,
+  "tissueSiteDetailId": "Liver",
+  "ontologyId": "UBERON:0002107",
+  "datasetId": "gtex_v10",
+  "gencodeId": "ENSG00000227232.5",
+  "geneSymbol": "WASH7P",
+  "unit": "TPM"
+}

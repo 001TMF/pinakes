@@ -1,0 +1,37 @@
+{
+  "object_namespace": "HP",
+  "object_category": "biolink:PhenotypicFeature",
+  "object_label": "Rigidity",
+  "subject_taxon_label": null,
+  "subject_taxon": null,
+  "subject_namespace": "MONDO",
+  "subject_category": "biolink:Disease",
+  "subject_label": "Huntington disease",
+  "grouping_key": "MONDO:0007739|False|biolink:has_phenotype|HP:0002063",
+  "evidence_count": 1,
+  "original_object": null,
+  "original_subject": "OMIM:143100",
+  "object": "HP:0002063",
+  "subject": "MONDO:0007739",
+  "sex_qualifier": null,
+  "onset_qualifier": null,
+  "negated": false,
+  "frequency_qualifier": "HP:0040283",
+  "has_evidence": [
+    "ECO:0000304"
+  ],
+  "qualifiers": null,
+  "publications": null,
+  "provided_by": "hpoa_disease_to_phenotype_edges",
+  "primary_knowledge_source": "infores:omim",
+  "original_predicate": null,
+  "knowledge_level": "knowledge_assertion",
+  "aggregator_knowledge_source": [
+    "infores:monarchinitiative",
+    "infores:hpo-annotations"
+  ],
+  "agent_type": "manual_agent",
+  "category": "biolink:DiseaseToPhenotypicFeatureAssociation",
+  "predicate": "biolink:has_phenotype",
+  "id": "uuid:aaaaaaaa-0001"
+}

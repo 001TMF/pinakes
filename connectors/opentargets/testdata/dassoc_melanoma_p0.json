@@ -1,0 +1,1 @@
+{"data":{"disease":{"id":"EFO_0000756","associatedTargets":{"count":2,"rows":[{"score":0.88,"target":{"id":"ENSG00000147889","approvedSymbol":"CDKN2A"}},{"score":0.85,"target":{"id":"ENSG00000157764","approvedSymbol":"BRAF"}}]}}}}

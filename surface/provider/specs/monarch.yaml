@@ -1,0 +1,43 @@
+id: monarch
+domain: associations
+maturity: L2
+endpoints:
+  rest: https://api-v3.monarchinitiative.org
+auth: none           # the public Monarch Initiative API v3 requires no key
+upstream_limit:
+  rps: 5             # conservative; Monarch is a shared public service, no published per-IP cap
+  burst: 5           # burst must be >= rps (Validate); keep == rps to stay polite
+  on_429: backoff    # the plugin maps HTTP 429 -> throttled backoff (honors Retry-After if present)
+identifiers:
+  - mondo            # MONDO disease ids (subject/object of disease associations)
+  - hp               # Human Phenotype Ontology ids (HP:...)
+  - ncbigene         # NCBIGene ids (gene subjects of gene-phenotype/gene-disease edges)
+  - monarch_assoc    # the unique per-association "id" (a "uuid:..." string)
+license:
+  # The Monarch Initiative AGGREGATES many upstream sources whose redistribution
+  # terms are HETEROGENEOUS: MONDO is CC-BY-4.0; the disease-phenotype annotations
+  # (HPOA) draw on OMIM/Orphanet-derived content with their own use terms; other
+  # edges come from ClinGen, Reactome, etc. The Monarch KG as an aggregate is broadly
+  # open and citeable, but the redistribution rights across the WHOLE aggregate are
+  # UNCERTAIN. We are CONSERVATIVE: spdx CC-BY-4.0 (the most restrictive widely-stated
+  # term in the corpus, MONDO), which forces an embedded attribution string
+  # (Spec.requiresAttribution matches the CC-BY* prefix). redistribute:false =>
+  # Posture IndexProxy (index-and-proxy, never host-and-serve as our own blob), and
+  # snapshot:false (no L3 materialization of the aggregate). copyleft:false (CC-BY is
+  # attribution-only, NOT share-alike — so redistribute:false is the binding posture
+  # control here, not copyleft isolation).
+  spdx: CC-BY-4.0
+  redistribute: false
+  snapshot: false
+  copyleft: false
+  attribution: "Data from the Monarch Initiative (monarchinitiative.org); includes MONDO (CC-BY 4.0) and aggregated upstream sources under their respective terms."
+pagination:
+  style: offset           # offset / limit over the association items[] envelope
+  reconcile_count: true   # the authoritative total is the body "total" field (never hashed)
+  page_size: 500          # one-page walk of a typical association set; clamped to [1,500]
+outputs:
+  - json
+manifest:
+  source_version_field: data_digest   # data-derived watermark over canonicalized record bytes (no per-query upstream release field)
+  hash: sha256
+plugin: connectors/monarch/monarch.go

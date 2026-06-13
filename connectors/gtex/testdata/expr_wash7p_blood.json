@@ -1,0 +1,9 @@
+{
+  "median": 12.5,
+  "tissueSiteDetailId": "Whole_Blood",
+  "ontologyId": "UBERON:0000178",
+  "datasetId": "gtex_v10",
+  "gencodeId": "ENSG00000227232.5",
+  "geneSymbol": "WASH7P",
+  "unit": "TPM"
+}

@@ -1,0 +1,9 @@
+{
+  "geneSymbol": "WASH7P",
+  "gencodeId": "ENSG00000227232.5",
+  "unit": "TPM",
+  "datasetId": "gtex_v10",
+  "ontologyId": "UBERON:0002190",
+  "tissueSiteDetailId": "Adipose_Subcutaneous",
+  "median": 3.99789
+}

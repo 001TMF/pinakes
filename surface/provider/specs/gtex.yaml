@@ -1,0 +1,40 @@
+id: gtex
+domain: expression
+maturity: L2
+endpoints:
+  rest: https://gtexportal.org
+auth: none           # the open-access summary API requires no key
+upstream_limit:
+  rps: 5             # courteous sustained rate for the public GTEx Portal API
+  burst: 5           # burst must be >= rps (Validate)
+  on_429: backoff    # the plugin maps HTTP 429 -> throttled backoff (honors Retry-After if present)
+identifiers:
+  - gencode_id              # versioned GENCODE/Ensembl gene id (e.g. ENSG00000227232.5)
+  - tissue_site_detail_id   # GTEx tissue site (e.g. Whole_Blood, Liver)
+license:
+  # GTEx Portal serves OPEN-ACCESS summary data (median gene expression, eQTL summary
+  # statistics). The controlled individual-level genotype/expression data is dbGaP
+  # (phs000424) and is NOT served by this endpoint. The open summary blob carries a
+  # citation request ("The Genotype-Tissue Expression (GTEx) Project") but is NOT
+  # offered under an explicit permissive redistribution grant, so — per the conservative
+  # mandate — redistribution of the summary blob is treated as uncertain:
+  # redistribute:false => IndexProxy (index-and-proxy, never host-and-serve), snapshot:false.
+  # SPDX is a LicenseRef (no standard SPDX id applies); copyleft:false so the source is
+  # never co-metered into a proprietary blob, and an attribution string is embedded for
+  # the requested citation. requiresAttribution (CC-BY*/ODbL prefixes) does NOT fire on
+  # this LicenseRef, so the attribution is carried voluntarily.
+  spdx: LicenseRef-GTEx-OpenAccess
+  redistribute: false
+  snapshot: false
+  copyleft: false
+  attribution: "The Genotype-Tissue Expression (GTEx) Project, GTEx Portal (gtexportal.org)."
+pagination:
+  style: page             # page / itemsPerPage (0-based page index; itemsPerPage<=100000)
+  reconcile_count: true   # paging_info.totalNumberOfItems is the authoritative total
+  page_size: 1000         # courteous page size well under the 100000 cap
+outputs:
+  - json
+manifest:
+  source_version_field: data_digest   # data-derived watermark over canonicalized record bytes
+  hash: sha256
+plugin: connectors/gtex/gtex.go

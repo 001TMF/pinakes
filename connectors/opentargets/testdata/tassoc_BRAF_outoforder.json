@@ -1,0 +1,1 @@
+{"data":{"target":{"id":"ENSG00000157764","associatedDiseases":{"count":3,"rows":[{"score":0.90,"disease":{"id":"MONDO_0004992","name":"carcinoma"}},{"score":0.70,"disease":{"id":"MONDO_0015280","name":"cardiofaciocutaneous syndrome"}},{"score":0.50,"disease":{"id":"EFO_0000756","name":"melanoma"}}]}}}}

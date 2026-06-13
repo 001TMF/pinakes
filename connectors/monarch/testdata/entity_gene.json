@@ -1,0 +1,21 @@
+{
+  "id": "NCBIGene:3064",
+  "category": "biolink:Gene",
+  "name": "HTT",
+  "description": null,
+  "xref": [
+    "HGNC:4851",
+    "ENSEMBL:ENSG00000197386"
+  ],
+  "synonym": null,
+  "deprecated": null,
+  "in_taxon": "NCBITaxon:9606",
+  "in_taxon_label": "Homo sapiens",
+  "iri": null,
+  "provided_by": "phenio_nodes",
+  "full_name": "huntingtin",
+  "symbol": "HTT",
+  "type": null,
+  "has_count": null,
+  "namespace": "NCBIGene"
+}

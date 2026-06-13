@@ -1,0 +1,8 @@
+{
+  "count": 3,
+  "next": null,
+  "previous": "https://www.ebi.ac.uk/interpro/api/entry/interpro/?cursor=CURSOR_PREV&page_size=2",
+  "results": [
+    {"metadata": {"accession": "IPR000003", "name": "Retinoid X receptor/HNF4", "source_database": "interpro", "type": "family", "integrated": null, "member_databases": {}, "go_terms": null}}
+  ]
+}
