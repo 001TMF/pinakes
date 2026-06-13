@@ -283,6 +283,110 @@ func TestFrozenQuery_RawIsInnerObjectOnly(t *testing.T) {
 	}
 }
 
+// --- canonicalization: the pin-stability deviation -------------------------
+
+// TestCanonicalize_KeyOrderChurnCollapsesToOneHash is the keystone unit test: the
+// SAME logical inner STR object served with DIFFERENT JSON object-key orderings must
+// canonicalize to byte-identical output and therefore ONE hash. GraphQL returns keys
+// in field-listing order today, but that order is not contractually stable; without
+// canonicalization a re-ordered key set would churn the content-addressed
+// SnapshotVersion even though the logical record is identical. This is the whole
+// reason the gnomAD connector canonicalizes Raw.
+//
+// It is non-vacuous: the two fixtures' verbatim inner bytes DIFFER (asserted below),
+// so were the canonicalization removed at the Raw-build site, the stored Raw — and
+// thus the SnapshotVersion — would differ across the two orderings and the
+// TestRetrieve_KeyOrderChurnSameRawAndVersion gate below would fail.
+func TestCanonicalize_KeyOrderChurnCollapsesToOneHash(t *testing.T) {
+	a := innerObject(t, "str_detail_ABCD3.json")
+	b := innerObject(t, "str_detail_ABCD3_reordered.json")
+
+	// The captured verbatim inner objects MUST differ byte-for-byte (key order
+	// permuted), or the fixtures do not actually demonstrate the hazard.
+	if string(a) == string(b) {
+		t.Fatal("fixtures do not exhibit key-order churn: the reordered fixture must permute object keys")
+	}
+
+	ca, err := canonicalizeJSON(a)
+	if err != nil {
+		t.Fatalf("canonicalize a: %v", err)
+	}
+	cb, err := canonicalizeJSON(b)
+	if err != nil {
+		t.Fatalf("canonicalize b: %v", err)
+	}
+	if string(ca) != string(cb) {
+		t.Fatalf("canonicalization did not collapse key-order churn:\nca=%s\ncb=%s", ca, cb)
+	}
+	if canon.HashBytes(ca) != canon.HashBytes(cb) {
+		t.Fatal("canonical hashes differ across the two key-order permutations")
+	}
+	// Canonical form must be sorted-key: gene < id < main_reference_region.
+	if g, i := strings.Index(string(ca), `"gene"`), strings.Index(string(ca), `"id"`); g < 0 || i < 0 || g > i {
+		t.Fatalf("canonical keys not ascending: %s", ca)
+	}
+	// reference_start (94418421) is an integer and must survive as the integer literal,
+	// never a float (UseNumber path).
+	if !strings.Contains(string(ca), `"start":94418421`) {
+		t.Fatalf("start must canonicalize as integer 94418421; got %s", ca)
+	}
+	if strings.Contains(string(ca), "94418421.0") || strings.Contains(string(ca), "9.4418421e") {
+		t.Fatalf("a coordinate leaked a float encoding; canon = %s", ca)
+	}
+}
+
+// TestCanonicalize_NullIsMissing proves a top-level JSON null yields (nil, nil) so the
+// id is treated as missing (the existing not-found-skip invariant holds either way).
+func TestCanonicalize_NullIsMissing(t *testing.T) {
+	out, err := canonicalizeJSON([]byte("null"))
+	if err != nil {
+		t.Fatalf("canonicalize null: %v", err)
+	}
+	if out != nil {
+		t.Fatalf("a null body must canonicalize to nil (missing), got %s", out)
+	}
+}
+
+// TestRetrieve_KeyOrderChurnSameRawAndVersion is the end-to-end determinism gate: the
+// SAME logical record served with two DIFFERENT object-key orderings must yield
+// byte-identical RawRecord.Raw AND an identical RecordSet.SourceVersion across the two
+// orderings — so a key-order permutation can never move the snapshot version. This
+// FAILS if canonicalization is removed at the Raw-build site (the two stored Raws would
+// then be the differing verbatim bytes).
+func TestRetrieve_KeyOrderChurnSameRawAndVersion(t *testing.T) {
+	retrieveWith := func(detailFixture string) contract.RecordSet {
+		f := newFakeDoer()
+		f.setDetail("ABCD3", 200, loadFixture(t, detailFixture))
+		c := newConn(t, f)
+		p := retrievePlan(t, c, contract.NormalizedQuery{SourceID: "gnomad", Operation: "get", IDs: []string{"ABCD3"}})
+		rs, _, err := c.Retrieve(p, noGov())
+		if err != nil {
+			t.Fatalf("Retrieve(%s): %v", detailFixture, err)
+		}
+		if len(rs.Records) != 1 {
+			t.Fatalf("Retrieve(%s): expected 1 record, got %d", detailFixture, len(rs.Records))
+		}
+		return rs
+	}
+
+	// Sanity: the two fixtures' inner objects differ byte-for-byte before canon.
+	if string(innerObject(t, "str_detail_ABCD3.json")) == string(innerObject(t, "str_detail_ABCD3_reordered.json")) {
+		t.Fatal("the two fixtures must differ in key order to make this test non-vacuous")
+	}
+
+	canonical := retrieveWith("str_detail_ABCD3.json")
+	scrambled := retrieveWith("str_detail_ABCD3_reordered.json")
+
+	if string(canonical.Records[0].Raw) != string(scrambled.Records[0].Raw) {
+		t.Fatalf("Raw bytes are not key-order-invariant:\ncanonical=%s\nscrambled=%s",
+			canonical.Records[0].Raw, scrambled.Records[0].Raw)
+	}
+	if canonical.SourceVersion != scrambled.SourceVersion {
+		t.Fatalf("SourceVersion drifted across key orderings: %q vs %q",
+			canonical.SourceVersion, scrambled.SourceVersion)
+	}
+}
+
 // --- Retrieve: complete / not-found-downgrade / 429 / 500 / single-shot ----
 
 func TestRetrieve_CompleteReconciles(t *testing.T) {

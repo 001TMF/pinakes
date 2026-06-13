@@ -586,6 +586,106 @@ func TestRetrieve_GetByIDDuplicateStillComplete(t *testing.T) {
 	}
 }
 
+// --- canonicalization: the pin-stability deviation -------------------------
+
+// TestCanonicalize_KeyOrderChurnCollapsesToOneHash is the keystone unit test: the SAME
+// logical prediction body served with DIFFERENT JSON object-key orderings must
+// canonicalize to byte-identical output and therefore ONE hash. Without
+// canonicalization a re-ordered key set would churn the content-addressed
+// SnapshotVersion even though the logical record is identical. It is non-vacuous: the
+// two fixtures' verbatim bytes DIFFER (asserted below), so removing canonicalization at
+// the Raw-build site would make the stored Raw — and thus the SnapshotVersion — differ
+// across orderings and the TestRetrieve_KeyOrderChurnSameRawAndVersion gate fail.
+func TestCanonicalize_KeyOrderChurnCollapsesToOneHash(t *testing.T) {
+	a := loadFixture(t, "pred_P69905.json")
+	b := loadFixture(t, "pred_P69905_reordered.json")
+
+	if strings.TrimSpace(string(a)) == strings.TrimSpace(string(b)) {
+		t.Fatal("fixtures do not exhibit key-order churn: the reordered fixture must permute object keys")
+	}
+
+	ca, err := canonicalizeJSON(a)
+	if err != nil {
+		t.Fatalf("canonicalize a: %v", err)
+	}
+	cb, err := canonicalizeJSON(b)
+	if err != nil {
+		t.Fatalf("canonicalize b: %v", err)
+	}
+	if string(ca) != string(cb) {
+		t.Fatalf("canonicalization did not collapse key-order churn:\nca=%s\ncb=%s", ca, cb)
+	}
+	if canon.HashBytes(ca) != canon.HashBytes(cb) {
+		t.Fatal("canonical hashes differ across the two key-order permutations")
+	}
+	// Array order is preserved (top-level value is still an array).
+	if len(ca) == 0 || ca[0] != '[' {
+		t.Fatalf("canonical form must remain a JSON array: %s", ca)
+	}
+	// Integer-vs-float fidelity (UseNumber): taxId 9606 stays an integer literal,
+	// globalMetricValue 98.06 stays a float literal.
+	if !strings.Contains(string(ca), `"taxId":9606`) {
+		t.Fatalf("taxId must canonicalize as integer 9606; got %s", ca)
+	}
+	if !strings.Contains(string(ca), `"globalMetricValue":98.06`) {
+		t.Fatalf("globalMetricValue must canonicalize as float 98.06; got %s", ca)
+	}
+}
+
+// TestCanonicalize_NullIsMissing proves a top-level JSON null yields (nil, nil) so the
+// accession is treated as missing (the 404-no-model skip invariant holds either way).
+func TestCanonicalize_NullIsMissing(t *testing.T) {
+	out, err := canonicalizeJSON([]byte("null"))
+	if err != nil {
+		t.Fatalf("canonicalize null: %v", err)
+	}
+	if out != nil {
+		t.Fatalf("a null body must canonicalize to nil (missing), got %s", out)
+	}
+}
+
+// TestRetrieve_KeyOrderChurnSameRawAndVersion is the end-to-end determinism gate: the
+// SAME logical record served with two DIFFERENT object-key orderings must yield
+// byte-identical RawRecord.Raw AND an identical RecordSet.SourceVersion across the two
+// orderings — so a key-order permutation can never move the snapshot version. The
+// SourceVersion is derived from the Raw bytes (max modelCreatedDate), so this gates
+// both the stored bytes and the version watermark. It FAILS if canonicalization is
+// removed at the Raw-build site.
+func TestRetrieve_KeyOrderChurnSameRawAndVersion(t *testing.T) {
+	retrieveWith := func(predFixture string) contract.RecordSet {
+		f := newFakeDoer()
+		f.set("GET", predURL("P69905"), 200, loadFixture(t, predFixture), nil)
+		c := newConn(t, f)
+		p := retrievePlan(t, c, contract.NormalizedQuery{SourceID: "alphafold", Operation: "get", IDs: []string{"P69905"}})
+		rs, _, err := c.Retrieve(p, noGov())
+		if err != nil {
+			t.Fatalf("Retrieve(%s): %v", predFixture, err)
+		}
+		if len(rs.Records) != 1 {
+			t.Fatalf("Retrieve(%s): expected 1 record, got %d", predFixture, len(rs.Records))
+		}
+		return rs
+	}
+
+	// Sanity: the two fixtures differ byte-for-byte before canon.
+	if strings.TrimSpace(string(loadFixture(t, "pred_P69905.json"))) ==
+		strings.TrimSpace(string(loadFixture(t, "pred_P69905_reordered.json"))) {
+		t.Fatal("the two fixtures must differ in key order to make this test non-vacuous")
+	}
+
+	canonical := retrieveWith("pred_P69905.json")
+	scrambled := retrieveWith("pred_P69905_reordered.json")
+
+	if string(canonical.Records[0].Raw) != string(scrambled.Records[0].Raw) {
+		t.Fatalf("Raw bytes are not key-order-invariant:\ncanonical=%s\nscrambled=%s",
+			canonical.Records[0].Raw, scrambled.Records[0].Raw)
+	}
+	if canonical.SourceVersion != scrambled.SourceVersion {
+		t.Fatalf("SourceVersion drifted across key orderings: %q vs %q",
+			canonical.SourceVersion, scrambled.SourceVersion)
+	}
+}
+
 // --- Normalize: 1:1, fragment-sorted, UseNumber, projection ----------------
 
 func TestNormalize_Deterministic_UseNumber(t *testing.T) {

@@ -324,7 +324,19 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 			// authoritative downgrades to BestEffort below — never a false Complete.
 			continue
 		}
-		raws = append(raws, contract.RawRecord{SourceAccession: id, Raw: body})
+		// CANONICALIZE the prediction body (decode → sorted-key re-serialize, array
+		// order preserved) before storing it as RawRecord.Raw, so a key-order
+		// permutation of the same logical record can never move the content-addressed
+		// SnapshotVersion. A canonical nil (a top-level JSON null) is treated as missing
+		// → skip, mirroring the 404-no-model path so the not-found invariant holds.
+		canonical, err := canonicalizeJSON(body)
+		if err != nil {
+			return contract.RecordSet{}, contract.Completeness{}, fmt.Errorf("alphafold: canonicalize %q: %w", id, err)
+		}
+		if canonical == nil {
+			continue
+		}
+		raws = append(raws, contract.RawRecord{SourceAccession: id, Raw: canonical})
 	}
 
 	// SourceVersion = COMPOSITE, data-derived: max(modelCreatedDate) over every
@@ -573,6 +585,111 @@ func backoff(attempt int, retryAfter time.Duration) {
 		d = maxBackoff
 	}
 	time.Sleep(d)
+}
+
+// --- canonicalization -------------------------------------------------------
+
+// canonicalizeJSON is the connector-local sorted-key canonicalizer (mirrored from
+// ensembl): it decodes the /api/prediction array body (UseNumber, so the
+// integer-vs-float distinction survives — globalMetricValue stays a float, taxId an
+// integer) into a generic value and re-emits it with EVERY object's keys recursively
+// sorted, while PRESERVING array element order. This produces byte-identical output
+// for any key-order permutation of the same logical JSON, so an upstream object-key
+// re-ordering between requests can never churn the content-addressed SnapshotVersion
+// (a pin-stability bug, NOT a determinism-claim break — Verify re-derives from the
+// stored bytes either way). The result is what is stored as RawRecord.Raw,
+// content-addressed, hashed, and re-derived by Verify.
+//
+// Array order is preserved deliberately: the prediction array's fragment order is the
+// byte order of Raw, and Normalize re-sorts the fragments by a Raw-derived key at
+// projection time — so the logical-record hash never depends on the stored array
+// order, and canonicalization only needs to neutralize object key order.
+//
+// A top-level JSON null decodes to a nil value and returns (nil, nil): the caller
+// treats that as a missing record, exactly like the 404-no-model skip path.
+func canonicalizeJSON(raw []byte) ([]byte, error) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var v any
+	if err := dec.Decode(&v); err != nil {
+		return nil, fmt.Errorf("decode: %w", err)
+	}
+	if v == nil {
+		return nil, nil
+	}
+	var buf bytes.Buffer
+	if err := encodeCanonical(&buf, v); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+// encodeCanonical writes v to buf as deterministic JSON: object keys are sorted
+// ascending by their raw string bytes, arrays preserve their element order, and
+// scalars are emitted via marshalNoEscape (total and deterministic for json.Number,
+// string, bool, and nil).
+func encodeCanonical(buf *bytes.Buffer, v any) error {
+	switch t := v.(type) {
+	case map[string]any:
+		keys := make([]string, 0, len(t))
+		for k := range t {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		buf.WriteByte('{')
+		for i, k := range keys {
+			if i > 0 {
+				buf.WriteByte(',')
+			}
+			kb, err := marshalNoEscape(k)
+			if err != nil {
+				return err
+			}
+			buf.Write(kb)
+			buf.WriteByte(':')
+			if err := encodeCanonical(buf, t[k]); err != nil {
+				return err
+			}
+		}
+		buf.WriteByte('}')
+		return nil
+	case []any:
+		buf.WriteByte('[')
+		for i, e := range t {
+			if i > 0 {
+				buf.WriteByte(',')
+			}
+			if err := encodeCanonical(buf, e); err != nil {
+				return err
+			}
+		}
+		buf.WriteByte(']')
+		return nil
+	default:
+		// Scalars: string, json.Number, bool, nil. Emitted deterministically with
+		// HTML-escaping DISABLED so a string value containing <, >, or & is preserved
+		// verbatim in the canonical Raw (json.Marshal would rewrite them). The decoded
+		// field value is identical either way, so the logical-record hash is unaffected.
+		b, err := marshalNoEscape(t)
+		if err != nil {
+			return fmt.Errorf("encode scalar %T: %w", t, err)
+		}
+		buf.Write(b)
+		return nil
+	}
+}
+
+// marshalNoEscape JSON-encodes v with HTML-escaping disabled and the trailing newline
+// json.Encoder appends trimmed, so it is a drop-in for json.Marshal inside the
+// canonicalizer that does not rewrite <, >, & in string values/keys.
+func marshalNoEscape(v any) ([]byte, error) {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	return bytes.TrimRight(b.Bytes(), "\n"), nil
 }
 
 // Normalize maps the source-native RecordSet to NormalizedRecords. It is a PURE
