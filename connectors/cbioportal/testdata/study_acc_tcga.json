@@ -1,0 +1,23 @@
+{
+  "studyId": "acc_tcga",
+  "cancerTypeId": "acc",
+  "name": "Adrenocortical Carcinoma (TCGA, Firehose Legacy)",
+  "description": "TCGA Adrenocortical Carcinoma.",
+  "publicStudy": true,
+  "pmid": "26165823",
+  "citation": "TCGA, Cancer Cell 2016",
+  "groups": "PUBLIC",
+  "status": 0,
+  "importDate": "2026-01-05 12:46:31",
+  "allSampleCount": 92,
+  "referenceGenome": "hg19",
+  "cancerType": {
+    "id": "acc",
+    "name": "Adrenocortical Carcinoma",
+    "dedicatedColor": "Purple",
+    "shortName": "ACC",
+    "parent": "adrenal_gland"
+  },
+  "readPermission": true,
+  "resourceCounts": []
+}
