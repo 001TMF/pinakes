@@ -149,14 +149,19 @@ func verifyHandler(h *core.Handler) http.HandlerFunc {
 const maxBodyBytes = 8 << 20
 
 // decodeBody unmarshals a POST verb's JSON request body into dst. It rejects a body
-// over maxBodyBytes and a body with trailing garbage after the JSON value
-// (DisallowUnknownFields is deliberately NOT set: the frozen request structs use
-// omitempty optional fields, and an unknown field is ignored, not a 500 — forward
-// compatibility for clients that send a newer field). An empty body decodes to the
-// zero request, which each verb validates per its own required-field rules.
+// over maxBodyBytes, a body with trailing garbage after the JSON value, and an
+// UNKNOWN field: DisallowUnknownFields is set so a typo'd or stale field is refused
+// locally as INVALID_FILTER (400), not silently dropped. This deliberately MATCHES
+// the MCP surface (mcp/render.go decodeArgs), so the same unknown-field input yields
+// the same CodeInvalidFilter on REST and MCP — runtime cross-surface parity, proven
+// by parity/runtime_test.go. (The frozen request contract is the source of truth;
+// agents that send a field it does not define get a precise, actionable rejection
+// rather than a quietly-ignored typo.) An empty body decodes to the zero request,
+// which each verb validates per its own required-field rules.
 func decodeBody(r *http.Request, dst any) error {
 	limited := http.MaxBytesReader(nil, r.Body, maxBodyBytes)
 	dec := json.NewDecoder(limited)
+	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
 		// EOF means an empty body: treat as the zero request (the verb enforces its
 		// own required fields and returns the right local refusal).
