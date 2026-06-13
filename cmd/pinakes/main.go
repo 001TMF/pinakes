@@ -65,6 +65,13 @@ func main() {
 		fmt.Printf("pinakes %s (commit %s, built %s)\n", version, commit, date)
 		return
 	}
+	// `pinakes config ...` manages the optional upstream api keys. It is CLI-ONLY
+	// (never an idl verb / MCP tool / REST route) and needs no engine, snapshot
+	// store, or network — so it runs here, before the engine-build path, and never
+	// touches the model/MCP surface.
+	if cmd == "config" {
+		os.Exit(runConfig(os.Args[2:]))
+	}
 	if cmd != "mcp" && cmd != "serve" && !isVerb(reg, cmd) {
 		fmt.Fprintf(os.Stderr, "pinakes: unknown command %q\n\n", cmd)
 		usage(reg)
@@ -146,6 +153,7 @@ func usage(reg *idl.Registry) {
 	fmt.Fprintln(os.Stderr, "surfaces:")
 	fmt.Fprintln(os.Stderr, "  mcp                  run the stdio MCP server (JSON-RPC over stdin/stdout)")
 	fmt.Fprintf(os.Stderr, "  serve [-addr ADDR]   run the local REST surface (default %s)\n", defaultServeAddr)
+	fmt.Fprintln(os.Stderr, "  config <subcommand>  manage optional upstream api keys (rate-limit only)")
 	fmt.Fprintln(os.Stderr, "  version              print version, commit, and build date")
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "verbs:")

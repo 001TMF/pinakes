@@ -29,14 +29,17 @@ Named for the *Pínakes*, the catalogue of the Library of Alexandria — the fir
 
 ## Install
 
-The fastest path is two lines — install the binary, then register it with your agent:
+Install the single static binary:
 
 ```sh
-brew install pinakes-sh/tap/pinakes
-claude mcp add --scope user pinakes -- pinakes mcp
+curl -fsSL https://get.pinakes.sh | sh
 ```
 
-That's it. No token, no Docker, no network at query time beyond the source databases themselves.
+No token, no Docker, no network at query time beyond the source databases themselves. The install script verifies the release's **SHA-256** checksum (and its **cosign** keyless signature when `cosign` is present) before installing anything.
+
+Then register `pinakes mcp` with your MCP client — **any** client (Claude, Cursor, Cline, Windsurf, Zed, …); see [Add to any MCP client](#add-to-any-mcp-client) below. *(In Claude Code, for example, that's one line: `claude mcp add --scope user pinakes -- pinakes mcp`.)*
+
+> **Homebrew (coming soon).** `brew install pinakes-sh/tap/pinakes` is pending the public Homebrew tap and is not live yet — use the `curl | sh` line above for now.
 
 ### Add to any MCP client
 
@@ -58,13 +61,13 @@ No `env`, no token, no Docker — fully local and offline. If your GUI app can't
 ### Other ways to install
 
 <details>
-<summary><b>Install script (verifies signature + checksum before installing)</b></summary>
+<summary><b>Homebrew (coming soon)</b></summary>
 
 ```sh
-curl -fsSL https://get.pinakes.sh | sh
+brew install pinakes-sh/tap/pinakes
 ```
 
-The script always verifies the release's **SHA-256** checksum, and — when `cosign` is installed — its **cosign keyless signature**, before installing anything. Without `cosign` it warns and proceeds checksum-only.
+Pending the public Homebrew tap — **not live yet**. Until then, use the `curl | sh` line above.
 </details>
 
 <details>
@@ -80,6 +83,29 @@ After installing, confirm the server is wired up by listing the catalogue:
 ```sh
 pinakes catalog
 ```
+
+---
+
+## API keys (optional)
+
+Pinakes works fully **without any key**. The only sources that benefit today are the two NCBI sources (`ncbi-protein`, `ncbi-virus`): supplying a free NCBI api key raises *your own* upstream rate limit (E-utilities and the NCBI Datasets API both lift to ~10 requests/sec with a key, vs 3–5 without).
+
+A key affects **rate limits only** — never the results, their order, or their hashes. Pinakes attaches the key to the outbound HTTP request alone; it never enters a snapshot, a record, or the reproducibility manifest, so a query is byte-identical and reproducible with or without a key.
+
+The single `ncbi` alias covers both NCBI sources. Set it via the scoped CLI (the key is read from **stdin**, never passed as an argument, and stored at `~/.config/pinakes/config.yaml` with `0600` permissions):
+
+```sh
+pinakes config set-key ncbi      # paste at the prompt, or: < keyfile
+pinakes config list              # shows which sources have a key (never the value)
+```
+
+Or supply it via the environment (overrides the file; nothing on disk):
+
+```sh
+export PINAKES_NCBI_API_KEY=…    # honored by both NCBI sources
+```
+
+Get a free key from your [NCBI account](https://www.ncbi.nlm.nih.gov/account/) → **Settings** → **API Key Management**. The key is never exposed to the model or the MCP surface — `pinakes config` is a local CLI only, and `get`/`list` redact the value unless you pass `--reveal`.
 
 ---
 

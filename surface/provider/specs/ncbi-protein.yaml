@@ -26,7 +26,11 @@ endpoints:
   #   GET /entrez/eutils/einfo.fcgi?db=protein&retmode=json
   #       -> einforesult.dbinfo[].dbbuild (the SourceVersion)
   rest: https://eutils.ncbi.nlm.nih.gov
-auth: none # an optional NCBI api_key raises 3->10 rps; "none" is the default mode.
+auth: api_key # OPTIONAL key: works fully without one (3 rps). A loaded NCBI key
+# raises this source to 10 rps and is attached ONLY to the outbound *http.Request
+# (api_key= query param) by the credential RoundTripper — it never reaches a URL
+# builder, RawRecord.Raw, the logical hash, the manifest, or a snapshot
+# (engine/contract/doc.go invariant 1: api_key is a transient credential).
 upstream_limit:
   # NCBI publishes 3 rps WITHOUT an api_key (live x-ratelimit-limit:3); 10 with a
   # key. burst == rps because NCBI's window is hard at 3. on_429 must be

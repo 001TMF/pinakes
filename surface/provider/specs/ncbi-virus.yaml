@@ -22,7 +22,11 @@ endpoints:
   #       one bare report JSON object per line (no reports[] envelope) +
   #       x-datasets-version header
   rest: https://api.ncbi.nlm.nih.gov
-auth: none # api_key optional (raises rps); not required
+auth: api_key # OPTIONAL key: works fully without one (5 rps). A loaded NCBI key
+# raises this source to 10 rps and is attached ONLY to the outbound *http.Request
+# ("api-key:" header) by the credential RoundTripper — it never reaches a URL
+# builder, RawRecord.Raw, the logical hash, the manifest, or a snapshot
+# (engine/contract/doc.go invariant 1: api_key is a transient credential).
 upstream_limit:
   # Unauthenticated ceiling per x-ratelimit-limit: 5. on_429 must be
   # backoff/queue/fail — a 429 may carry Retry-After, which the connector honors
