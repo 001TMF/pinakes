@@ -1,0 +1,18 @@
+{
+  "numberOfHits": 2,
+  "pageInfo": null,
+  "results": [
+    {
+      "id": "GO:0008150",
+      "name": "biological_process",
+      "aspect": "biological_process",
+      "isObsolete": false
+    },
+    {
+      "id": "GO:0008150",
+      "name": "biological_process",
+      "aspect": "biological_process",
+      "isObsolete": false
+    }
+  ]
+}

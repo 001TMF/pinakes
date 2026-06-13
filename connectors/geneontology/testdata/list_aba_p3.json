@@ -1,0 +1,7 @@
+{
+  "numberOfHits": 3,
+  "pageInfo": { "resultsPerPage": 1, "total": 3, "current": 3 },
+  "results": [
+    { "id": "GO:0000003", "name": "reproduction", "aspect": "biological_process", "isObsolete": false }
+  ]
+}

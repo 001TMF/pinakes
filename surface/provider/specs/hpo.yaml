@@ -1,0 +1,64 @@
+# connectors/hpo.yaml — the declarative part of the HPO (Human Phenotype
+# Ontology) connector. Deserializes into connectors.Spec and MUST pass
+# Spec.Validate(). The typed plugin (connectors/hpo/hpo.go) implements
+# contract.Connector for the part that is genuinely code: query planning,
+# retrieval, normalization, and the encoded filter semantics.
+id: hpo
+domain: phenotypes
+maturity: L2
+endpoints:
+  # Validate requires every endpoint URL to be https:// (SSRF/egress allowlist;
+  # spec.go). The JAX HPO Ontology API exposes a single REST base:
+  #   GET /api/hp/terms        -> the COMPLETE bare array of every HPO term
+  #                               (no pagination; len(array) is the authoritative total)
+  #   GET /api/hp/terms/{id}   -> one term by its HP:NNNNNNN id
+  rest: https://ontology.jax.org
+auth: none
+upstream_limit:
+  # JAX publishes no numeric rate limit and no guaranteed Retry-After. These are
+  # conservative; burst >= rps as Validate requires. on_429 must be
+  # backoff/queue/fail — 429 is a rate limit, not an outage, so the connector
+  # reports OutcomeThrottled and backs off (it does NOT trip the breaker).
+  rps: 5
+  burst: 10
+  on_429: backoff
+identifiers:
+  - hpo # HPO term id, e.g. HP:0000118 (the SourceAccession)
+license:
+  # The HPO is released under a CUSTOM "HPO License" (OBO Foundry lists it as
+  # "Custom"; the canonical terms live at https://hpo.jax.org/app/license and are
+  # NOT a clean redistributable SPDX id like CC0/CC-BY — historically the HPO
+  # license has carried a registration/notification expectation for some uses).
+  # Because redistribution-as-our-own-blob is therefore UNCERTAIN, we take the
+  # CONSERVATIVE posture mandated by the determinism contract: redistribute:false
+  # => IndexProxy (we index and proxy, we do not host-and-serve the raw ontology
+  # as our own snapshot). Not flagged copyleft (the custom license is not a
+  # share-alike license), so snapshot:false is consistent with redistribute:false.
+  # An attribution string is embedded regardless because the HPO requires citation;
+  # the custom SPDX id does not trip the CC-BY/ODbL attribution-required check, so
+  # this is included for correctness, not to satisfy Validate.
+  spdx: LicenseRef-HPO
+  redistribute: false
+  snapshot: false
+  copyleft: false
+  attribution: >-
+    Human Phenotype Ontology (HPO), © The Human Phenotype Ontology Consortium and
+    the Monarch Initiative. Used under the HPO License
+    (https://hpo.jax.org/app/license). Köhler S, et al. The Human Phenotype
+    Ontology in 2024. Nucleic Acids Res. 2024;52(D1):D1333-D1346.
+pagination:
+  # The term-list endpoint is single-shot (the whole ontology in one array), so
+  # there is no server page/offset/cursor — style: none. reconcile_count:true: the
+  # authoritative total is len(/api/hp/terms), reconciled against the de-duped
+  # fetched count, with a re-list at the end of the walk to catch mid-walk mutation.
+  style: none
+  reconcile_count: true
+outputs:
+  - json
+manifest:
+  # HPO terms carry no per-term release field; the connector derives
+  # RecordSet.SourceVersion deterministically as the lexicographic-max term id over
+  # the records (a Raw-derived, order-stable watermark Verify re-derives).
+  source_version_field: id
+  hash: sha256
+plugin: connectors/hpo/hpo.go

@@ -1,0 +1,11 @@
+{
+  "id": "HP:0001250",
+  "name": "Seizure",
+  "definition": "A seizure is an intermittent abnormality of nervous system physiology.",
+  "comment": "",
+  "descendantCount": 84,
+  "synonyms": ["Epileptic seizure", "Seizures"],
+  "xrefs": ["UMLS:C0036572", "SNOMEDCT_US:91175000"],
+  "publicationReferences": ["PMID:21482741"],
+  "translations": null
+}

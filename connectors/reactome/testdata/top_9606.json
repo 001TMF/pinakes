@@ -1,0 +1,5 @@
+[
+  {"stId": "R-HSA-68886", "dbId": 68886, "displayName": "M Phase", "schemaClass": "TopLevelPathway", "speciesName": "Homo sapiens"},
+  {"stId": "R-HSA-1640170", "dbId": 1640170, "displayName": "Cell Cycle", "schemaClass": "TopLevelPathway", "speciesName": "Homo sapiens"},
+  {"stId": "R-HSA-109581", "dbId": 109581, "displayName": "Apoptosis", "schemaClass": "TopLevelPathway", "speciesName": "Homo sapiens"}
+]

@@ -1,0 +1,17 @@
+{
+  "numberOfHits": 1,
+  "pageInfo": null,
+  "results": [
+    {
+      "id": "GO:0003700",
+      "name": "DNA-binding transcription factor activity",
+      "aspect": "molecular_function",
+      "isObsolete": false,
+      "usage": "Unrestricted",
+      "definition": { "text": "A transcription regulator activity that modulates transcription of gene sets via sequence-specific DNA binding to a transcription regulatory region." },
+      "synonyms": [
+        { "name": "transcription factor activity", "type": "exact" }
+      ]
+    }
+  ]
+}

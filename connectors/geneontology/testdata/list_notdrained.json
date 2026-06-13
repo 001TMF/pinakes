@@ -1,0 +1,18 @@
+{
+  "numberOfHits": 5,
+  "pageInfo": null,
+  "results": [
+    {
+      "id": "GO:0000001",
+      "name": "mitochondrion inheritance",
+      "aspect": "biological_process",
+      "isObsolete": false
+    },
+    {
+      "id": "GO:0000002",
+      "name": "mitochondrial genome maintenance",
+      "aspect": "biological_process",
+      "isObsolete": false
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "dbId": 1640170,
+  "stId": "R-HSA-1640170",
+  "stIdVersion": "R-HSA-1640170.2",
+  "displayName": "Cell Cycle",
+  "name": ["Cell Cycle"],
+  "schemaClass": "Pathway",
+  "className": "Pathway",
+  "speciesName": "Homo sapiens",
+  "species": [{"dbId": 48887, "displayName": "Homo sapiens", "stId": "R-HSA-48887"}],
+  "releaseDate": "2008-01-01",
+  "lastUpdatedDate": "2023-03-29",
+  "isInDisease": false
+}

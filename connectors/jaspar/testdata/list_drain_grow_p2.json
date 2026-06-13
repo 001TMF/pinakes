@@ -1,0 +1,8 @@
+{
+  "count": 4,
+  "next": "https://jaspar.elixir.no/api/v1/matrix/?format=json&page=3&page_size=2",
+  "previous": "https://jaspar.elixir.no/api/v1/matrix/?format=json&page=1&page_size=2",
+  "results": [
+    {"matrix_id": "MA0003.1", "name": "TFAP2A"}
+  ]
+}
