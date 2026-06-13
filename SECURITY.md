@@ -111,14 +111,29 @@ run the binary in a sandbox/network policy of their own (see also
 
 ## Credentials
 
-The engine stores and transmits **no credentials**.
+By default the engine stores and transmits **no credentials**: every source is
+public and works with no key. Most connector specs declare `auth: none`, and
+`Spec.Validate` restricts `auth` to a closed set (`connectors/spec.go`:
+`validAuth`).
 
-Every shipped connector spec declares `auth: none`
-(`surface/provider/specs/*.yaml` — all twelve sources), and `Spec.Validate`
-restricts `auth` to a closed set (`connectors/spec.go`: `validAuth`). The sources
-are public; some optionally accept an API key to raise rate limits, but the
-engine does not require, request, store, or send one. There are no secrets in the
-configuration and none on disk.
+**Optional API keys.** Two NCBI sources (`ncbi-protein`, `ncbi-virus`) declare
+`auth: api_key` so a user *may* supply their own NCBI key to raise their own
+upstream rate limit. This is entirely optional — with no key, behavior is
+byte-identical and the transport is unwrapped. When a key is configured it is
+handled conservatively:
+
+- It is set only via the CLI (`pinakes config set-key`, which reads the key from
+  **stdin**, never an argv argument), and stored in
+  `~/.config/pinakes/config.yaml` with `0600` permissions (mode-checked on read,
+  refused if group/world-readable), or supplied via `PINAKES_NCBI_API_KEY`.
+- It is attached **only** to the outbound `*http.Request` inside a source-aware
+  `http.RoundTripper` (`surface/provider/credentials.go`) — connectors never see
+  it, and it is **never** part of `RawRecord.Raw`, the logical-record hash, or any
+  manifest (hash purity; proven by a with/without-key byte-identical-hash test).
+  So a key changes rate limits, never results.
+- It is **never** exposed to the model / MCP surface (key config is CLI-only, not
+  an idl verb or MCP tool), never logged, and redacted by default in
+  `pinakes config get`/`list`.
 
 ## Local Surfaces
 
