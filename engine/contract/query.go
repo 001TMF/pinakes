@@ -41,8 +41,25 @@ type NormalizedQuery struct {
 	// ResolveTo is the target identifier namespace for a `resolve` request.
 	ResolveTo string `json:"resolve_to,omitempty" yaml:"resolve_to,omitempty"`
 
-	// Limit caps the number of records returned (0 = unbounded, subject to
-	// complete-or-fail reconciliation). Cursor is the opaque pagination cursor.
+	// Limit is a HARD CEILING on the number of records a FRESH retrieval may
+	// return (0 = unbounded). The resolver enforces it after retrieval: when a
+	// positive Limit is below the retrieved count, the result is truncated to the
+	// first Limit records (reproducible because the connector emits in an imposed
+	// deterministic order) and DOWNGRADED to best-effort — a bounded result is not
+	// the whole answer, so it can never be Complete (the complete-or-fail
+	// invariant) and is therefore served live and NON-reproducible (no snapshot is
+	// materialized for a truncated set). A genuinely-complete set within the limit
+	// is unaffected and still materializes a reproducible snapshot. A PINNED read
+	// (SnapshotVersion set) ignores Limit entirely: a snapshot is an immutable,
+	// exact, Complete artifact and is reproduced verbatim, so Verify stays
+	// consistent.
+	//
+	// This resolver ceiling bounds what is normalized/hashed/stored/served; it does
+	// NOT yet bound the CONNECTOR'S fetch memory. Having connectors honor
+	// plan.Query.Limit as a walk ceiling (so a huge upstream is never fully fetched
+	// into memory in the first place) is a tracked follow-up.
+	//
+	// Cursor is the opaque pagination cursor.
 	Limit  int64  `json:"limit,omitempty" yaml:"limit,omitempty"`
 	Cursor string `json:"cursor,omitempty" yaml:"cursor,omitempty"`
 
