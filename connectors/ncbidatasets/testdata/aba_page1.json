@@ -1,0 +1,7 @@
+{
+  "total_count": 4,
+  "next_page_token": "ABA_TOKEN3",
+  "reports": [
+    {"gene": {"gene_id": "11", "symbol": "NAT2", "description": "N-acetyltransferase 2", "tax_id": 9606, "taxname": "Homo sapiens", "type": "PROTEIN_CODING", "chromosomes": ["8"], "transcript_count": 2, "protein_count": 1}}
+  ]
+}

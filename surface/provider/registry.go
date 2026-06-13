@@ -11,6 +11,7 @@ import (
 	"github.com/pinakes/pinakes/connectors/clinvar"
 	"github.com/pinakes/pinakes/connectors/ensembl"
 	"github.com/pinakes/pinakes/connectors/gnomad"
+	"github.com/pinakes/pinakes/connectors/ncbidatasets"
 	"github.com/pinakes/pinakes/connectors/ncbiprotein"
 	"github.com/pinakes/pinakes/connectors/ncbivirus"
 	"github.com/pinakes/pinakes/connectors/openfda"
@@ -51,6 +52,7 @@ var registry = map[string]entry{
 	"clinvar":        {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return clinvar.New(s, hc) }, "clinvar/1.0.0"},
 	"ensembl":        {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return ensembl.New(s, hc) }, "ensembl/1.0.0"},
 	"gnomad":         {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return gnomad.New(s, hc) }, "gnomad/1.0.0"},
+	"ncbi-datasets":  {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return ncbidatasets.New(s, hc) }, "ncbi-datasets/1.0.0"},
 	"ncbi-protein":   {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return ncbiprotein.New(s, hc) }, "ncbi-protein/1.0.0"},
 	"ncbi-virus":     {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return ncbivirus.New(s, hc) }, "ncbi-virus/1.0.0"},
 	"openfda":        {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return openfda.New(s, hc) }, "openfda/1.0.0"},
