@@ -1,0 +1,8 @@
+{
+  "totalCount": 3,
+  "nextPageToken": "RELIST_TOKEN2",
+  "studies": [
+    {"protocolSection": {"identificationModule": {"nctId": "NCT00000003", "briefTitle": "Gamma Study"}, "statusModule": {"overallStatus": "COMPLETED"}, "designModule": {"studyType": "INTERVENTIONAL", "enrollmentInfo": {"count": 250, "type": "ACTUAL"}}}},
+    {"protocolSection": {"identificationModule": {"nctId": "NCT00000001", "briefTitle": "Alpha Study"}, "statusModule": {"overallStatus": "COMPLETED"}, "designModule": {"studyType": "INTERVENTIONAL", "enrollmentInfo": {"count": 40, "type": "ACTUAL"}}}}
+  ]
+}

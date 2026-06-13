@@ -1,0 +1,62 @@
+# surface/provider/specs/clinicaltrials.yaml — the declarative part of the
+# ClinicalTrials.gov API v2 connector. Deserializes into connectors.Spec and MUST
+# pass Spec.Validate(). The typed plugin (connectors/clinicaltrials/clinicaltrials.go)
+# implements contract.Connector for the part that is genuinely code: query planning,
+# the nextPageToken cursor walk, count reconciliation, normalization, and the encoded
+# web-UI filter semantics. This is a CURSOR (opaque pageToken) archetype whose
+# authoritative total (totalCount) and continuation token (nextPageToken) are BODY
+# fields, and whose only sortable fields are dates/numbers — so the imposed TOTAL
+# order over nctId is applied client-side before emit (see the plugin header).
+id: clinicaltrials
+domain: clinical_trials
+maturity: L2
+endpoints:
+  # Validate requires every endpoint URL to be https:// (SSRF/egress allowlist;
+  # spec.go). One REST host serves both the search and the per-study paths:
+  #   GET /studies?query.cond=...&countTotal=true&sort=...&pageSize=...&pageToken=...
+  #       -> {"studies":[{"protocolSection":{"identificationModule":{"nctId":...}}}],
+  #           "totalCount": N, "nextPageToken": "..."}
+  #   GET /studies/{nctId} -> a single study object (same protocolSection shape)
+  rest: https://clinicaltrials.gov/api/v2
+auth: none           # no API key required; public US Government registry
+upstream_limit:
+  # ClinicalTrials.gov publishes no hard documented per-IP cap but asks clients to
+  # be reasonable; these are conservative and satisfy Validate (burst >= rps). on_429
+  # must be backoff/queue/fail — the plugin maps HTTP 429 -> OutcomeThrottled + capped
+  # backoff (honoring Retry-After if present); it does NOT trip the breaker.
+  rps: 5
+  burst: 10
+  on_429: backoff
+identifiers:
+  - nct              # the per-study nctId, e.g. NCT01234567
+license:
+  # ClinicalTrials.gov is maintained by the US NIH/NLM; its data are US Government
+  # work and in the public domain (no copyright, no required attribution). CC0-1.0 is
+  # the engine-correct public-domain mapping (matches openfda/pubchem/pdb):
+  # spec.Validate's requiresAttribution does NOT fire. copyleft:false +
+  # redistribute:true => HostServe => materializable, so an L2 pinned snapshot is
+  # byte-reproducible.
+  spdx: CC0-1.0
+  redistribute: true
+  snapshot: true
+  copyleft: false
+pagination:
+  # The /studies endpoint pages by an OPAQUE pageToken cursor: the first page sends
+  # no token, each response carries nextPageToken, and the walk continues until it is
+  # empty/absent. reconcile_count:true — totalCount (returned when countTotal=true) is
+  # the authoritative total the connector reconciles against for complete-or-fail. The
+  # pageToken is transient: it is NEVER stored in a RawRecord and NEVER enters the hash.
+  # pageSize is the API cap (1000).
+  style: token
+  reconcile_count: true
+  page_size: 1000
+outputs:
+  - json
+manifest:
+  # ClinicalTrials.gov has no single per-query release watermark in the body, so the
+  # connector stamps RecordSet.SourceVersion as a data-derived digest over the
+  # canonicalized record bytes (the resolver bakes it into the content-addressed
+  # snapshot, so Verify re-derives it from the stored bytes — it is ATTESTED).
+  source_version_field: data_digest
+  hash: sha256
+plugin: connectors/clinicaltrials/clinicaltrials.go

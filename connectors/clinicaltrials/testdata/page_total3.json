@@ -1,0 +1,8 @@
+{
+  "totalCount": 3,
+  "studies": [
+    {"protocolSection": {"identificationModule": {"nctId": "NCT00000001", "briefTitle": "Alpha Study"}, "statusModule": {"overallStatus": "COMPLETED"}, "designModule": {"studyType": "INTERVENTIONAL", "phases": ["PHASE1"], "enrollmentInfo": {"count": 40, "type": "ACTUAL"}}, "conditionsModule": {"conditions": ["Lung Cancer"]}}},
+    {"protocolSection": {"identificationModule": {"nctId": "NCT00000002", "briefTitle": "Beta Study"}, "statusModule": {"overallStatus": "RECRUITING"}, "designModule": {"studyType": "OBSERVATIONAL", "enrollmentInfo": {"count": 100, "type": "ESTIMATED"}}, "conditionsModule": {"conditions": ["Breast Cancer", "Lung Cancer"]}}},
+    {"protocolSection": {"identificationModule": {"nctId": "NCT00000003", "briefTitle": "Gamma Study"}, "statusModule": {"overallStatus": "COMPLETED"}, "designModule": {"studyType": "INTERVENTIONAL", "phases": ["PHASE2", "PHASE3"], "enrollmentInfo": {"count": 250, "type": "ACTUAL"}}, "conditionsModule": {"conditions": ["Melanoma"]}}}
+  ]
+}

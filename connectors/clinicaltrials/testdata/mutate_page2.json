@@ -1,0 +1,6 @@
+{
+  "totalCount": 2,
+  "studies": [
+    {"protocolSection": {"identificationModule": {"nctId": "NCT00000002", "briefTitle": "Beta Study"}, "statusModule": {"overallStatus": "RECRUITING"}, "designModule": {"studyType": "OBSERVATIONAL", "enrollmentInfo": {"count": 100, "type": "ESTIMATED"}}}}
+  ]
+}

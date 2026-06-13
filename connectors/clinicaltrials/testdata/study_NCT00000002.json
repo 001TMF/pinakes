@@ -1,0 +1,8 @@
+{
+  "protocolSection": {
+    "identificationModule": {"nctId": "NCT00000002", "briefTitle": "Beta Study", "organization": {"fullName": "Beta Medical Center"}},
+    "statusModule": {"overallStatus": "RECRUITING", "lastUpdatePostDateStruct": {"date": "2024-02-10"}},
+    "designModule": {"studyType": "OBSERVATIONAL", "enrollmentInfo": {"count": 100, "type": "ESTIMATED"}},
+    "conditionsModule": {"conditions": ["Breast Cancer", "Lung Cancer"]}
+  }
+}
