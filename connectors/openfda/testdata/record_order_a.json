@@ -1,0 +1,13 @@
+{
+  "id": "aaaa1111-0000-0000-0000-000000000001",
+  "set_id": "set-aspirin-0001",
+  "version": "3",
+  "effective_time": "20240115",
+  "openfda": {
+    "brand_name": ["Aspirin"],
+    "generic_name": ["ASPIRIN"],
+    "manufacturer_name": ["Acme Pharma"],
+    "rxcui": ["1191"],
+    "unii": ["R16CO5Y76E"]
+  }
+}

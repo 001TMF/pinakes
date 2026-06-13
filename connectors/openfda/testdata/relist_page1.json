@@ -1,0 +1,34 @@
+{
+  "meta": {
+    "disclaimer": "Do not rely on openFDA to make decisions regarding medical care.",
+    "license": "https://open.fda.gov/license/",
+    "last_updated": "2026-05-30",
+    "results": {
+      "skip": 2,
+      "limit": 2,
+      "total": 3
+    }
+  },
+  "results": [
+    {
+      "id": "bbbb2222-0000-0000-0000-000000000002",
+      "set_id": "set-aspirin-0002",
+      "version": "1",
+      "effective_time": "20230701",
+      "openfda": {
+        "brand_name": ["Aspirin Extra"],
+        "generic_name": ["ASPIRIN"]
+      }
+    },
+    {
+      "id": "cccc3333-0000-0000-0000-000000000003",
+      "set_id": "set-aspirin-0003",
+      "version": "2",
+      "effective_time": "20221220",
+      "openfda": {
+        "brand_name": ["Aspirin Plus"],
+        "generic_name": ["ASPIRIN"]
+      }
+    }
+  ]
+}

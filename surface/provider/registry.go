@@ -11,6 +11,7 @@ import (
 	"github.com/pinakes/pinakes/connectors/gnomad"
 	"github.com/pinakes/pinakes/connectors/ncbiprotein"
 	"github.com/pinakes/pinakes/connectors/ncbivirus"
+	"github.com/pinakes/pinakes/connectors/openfda"
 	"github.com/pinakes/pinakes/connectors/pdb"
 	"github.com/pinakes/pinakes/connectors/pubchem"
 	"github.com/pinakes/pinakes/connectors/uniprot"
@@ -48,6 +49,7 @@ var registry = map[string]entry{
 	"gnomad":       {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return gnomad.New(s, hc) }, "gnomad/1.0.0"},
 	"ncbi-protein": {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return ncbiprotein.New(s, hc) }, "ncbi-protein/1.0.0"},
 	"ncbi-virus":   {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return ncbivirus.New(s, hc) }, "ncbi-virus/1.0.0"},
+	"openfda":      {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return openfda.New(s, hc) }, "openfda/1.0.0"},
 	"pdb":          {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return pdb.New(s, hc) }, "pdb/1.0.0"},
 	"pubchem":      {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return pubchem.New(s, hc) }, "pubchem/1.0.0"},
 	"uniprot":      {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return uniprot.New(s, hc) }, "uniprot/1.0.0"},

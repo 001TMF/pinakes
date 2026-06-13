@@ -1,0 +1,34 @@
+id: openfda
+domain: drug_labels
+maturity: L2
+endpoints:
+  rest: https://api.fda.gov
+auth: none           # no API key required; unauthenticated ~240 req/min per IP
+upstream_limit:
+  rps: 4             # ~240/min no-key cap => ~4 req/s sustained
+  burst: 4           # burst must be >= rps (Validate); openFDA is per-minute strict, keep == rps
+  on_429: backoff    # the plugin maps HTTP 429 -> throttled backoff (honors Retry-After if present)
+identifiers:
+  - spl_id           # the unique per-record drug/label document "id"
+  - spl_set_id       # set_id groups label versions
+  - rxcui            # cross-source RxNorm concept id (openfda.rxcui)
+  - unii             # cross-source FDA substance id (openfda.unii)
+license:
+  # openFDA serves US FDA public-domain data (US Government work, no copyright).
+  # No copyleft, no legally-required attribution. CC0-1.0 is the engine-correct
+  # public-domain mapping (matches pubchem/pdb): spec.Validate's requiresAttribution
+  # does NOT fire. copyleft:false + redistribute:true => HostServe => materializable.
+  spdx: CC0-1.0
+  redistribute: true
+  snapshot: true
+  copyleft: false
+pagination:
+  style: offset           # skip / limit (limit<=1000, skip<=25000); search_after past the window
+  reconcile_count: true   # meta.results.total is the authoritative total
+  page_size: 1000         # openFDA limit cap is 1000
+outputs:
+  - json
+manifest:
+  source_version_field: data_digest   # data-derived watermark over canonicalized record bytes
+  hash: sha256
+plugin: connectors/openfda/openfda.go
