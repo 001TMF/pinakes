@@ -1,0 +1,23 @@
+{
+  "studyId": "luad_tcga",
+  "cancerTypeId": "luad",
+  "name": "Lung Adenocarcinoma (TCGA, Firehose Legacy)",
+  "description": "TCGA Lung Adenocarcinoma.",
+  "publicStudy": true,
+  "pmid": "25079552",
+  "citation": "TCGA, Nature 2014",
+  "groups": "PUBLIC",
+  "status": 0,
+  "importDate": "2026-01-05 10:38:02",
+  "allSampleCount": 585,
+  "referenceGenome": "hg19",
+  "cancerType": {
+    "id": "luad",
+    "name": "Lung Adenocarcinoma",
+    "dedicatedColor": "Gainsboro",
+    "shortName": "LUAD",
+    "parent": "nsclc"
+  },
+  "readPermission": true,
+  "resourceCounts": []
+}

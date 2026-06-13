@@ -1,0 +1,39 @@
+id: cbioportal
+domain: cancer_genomics
+maturity: L2
+endpoints:
+  rest: https://www.cbioportal.org/api
+auth: none           # the public cBioPortal API requires no key
+upstream_limit:
+  rps: 5             # conservative; cBioPortal is a shared public service, no published per-IP cap
+  burst: 5           # burst must be >= rps (Validate); keep == rps to stay polite
+  on_429: backoff    # the plugin maps HTTP 429 -> throttled backoff (honors Retry-After if present)
+identifiers:
+  - cbioportal_study # the unique per-record "studyId" (e.g. brca_tcga)
+  - cancer_type_id   # the cancerTypeId ontology key carried on each study
+license:
+  # cBioPortal AGGREGATES studies whose UNDERLYING data licenses are heterogeneous
+  # (per-study terms vary, many TCGA/derived sets carry use restrictions). The portal
+  # METADATA we expose (the /studies catalog) is openly accessible and citeable and is
+  # released by cBioPortal under ODC-By-1.0 (Open Data Commons Attribution). Because
+  # the broader redistribution rights across the aggregated study corpus are UNCERTAIN,
+  # we are CONSERVATIVE: redistribute:false => Posture IndexProxy (index-and-proxy,
+  # never host-and-serve as our own blob), and snapshot:false (no L3 materialization).
+  # ODC-By does NOT match spec.Validate's requiresAttribution prefixes (CC-BY*/ODBL*),
+  # so the attribution string is supplied voluntarily, not forced. copyleft:false
+  # (ODC-By is attribution-only, not share-alike).
+  spdx: ODC-By-1.0
+  redistribute: false
+  snapshot: false
+  copyleft: false
+  attribution: "Data from cBioPortal for Cancer Genomics (cbioportal.org)."
+pagination:
+  style: offset           # pageNumber / pageSize (0-based page index)
+  reconcile_count: true   # the authoritative total is the "total-count" RESPONSE HEADER (never hashed)
+  page_size: 10000        # one-page walk of the (low-hundreds) study catalog; clamped to [1,100000]
+outputs:
+  - json
+manifest:
+  source_version_field: data_digest   # data-derived watermark over canonicalized study bytes (no upstream release field)
+  hash: sha256
+plugin: connectors/cbioportal/cbioportal.go

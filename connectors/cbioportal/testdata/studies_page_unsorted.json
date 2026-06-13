@@ -1,0 +1,71 @@
+[
+  {
+    "studyId": "luad_tcga",
+    "cancerTypeId": "luad",
+    "name": "Lung Adenocarcinoma (TCGA, Firehose Legacy)",
+    "description": "TCGA Lung Adenocarcinoma.",
+    "publicStudy": true,
+    "pmid": "25079552",
+    "citation": "TCGA, Nature 2014",
+    "groups": "PUBLIC",
+    "status": 0,
+    "importDate": "2026-01-05 10:38:02",
+    "allSampleCount": 585,
+    "referenceGenome": "hg19",
+    "cancerType": {
+      "id": "luad",
+      "name": "Lung Adenocarcinoma",
+      "dedicatedColor": "Gainsboro",
+      "shortName": "LUAD",
+      "parent": "nsclc"
+    },
+    "readPermission": true,
+    "resourceCounts": []
+  },
+  {
+    "studyId": "acc_tcga",
+    "cancerTypeId": "acc",
+    "name": "Adrenocortical Carcinoma (TCGA, Firehose Legacy)",
+    "description": "TCGA Adrenocortical Carcinoma.",
+    "publicStudy": true,
+    "pmid": "26165823",
+    "citation": "TCGA, Cancer Cell 2016",
+    "groups": "PUBLIC",
+    "status": 0,
+    "importDate": "2026-01-05 12:46:31",
+    "allSampleCount": 92,
+    "referenceGenome": "hg19",
+    "cancerType": {
+      "id": "acc",
+      "name": "Adrenocortical Carcinoma",
+      "dedicatedColor": "Purple",
+      "shortName": "ACC",
+      "parent": "adrenal_gland"
+    },
+    "readPermission": true,
+    "resourceCounts": []
+  },
+  {
+    "studyId": "brca_tcga",
+    "cancerTypeId": "brca",
+    "name": "Breast Invasive Carcinoma (TCGA, Firehose Legacy)",
+    "description": "TCGA Breast Invasive Carcinoma.",
+    "publicStudy": true,
+    "pmid": "23000897",
+    "citation": "TCGA, Nature 2012",
+    "groups": "PUBLIC",
+    "status": 0,
+    "importDate": "2026-01-05 11:02:10",
+    "allSampleCount": 1108,
+    "referenceGenome": "hg19",
+    "cancerType": {
+      "id": "brca",
+      "name": "Invasive Breast Carcinoma",
+      "dedicatedColor": "HotPink",
+      "shortName": "BRCA",
+      "parent": "breast"
+    },
+    "readPermission": true,
+    "resourceCounts": []
+  }
+]

@@ -5,6 +5,7 @@ import (
 
 	"github.com/pinakes/pinakes/connectors"
 	"github.com/pinakes/pinakes/connectors/alphafold"
+	"github.com/pinakes/pinakes/connectors/cbioportal"
 	"github.com/pinakes/pinakes/connectors/chembl"
 	"github.com/pinakes/pinakes/connectors/clinicaltrials"
 	"github.com/pinakes/pinakes/connectors/clinvar"
@@ -44,6 +45,7 @@ type entry struct {
 // is caught (factory drift).
 var registry = map[string]entry{
 	"alphafold":      {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return alphafold.New(s, hc) }, "alphafold/1.0.0"},
+	"cbioportal":     {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return cbioportal.New(s, hc) }, "cbioportal/1.0.0"},
 	"chembl":         {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return chembl.New(s, hc) }, "chembl/1.0.0"},
 	"clinicaltrials": {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return clinicaltrials.New(s, hc) }, "clinicaltrials/1.0.0"},
 	"clinvar":        {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return clinvar.New(s, hc) }, "clinvar/1.0.0"},

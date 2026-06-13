@@ -1,0 +1,23 @@
+{
+  "resourceCounts": [],
+  "readPermission": true,
+  "cancerType": {
+    "parent": "breast",
+    "shortName": "BRCA",
+    "dedicatedColor": "HotPink",
+    "name": "Invasive Breast Carcinoma",
+    "id": "brca"
+  },
+  "referenceGenome": "hg19",
+  "allSampleCount": 1108,
+  "importDate": "2026-01-05 11:02:10",
+  "status": 0,
+  "groups": "PUBLIC",
+  "citation": "TCGA, Nature 2012",
+  "pmid": "23000897",
+  "publicStudy": true,
+  "description": "TCGA Breast Invasive Carcinoma.",
+  "name": "Breast Invasive Carcinoma (TCGA, Firehose Legacy)",
+  "cancerTypeId": "brca",
+  "studyId": "brca_tcga"
+}
