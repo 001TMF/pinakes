@@ -3,9 +3,9 @@ package governor
 import (
 	"context"
 	"errors"
-	"runtime"
 	"sort"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -40,6 +40,34 @@ func peakPerWindow(times []time.Time, window time.Duration) int {
 //	bounded on BOTH axes (a virtual-time ceiling AND a max step count) and fails
 //	the test loudly the instant it exceeds either, rather than hanging. Always run
 //	`go test ./engine/governor/... -race -timeout 60s`.
+//
+// DETERMINISM (Go 1.26 testing/synctest). The harness runs each concurrent test
+// inside a synctest BUBBLE (see bubbleTest). The Governor's dispatcher goroutine,
+// the per-source timers, and every worker goroutine are started inside the bubble,
+// so they are all bubble members. The previous harness "let the goroutines run" by
+// spinning runtime.Gosched() busy-loops before advancing the virtualClock or
+// reading a condition; under -race CPU contention that coordination was
+// scheduling-dependent, so the clock could advance (or a measurement be taken) at a
+// moment a worker had not yet made its mock call — a flaky measured outcome, never a
+// real data race. The bubble replaces every such busy-loop with synctest.Wait(),
+// which blocks until ALL OTHER bubble goroutines are DURABLY BLOCKED — a precise,
+// scheduling-independent quiescence barrier. pump now advances virtual time ONLY at
+// that barrier, so the grant -> mock-call -> report cycle has fully settled at the
+// current virtual instant before the clock moves on. The injected-clock production
+// seam is untouched; the virtualClock remains the time source for both the
+// dispatcher and the mock, so the buckets/adaptive/breaker still elapse in the same
+// virtual time — only the test-side coordination became deterministic.
+
+// bubbleTest runs fn inside a synctest bubble. Every test that drives the dispatcher
+// concurrently (via pump or an await* barrier) MUST run inside a bubble so its
+// goroutines, timers, and channels are bubble members and synctest.Wait() is a valid
+// quiescence signal. The bubble also asserts no goroutine leaks: t.Cleanup(g.Close)
+// joins the dispatcher, and each test joins its workers, so the bubble drains
+// cleanly.
+func bubbleTest(t *testing.T, fn func(t *testing.T)) {
+	t.Helper()
+	synctest.Test(t, fn)
+}
 
 // nextDeadline returns the earliest pending virtual-timer deadline, if any. It is
 // test-only scheduling introspection that lets pump advance virtual time straight
@@ -53,13 +81,17 @@ func (c *virtualClock) nextDeadline() (time.Time, bool) {
 	return c.timers[0].deadline, true
 }
 
-// pump drives virtual time forward until done() reports true. Each iteration it
-// first yields generously so every runnable goroutine (the per-source dispatchers
-// and the worker goroutines) makes all the progress it can at the current virtual
-// instant, then advances the clock to the next armed timer deadline so the
+// pump drives virtual time forward until done() reports true. It MUST run inside a
+// synctest bubble (see bubbleTest). Each iteration it first calls synctest.Wait(),
+// which blocks until every OTHER bubble goroutine — the source dispatchers and the
+// worker goroutines — is DURABLY BLOCKED, i.e. the workload has fully settled at the
+// current virtual instant (every grant made, every mock call made, every report
+// applied, the dispatcher back in its select). Only THEN, at that quiescent barrier,
+// does it advance the virtualClock to the next armed timer deadline so the
 // dispatchers' retry timers, token-bucket refills, adaptive cooldowns, and breaker
-// windows elapse. When no timer is armed yet (a dispatcher is momentarily between
-// drain and arm) it nudges time forward a touch and re-checks.
+// windows elapse. This removes ALL goroutine-scheduling dependence: the prior
+// runtime.Gosched() busy-loop could let the clock advance before a worker had made
+// its call, skewing a measured peak/window/ratio; the Wait() barrier cannot.
 //
 // It is BOUNDED on two independent axes — a virtual-time ceiling and a hard step
 // cap — and calls t.Fatalf the moment either is exceeded. Because rate limiting in
@@ -70,29 +102,30 @@ func pump(t *testing.T, clk *virtualClock, done func() bool, maxVirtual time.Dur
 	t.Helper()
 	start := clk.Now()
 	for step := 0; step < maxSteps; step++ {
-		// Let every goroutine that can run at the current virtual time do so.
-		for y := 0; y < 64; y++ {
-			runtime.Gosched()
-		}
+		// Barrier: block until every other bubble goroutine is durably blocked, so the
+		// workload has fully quiesced at the current virtual instant before we read
+		// done() or advance the clock. This is the deterministic replacement for the
+		// old Gosched() busy-loop.
+		synctest.Wait()
 		if done() {
 			return
 		}
 		if clk.Now().Sub(start) > maxVirtual {
 			t.Fatalf("pump: exceeded virtual-time ceiling %v at step %d without completing — this is a stall bug, not a slow test", maxVirtual, step)
 		}
-		if dl, ok := clk.nextDeadline(); ok {
-			// A dispatcher is waiting on a future deadline: jump straight to it.
-			adv := dl.Sub(clk.Now())
-			if adv <= 0 {
-				adv = time.Microsecond
-			}
-			clk.Advance(adv)
+		dl, ok := clk.nextDeadline()
+		if !ok {
+			// Everything is durably blocked AND no timer is armed, yet done() is false:
+			// no event can ever fire, so the workload can never complete. That is a real
+			// stall (a deadlock or a dropped reply), surfaced loudly instead of hanging.
+			t.Fatalf("pump: all goroutines durably blocked with no armed timer at step %d, but done() is false — deadlock/stall, not a slow test", step)
 		}
-		// No armed timer: do NOT advance virtual time — there is nothing to fire, so
-		// advancing would only inflate virtual time toward the ceiling while we wait
-		// (under load) for in-flight workers to report. Just loop and yield again; a
-		// dispatcher with pending work always arms a timer, so a real deadline
-		// reappears, while a genuine stall is still caught by the step cap below.
+		// A dispatcher is waiting on a future deadline: jump straight to it.
+		adv := dl.Sub(clk.Now())
+		if adv <= 0 {
+			adv = time.Microsecond
+		}
+		clk.Advance(adv)
 	}
 	t.Fatalf("pump: exceeded %d steps without completing — this is a stall bug, not a slow test", maxSteps)
 }
@@ -126,64 +159,56 @@ func drainBurst(t *testing.T, g *Governor, src string, burst int) {
 	}
 }
 
-// awaitQueued spins (yielding only — it NEVER advances virtual time) until the
-// source's queue depth reaches want, so all workers are enqueued before any grant
-// can happen. It is bounded and fails loudly rather than spinning forever.
+// awaitQueued blocks (at a synctest quiescence barrier — it NEVER advances virtual
+// time) until the source's queue depth reaches want, so all workers are enqueued
+// before any grant can happen. synctest.Wait returns once every other bubble
+// goroutine is durably blocked: the workers that are going to queue have queued (and
+// are blocked on their reply channels) and the dispatcher is back in its select, so
+// the queue depth has settled. Fails loudly if it has not reached want. Must run
+// inside a bubble.
 func awaitQueued(t *testing.T, g *Governor, src string, want int) {
 	t.Helper()
-	for i := 0; i < 200000; i++ {
-		if st, ok := g.Stats(src); ok && st.QueuedRequests >= want {
-			return
-		}
-		runtime.Gosched()
+	synctest.Wait()
+	if st, ok := g.Stats(src); !ok || st.QueuedRequests < want {
+		t.Fatalf("awaitQueued: only %d/%d requests enqueued at quiescence — workers are not queueing", st.QueuedRequests, want)
 	}
-	st, _ := g.Stats(src)
-	t.Fatalf("awaitQueued: only %d/%d requests enqueued after the bound — workers are not queueing", st.QueuedRequests, want)
 }
 
-// awaitBreaker polls the source's breaker state (yielding only, NEVER advancing
-// virtual time) until it reaches want, so a test can synchronize on the
-// asynchronously-applied completion reports that drive the breaker. Bounded; fails
-// loudly rather than spinning forever.
+// awaitBreaker blocks at a synctest quiescence barrier (NEVER advancing virtual
+// time) until the source's breaker reaches want, synchronizing on the
+// asynchronously-applied completion reports that drive the breaker: once the
+// reporting goroutines are durably blocked the dispatcher has drained doneCh and the
+// breaker state has settled. Fails loudly otherwise. Must run inside a bubble.
 func awaitBreaker(t *testing.T, g *Governor, src, want string) {
 	t.Helper()
-	for i := 0; i < 200000; i++ {
-		if st, ok := g.Stats(src); ok && st.BreakerState == want {
-			return
-		}
-		runtime.Gosched()
+	synctest.Wait()
+	if st, ok := g.Stats(src); !ok || st.BreakerState != want {
+		t.Fatalf("awaitBreaker: breaker for %q is %q at quiescence, want %q", src, st.BreakerState, want)
 	}
-	st, _ := g.Stats(src)
-	t.Fatalf("awaitBreaker: breaker for %q never reached %q (stuck at %q)", src, want, st.BreakerState)
 }
 
-// awaitStat polls a source's stats (yielding only, never advancing virtual time)
-// until pred holds, so a test can synchronize on asynchronously-applied
-// completion reports. Bounded; fails loudly with the last observed stats.
+// awaitStat blocks at a synctest quiescence barrier (never advancing virtual time)
+// until pred holds over the source's settled stats, synchronizing on the
+// asynchronously-applied completion reports. Fails loudly with the observed stats.
+// Must run inside a bubble.
 func awaitStat(t *testing.T, g *Governor, src string, pred func(SourceStats) bool, what string) {
 	t.Helper()
-	for i := 0; i < 200000; i++ {
-		if st, ok := g.Stats(src); ok && pred(st) {
-			return
-		}
-		runtime.Gosched()
+	synctest.Wait()
+	if st, ok := g.Stats(src); !ok || !pred(st) {
+		t.Fatalf("awaitStat(%s): %q does not hold at quiescence; got=%+v", src, what, st)
 	}
-	st, _ := g.Stats(src)
-	t.Fatalf("awaitStat(%s): %q never held; last=%+v", src, what, st)
 }
 
-// awaitCooling polls (yielding only, never advancing virtual time) until the
-// source registers an active Retry-After cooldown, so a test can synchronize on
-// the asynchronously-applied Throttled completion. Bounded; fails loudly.
+// awaitCooling blocks at a synctest quiescence barrier (never advancing virtual
+// time) until the source registers an active Retry-After cooldown, synchronizing on
+// the asynchronously-applied Throttled completion. Fails loudly otherwise. Must run
+// inside a bubble.
 func awaitCooling(t *testing.T, g *Governor, src string) {
 	t.Helper()
-	for i := 0; i < 200000; i++ {
-		if st, ok := g.Stats(src); ok && st.CoolingDown {
-			return
-		}
-		runtime.Gosched()
+	synctest.Wait()
+	if st, ok := g.Stats(src); !ok || !st.CoolingDown {
+		t.Fatalf("awaitCooling: source %q is not cooling down at quiescence", src)
 	}
-	t.Fatalf("awaitCooling: source %q never entered a Retry-After cooldown", src)
 }
 
 // served classifies how a modeled connector call ultimately resolved.
@@ -244,6 +269,8 @@ func runWorker(ctx context.Context, g *Governor, mock *mockUpstream, src string,
 		if attempt >= attemptCap {
 			return workerOutcome{served: servedGaveUp, attempts: attempt}
 		}
-		runtime.Gosched()
+		// Loop and retry: the next g.Acquire durably blocks on the dispatcher's reply
+		// (or on the Retry-After cooldown elapsing in virtual time), which is the real
+		// quiescence point — no yield needed inside the bubble.
 	}
 }

@@ -13,6 +13,10 @@ import (
 // fully deterministic.
 
 func TestGovernor_OutageTripsBreakerThenRecovers(t *testing.T) {
+	bubbleTest(t, testGovernorOutageTripsBreakerThenRecovers)
+}
+
+func testGovernorOutageTripsBreakerThenRecovers(t *testing.T) {
 	ctx := context.Background()
 	g, clk := newTestGov(t, SourceConfig{
 		SourceID: "s", RPS: 10, Burst: 5,
@@ -68,6 +72,10 @@ func TestGovernor_OutageTripsBreakerThenRecovers(t *testing.T) {
 
 // A failed half-open probe must re-open the breaker (the upstream is still down).
 func TestGovernor_HalfOpenProbeFailureReopens(t *testing.T) {
+	bubbleTest(t, testGovernorHalfOpenProbeFailureReopens)
+}
+
+func testGovernorHalfOpenProbeFailureReopens(t *testing.T) {
 	ctx := context.Background()
 	g, clk := newTestGov(t, SourceConfig{
 		SourceID: "s", RPS: 10, Burst: 5,
