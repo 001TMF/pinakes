@@ -40,6 +40,10 @@ func assertAllSucceeded(t *testing.T, outcomes []workerOutcome) {
 }
 
 func TestGovernor_NeverExceedsRateBudget(t *testing.T) {
+	bubbleTest(t, testGovernorNeverExceedsRateBudget)
+}
+
+func testGovernorNeverExceedsRateBudget(t *testing.T) {
 	const n, rps, burst = 200, 10, 5
 	g, clk := newTestGov(t, SourceConfig{SourceID: "s", RPS: rps, Burst: burst})
 	mock := newMockUpstream(clk, 100000, 0) // ceiling far above budget: never throttles
@@ -82,6 +86,10 @@ func TestGovernor_NeverExceedsRateBudget(t *testing.T) {
 }
 
 func TestGovernor_429StormCompletesAllWork(t *testing.T) {
+	bubbleTest(t, testGovernor429StormCompletesAllWork)
+}
+
+func testGovernor429StormCompletesAllWork(t *testing.T) {
 	const n = 30
 	g, clk := newTestGov(t, SourceConfig{SourceID: "s", RPS: 10, Burst: 5})
 	mock := newMockUpstream(clk, 100000, 500*time.Millisecond) // huge real ceiling; advertises Retry-After 0.5s on 429
@@ -108,6 +116,10 @@ func TestGovernor_429StormCompletesAllWork(t *testing.T) {
 }
 
 func TestGovernor_DiscoversNoPublishedLimitCeiling(t *testing.T) {
+	bubbleTest(t, testGovernorDiscoversNoPublishedLimitCeiling)
+}
+
+func testGovernorDiscoversNoPublishedLimitCeiling(t *testing.T) {
 	const n = 30
 	// No published limit: the controller seeds optimistically (20 rps) and must
 	// discover the hidden true ceiling (8 rps) from 429 feedback, backing off so
@@ -136,6 +148,10 @@ func TestGovernor_DiscoversNoPublishedLimitCeiling(t *testing.T) {
 // single-writer state (this whole file runs under -race; this test just adds
 // concurrent Stats reads to widen the race surface).
 func TestGovernor_ConcurrentStatsAndAcquireRaceClean(t *testing.T) {
+	bubbleTest(t, testGovernorConcurrentStatsAndAcquireRaceClean)
+}
+
+func testGovernorConcurrentStatsAndAcquireRaceClean(t *testing.T) {
 	g, clk := newTestGov(t, SourceConfig{SourceID: "s", RPS: 50, Burst: 10})
 	mock := newMockUpstream(clk, 100000, 0)
 	var wg sync.WaitGroup

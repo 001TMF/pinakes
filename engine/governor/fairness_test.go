@@ -113,6 +113,10 @@ func countLabels(order []string, label string) int {
 }
 
 func TestGovernor_WeightedFairShareIsProportional(t *testing.T) {
+	bubbleTest(t, testGovernorWeightedFairShareIsProportional)
+}
+
+func testGovernorWeightedFairShareIsProportional(t *testing.T) {
 	// Both fleets stay saturated for the whole measurement window (200 each), so
 	// the grant ratio over the first 100 grants must reflect the 4:1 tier-weight
 	// ratio (Paid weight 4, Free weight 1), NOT strict precedence (~100/0) and NOT
@@ -151,6 +155,10 @@ func TestGovernor_WeightedFairShareIsProportional(t *testing.T) {
 }
 
 func TestGovernor_FreeNotStarvedUnderSustainedPaid(t *testing.T) {
+	bubbleTest(t, testGovernorFreeNotStarvedUnderSustainedPaid)
+}
+
+func testGovernorFreeNotStarvedUnderSustainedPaid(t *testing.T) {
 	// The property true WFQ adds over strict precedence: a small Free workload
 	// behind a MUCH larger sustained Paid load still finishes promptly (it keeps
 	// getting its ~1/5 share) — it does NOT wait for the entire Paid backlog to
@@ -192,6 +200,10 @@ func TestGovernor_FreeNotStarvedUnderSustainedPaid(t *testing.T) {
 }
 
 func TestGovernor_ReserveProtectsPaidFromFreeHorde(t *testing.T) {
+	bubbleTest(t, testGovernorReserveProtectsPaidFromFreeHorde)
+}
+
+func testGovernorReserveProtectsPaidFromFreeHorde(t *testing.T) {
 	// THE reserve's job: per-tenant WFQ alone cannot stop a HORDE of free tenants
 	// from drowning out one paying customer — with N free (weight 1) vs one paid
 	// (weight 4), bare WFQ gives paid only 4/(4+N). Here N=16, so bare WFQ → paid
@@ -234,6 +246,10 @@ func TestGovernor_ReserveProtectsPaidFromFreeHorde(t *testing.T) {
 }
 
 func TestGovernor_ReserveIsWorkConservingForFreeOnly(t *testing.T) {
+	bubbleTest(t, testGovernorReserveIsWorkConservingForFreeOnly)
+}
+
+func testGovernorReserveIsWorkConservingForFreeOnly(t *testing.T) {
 	// Work-conservation, the property the free-class cap must NOT violate: with NO
 	// paid tenant present, a free-only workload must use the FULL rate, not (1-f)R.
 	// We measure the peak grant rate from dispatcher-stamped grant times: it must
@@ -271,6 +287,10 @@ func TestGovernor_ReserveIsWorkConservingForFreeOnly(t *testing.T) {
 }
 
 func TestGovernor_ReserveDoesNotBindForSingleFree(t *testing.T) {
+	bubbleTest(t, testGovernorReserveDoesNotBindForSingleFree)
+}
+
+func testGovernorReserveDoesNotBindForSingleFree(t *testing.T) {
 	// With a reserve set but only ONE free tenant, the free class's natural WFQ
 	// share (1/5) is below the (1-f)=0.75 cap, so the cap does not bind: the ratio
 	// stays at the plain 4:1, NOT skewed further toward paid. (Contrast with the
@@ -300,6 +320,10 @@ func TestGovernor_ReserveDoesNotBindForSingleFree(t *testing.T) {
 }
 
 func TestGovernor_ReserveWithMultiplePaidTenants(t *testing.T) {
+	bubbleTest(t, testGovernorReserveWithMultiplePaidTenants)
+}
+
+func testGovernorReserveWithMultiplePaidTenants(t *testing.T) {
 	// The reserve protects the paid CLASS, not a single tenant: two paid tenants
 	// behind a free horde must TOGETHER clear the bare-WFQ ceiling. With 2 paid
 	// (weight 4 each) + 12 free (weight 1), bare WFQ gives the paid class
@@ -338,6 +362,10 @@ func TestGovernor_ReserveWithMultiplePaidTenants(t *testing.T) {
 }
 
 func TestGovernor_ReserveWithBurstOne(t *testing.T) {
+	bubbleTest(t, testGovernorReserveWithBurstOne)
+}
+
+func testGovernorReserveWithBurstOne(t *testing.T) {
 	// Edge: Burst=1 with a reserve makes the free-cap capacity (0.75) fall below 1
 	// and hit the floor-to-1, so a weight-1 free request is never frozen by
 	// capacity. Verify a free horde + paid all complete (no capacity deadlock).
@@ -361,6 +389,10 @@ func TestGovernor_ReserveWithBurstOne(t *testing.T) {
 }
 
 func TestGovernor_InteractiveBeatsBatchWithinTenant(t *testing.T) {
+	bubbleTest(t, testGovernorInteractiveBeatsBatchWithinTenant)
+}
+
+func testGovernorInteractiveBeatsBatchWithinTenant(t *testing.T) {
 	const nInter, nBatch = 30, 30
 	g, clk := newTestGov(t, SourceConfig{SourceID: "s", RPS: 20, Burst: 1})
 	mock := newMockUpstream(clk, 0, 0)
@@ -400,6 +432,10 @@ func TestGovernor_InteractiveBeatsBatchWithinTenant(t *testing.T) {
 }
 
 func TestGovernor_ReserveProtectsPaidFromFreeCrawl(t *testing.T) {
+	bubbleTest(t, testGovernorReserveProtectsPaidFromFreeCrawl)
+}
+
+func testGovernorReserveProtectsPaidFromFreeCrawl(t *testing.T) {
 	// The reserved slice is an ADDITIONAL protection on top of WFQ: free heads are
 	// held until tokens exceed the reserve, so a deep free crawl cannot bury a paid
 	// request. With WFQ already favoring paid 4:1, the reserve pushes paid even

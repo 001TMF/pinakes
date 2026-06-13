@@ -3,7 +3,6 @@ package governor
 import (
 	"context"
 	"fmt"
-	"runtime"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -25,6 +24,12 @@ import (
 // load. uniprot is the exception: its mock self-caps successes at its hidden
 // trueRPS, so its observed peak is already skew-free.
 func TestGovernor_Stress(t *testing.T) {
+	bubbleTest(t, func(t *testing.T) {
+		testGovernorStress(t)
+	})
+}
+
+func testGovernorStress(t *testing.T) {
 	const perTenant = 20
 
 	type srcCfg struct {
@@ -80,7 +85,9 @@ func TestGovernor_Stress(t *testing.T) {
 			if attempt >= 2000 {
 				return workerOutcome{served: servedGaveUp, attempts: attempt}
 			}
-			runtime.Gosched()
+			// Retry: the next g.Acquire durably blocks on the dispatcher reply (or on
+			// the Retry-After cooldown elapsing in virtual time), the real quiescence
+			// point — no yield needed inside the synctest bubble.
 		}
 	}
 

@@ -33,6 +33,10 @@ func TestGovernor_WeightExceedsBurstFailsLoudly(t *testing.T) {
 // source must surface ErrRateLimited during the Retry-After cooldown instead of
 // silently queueing through it.
 func TestGovernor_On429FailSurfacesRateLimited(t *testing.T) {
+	bubbleTest(t, testGovernorOn429FailSurfacesRateLimited)
+}
+
+func testGovernorOn429FailSurfacesRateLimited(t *testing.T) {
 	ctx := context.Background()
 	g, clk := newTestGov(t, SourceConfig{SourceID: "s", RPS: 10, Burst: 5, On429: "fail"})
 	mock := newMockUpstream(clk, 100000, time.Second)
@@ -61,6 +65,10 @@ func TestGovernor_On429FailSurfacesRateLimited(t *testing.T) {
 // 429. The Stage-0B AcquireWithOutcome path must drive adaptive backoff THROUGH
 // the seam.
 func TestGovernor_SeamDrivesAdaptiveBackoff(t *testing.T) {
+	bubbleTest(t, testGovernorSeamDrivesAdaptiveBackoff)
+}
+
+func testGovernorSeamDrivesAdaptiveBackoff(t *testing.T) {
 	g, _ := newTestGov(t, SourceConfig{SourceID: "s", RPS: 100, Burst: 10})
 	cg := g.Bind("tenantA", Paid, Interactive)
 
@@ -82,6 +90,10 @@ func TestGovernor_SeamDrivesAdaptiveBackoff(t *testing.T) {
 // Finding (CRITICAL): the circuit breaker could never trip via Bind because
 // failures were never reported. AcquireWithOutcome must drive the breaker.
 func TestGovernor_SeamDrivesCircuitBreaker(t *testing.T) {
+	bubbleTest(t, testGovernorSeamDrivesCircuitBreaker)
+}
+
+func testGovernorSeamDrivesCircuitBreaker(t *testing.T) {
 	g, _ := newTestGov(t, SourceConfig{
 		SourceID: "s", RPS: 100, Burst: 10,
 		Breaker: BreakerConfig{FailureThreshold: 3, OpenFor: 5 * time.Second, HalfOpenProbes: 1},
@@ -108,6 +120,10 @@ func TestGovernor_SeamDrivesCircuitBreaker(t *testing.T) {
 // an atomic CAS — concurrent reports must net exactly one completion. Run under
 // -race, this also asserts the read/write race is gone.
 func TestPermit_ConcurrentReportIsIdempotent(t *testing.T) {
+	bubbleTest(t, testPermitConcurrentReportIsIdempotent)
+}
+
+func testPermitConcurrentReportIsIdempotent(t *testing.T) {
 	ctx := context.Background()
 	g, _ := newTestGov(t, SourceConfig{SourceID: "s", RPS: 1000, Burst: 100})
 	p, err := g.Acquire(ctx, "s", 1, defOpt)
@@ -131,6 +147,10 @@ func TestPermit_ConcurrentReportIsIdempotent(t *testing.T) {
 // Finding (test-gap): in-flight weight release was never asserted. Acquire adds
 // the weight; Report releases it.
 func TestGovernor_InflightReleasedOnReport(t *testing.T) {
+	bubbleTest(t, testGovernorInflightReleasedOnReport)
+}
+
+func testGovernorInflightReleasedOnReport(t *testing.T) {
 	ctx := context.Background()
 	g, _ := newTestGov(t, SourceConfig{SourceID: "s", RPS: 100, Burst: 10})
 	p, err := g.Acquire(ctx, "s", 2, defOpt) // weight 2

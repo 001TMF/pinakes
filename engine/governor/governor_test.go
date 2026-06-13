@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
-	"time"
+	"testing/synctest"
 
 	"pinakes.sh/pinakes/connectors"
 )
@@ -99,9 +99,19 @@ func TestGovernor_ContextAlreadyCancelled(t *testing.T) {
 }
 
 func TestGovernor_ContextCancelledWhileQueued(t *testing.T) {
+	bubbleTest(t, testGovernorContextCancelledWhileQueued)
+}
+
+func testGovernorContextCancelledWhileQueued(t *testing.T) {
 	// Burst 1, slow refill: the first grant empties the bucket so the second
 	// request must QUEUE; cancelling its context unblocks the caller promptly via
-	// submit's ctx.Done select (no timer/pump needed).
+	// submit's ctx.Done select. Determinism: the prior version called cancel()
+	// without synchronizing on the goroutine actually being queued (it relied on a
+	// real-time race plus a 5s wall-clock fallback). Inside the bubble we use
+	// synctest.Wait() to confirm the request is DURABLY queued (the goroutine blocked
+	// on its reply channel and the dispatcher back in its select) BEFORE cancelling,
+	// so the "cancelled WHILE queued" precondition is guaranteed every run — and the
+	// unblock is observed at the next quiescence barrier, no wall-clock fallback.
 	g, _ := newTestGov(t, SourceConfig{SourceID: "s", RPS: 1, Burst: 1})
 	first, err := g.Acquire(context.Background(), "s", 1, defOpt)
 	if err != nil {
@@ -118,14 +128,23 @@ func TestGovernor_ContextCancelledWhileQueued(t *testing.T) {
 		_, e := g.Acquire(ctx, "s", 1, defOpt)
 		done <- res{err: e}
 	}()
-	// Give the queued request a moment to be enqueued, then cancel.
+	// Barrier: the goroutine is now durably blocked, i.e. the request is genuinely
+	// queued and waiting on its reply channel. NOW cancel — this exercises the
+	// cancelled-WHILE-queued path deterministically.
+	synctest.Wait()
+	if st, ok := g.Stats("s"); !ok || st.QueuedRequests != 1 {
+		t.Fatalf("the second request must be queued before cancel, got queued=%d", st.QueuedRequests)
+	}
 	cancel()
+	// Barrier: the dispatcher has reaped the cancelled request and replied; the
+	// goroutine has sent its result.
+	synctest.Wait()
 	select {
 	case r := <-done:
 		if !errors.Is(r.err, ErrContextDone) || !errors.Is(r.err, context.Canceled) {
 			t.Fatalf("a context cancelled while queued must yield ErrContextDone wrapping context.Canceled, got %v", r.err)
 		}
-	case <-time.After(5 * time.Second):
+	default:
 		t.Fatal("a cancelled queued Acquire must unblock the caller promptly — it did not (stall)")
 	}
 }
