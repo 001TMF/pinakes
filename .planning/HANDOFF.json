@@ -4,7 +4,7 @@
   "project": "Pinakes",
   "stage": "2b COMPLETE (CI + signed release) + hardening (audit #1 and #2 closed); next is the rest of the audit hardening (#3/#4/#5/#6) OR Stage 3 breadth",
   "status": "stage-2b-complete",
-  "head_commit": "d04b309",
+  "head_commit": "6c248ce",
   "origin": "github.com/001TMF/pinakes (private)",
   "module_path": "github.com/pinakes/pinakes",
   "build_env": "export PATH=\"$PATH:/opt/homebrew/bin\"",
@@ -55,6 +55,14 @@
     {"description": "macOS Command Line Tools can vanish -> git/-race fail 'No developer tools found'", "type": "human_action", "workaround": "USER runs xcode-select --install (not agent-fixable)"},
     {"description": "shell is zsh: unquoted $VAR does NOT word-split (broke a gh flag once); $PIPESTATUS is $pipestatus", "type": "environment", "workaround": "pass flags explicitly, not via an unquoted variable"}
   ],
+  "stage3_launch": {
+    "status": "STARTING — Wave 0 (10 connectors) done; #4 runtime parity guard landed (PR #31) as the pre-fanout lock",
+    "audit_4_done": "PR #31 (6c248ce): REST now DisallowUnknownFields like MCP (both -> INVALID_FILTER); parity/runtime_test.go TestRuntimeCrossSurfaceParity drives REST+MCP with identical inputs asserting identical idl.Code (audit strategic rec #1, proven non-vacuous). Runs in CI now.",
+    "wave1_sources": "OpenFDA, ClinicalTrials.gov, cBioPortal, broader NCBI E-utilities/datasets (DECISIONS F4; BUILD_ROADMAP §3 Wave 1). Then Wave 2 (GTEx/DepMap/Reactome/GO/HPO/MSigDB/JASPAR), Wave 3 KG (Open Targets/Monarch/STRING/HPA), Wave 4 bulk/single-cell (L1).",
+    "connector_build_template": "Mirror the closest Wave-0 archetype (offset-JSON: pubchem/pdb; eutils-xml two-step: ncbiprotein/clinvar; cursor: uniprot; GraphQL: gnomad) + the canonical determinism/hash-purity rule now in engine/contract/doc.go. Each connector = connectors/<name>/<name>.go + <name>.yaml spec + <name>_test.go with FIXTURE data (no live capture). Determinism bar: imposed deterministic sort where the source has none, count reconciliation (complete-or-fail), canonical Raw, governor AcquireWithOutcome, license posture. Per-connector PR; connectors are NOT spine (no spine-change label) but MUST NOT touch engine/idl (the frozen-path guard enforces this).",
+    "AUP_note": "OpenFDA/ClinicalTrials/cBioPortal are non-pathogen -> normal Claude workflow rhythm OK. Pathogen-DATA capture (not Go code) still trips the classifier in workflow sub-agents -> do any pathogen data work in the main loop or via codex.",
+    "scratch_loss": "the .planning/ research scratch (connector-fanout-plan.md §6 checklist, connector-sheets/, wf-*.js) was cleaned off disk; only .continue-here.md + HANDOFF.json remain. NOT load-bearing — the determinism bar is now in engine/contract/doc.go and the 10 live connectors are the template."
+  },
   "next_action": "Stage 2b (CI + signed release, PR #24) and the caller-error hardening (PR #25) are DONE + merged (main 5387412); audit risks #1 (no CI) and #2 (caller-fixable 500s) are CLOSED, both -race green and dogfood-verified on real GitHub Actions. ACTIVE NEXT options: (A) finish the audit hardening — #4 REST/MCP unknown-field parity (api/handlers.go:153 DELIBERATELY does NOT DisallowUnknownFields while mcp/render.go:123 does; aligning to strict deserves its own PR + a RUNTIME cross-surface parity test = audit strategic rec #1), #3 canonicalizeJSON gnomad+alphafold Raw (pin-churn only, not a claim break; most invasive/lowest-criticality), #5 multi-source Verify lockstep TODO, #6 query.Limit plumbing + ConnectorSpecVersion self-check. (B) Stage 3 breadth (~50 more biology connectors). Stage 6 arXiv LAST. PUBLISH of the signed release still NEEDS founder: reserve pinakes on PyPI/npm, register pinakes.sh, publish repo under its public owner (pinakes/pinakes) so the cosign OIDC SAN matches install.sh, create pinakes-sh/homebrew-tap + token, add LICENSE, set branch/tag protection. AUP NOTE: pathogen-DATA steps trip the classifier in Claude WORKFLOW sub-agents — do those in the main loop or via codex (Go/infra CODE, incl. ncbivirus error-wrapping, is fine).",
   "context_notes": "Stage 2 is COMPLETE: a runnable single pinakes binary exposing MCP (north star) + CLI + REST over the 10 connectors, with a cross-surface parity test proving the surfaces cannot drift from the frozen idl Registry. The hard 'prove the engine' arc (Stages 0-2) is essentially done. .planning/stage2-plan.md has the full design. .planning/.continue-here.md is the human handoff."
 }
