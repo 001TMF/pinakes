@@ -1,0 +1,51 @@
+# connectors/reactome.yaml — the declarative part of the Reactome connector.
+# Deserializes into connectors.Spec and MUST pass Spec.Validate(). The typed
+# plugin (connectors/reactome/reactome.go) implements contract.Connector for the
+# part that is genuinely code: query planning, retrieval, normalization, and the
+# encoded web-UI filter semantics. Reactome exposes pathways/entities by stable
+# id (stId, e.g. R-HSA-68886) over the ContentService REST API.
+id: reactome
+domain: pathways
+maturity: L2
+endpoints:
+  # Validate requires every endpoint URL to be https:// (SSRF/egress allowlist;
+  # spec.go). Reactome exposes a single ContentService REST base:
+  #   GET /data/pathways/top/{species} -> top-level pathway listing (authoritative set)
+  #   GET /data/query/{id}             -> one entity body per stId (the RawRecord)
+  #   GET /data/database/version       -> bare-integer source version watermark
+  rest: https://reactome.org/ContentService
+auth: none
+upstream_limit:
+  # Reactome publishes no numeric rate limit. These are conservative; burst >= rps
+  # as Validate requires. on_429 must be backoff/queue/fail — 429 is a rate limit,
+  # not an outage, so the connector reports OutcomeThrottled and backs off.
+  rps: 5
+  burst: 10
+  on_429: backoff
+identifiers:
+  - reactome # Reactome stable id, e.g. R-HSA-68886 (also versioned R-HSA-68886.5)
+license:
+  # Reactome is fully open and dedicated to the public domain under CC0
+  # (reactome.org/license) -> HostServe posture (copyleft=false, redistribute=true).
+  # HostServe + redistribute + snapshot => materializable, so an L2 pinned snapshot
+  # is byte-reproducible. CC0 carries NO attribution obligation, so no attribution
+  # string is required.
+  spdx: CC0-1.0
+  redistribute: true
+  snapshot: true
+  copyleft: false
+pagination:
+  # The top-pathway listing returns the whole authoritative set in one shot; the
+  # connector models the walk as offset over that in-memory set and reconciles
+  # against the distinct-stId count. reconcile_count:true — the listing IS the
+  # authoritative total the connector reconciles against for complete-or-fail.
+  style: offset
+  reconcile_count: true
+outputs:
+  - json
+manifest:
+  # GET /data/database/version returns the ContentService database release as a
+  # bare integer; the connector records it as RecordSet.SourceVersion.
+  source_version_field: version
+  hash: sha256
+plugin: connectors/reactome/reactome.go

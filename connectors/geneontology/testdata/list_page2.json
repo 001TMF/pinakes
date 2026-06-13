@@ -1,0 +1,13 @@
+{
+  "numberOfHits": 3,
+  "pageInfo": { "resultsPerPage": 2, "total": 2, "current": 2 },
+  "results": [
+    {
+      "id": "GO:0000002",
+      "name": "mitochondrial genome maintenance",
+      "aspect": "biological_process",
+      "isObsolete": false,
+      "definition": { "text": "The maintenance of the structure and integrity of the mitochondrial genome." }
+    }
+  ]
+}

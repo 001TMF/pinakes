@@ -1,0 +1,9 @@
+{
+  "count": 2,
+  "next": null,
+  "previous": null,
+  "results": [
+    {"matrix_id": "MA0001.1", "name": "AGL3"},
+    {"matrix_id": "", "name": "ANOMALY"}
+  ]
+}

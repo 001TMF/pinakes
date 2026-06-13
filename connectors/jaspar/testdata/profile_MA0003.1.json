@@ -1,0 +1,23 @@
+{
+  "matrix_id": "MA0003.1",
+  "name": "TFAP2A",
+  "base_id": "MA0003",
+  "version": 1,
+  "collection": "CORE",
+  "type": "SELEX",
+  "tax_group": "vertebrates",
+  "class": ["Basic helix-span-helix factors (bHSH)"],
+  "family": ["AP-2"],
+  "uniprot_ids": ["P05549"],
+  "pubmed_ids": ["8332212"],
+  "species": [
+    {"tax_id": "9606", "name": "Homo sapiens"}
+  ],
+  "pfm": {
+    "A": [4, 1, 0, 5, 17, 17, 0, 0, 0, 0, 0, 6],
+    "C": [15, 17, 18, 9, 0, 0, 18, 18, 0, 14, 4, 6],
+    "G": [0, 0, 0, 4, 1, 1, 0, 0, 18, 4, 14, 4],
+    "T": [0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 3]
+  },
+  "sequence_logo": "https://jaspar.elixir.no/static/logos/svg/MA0003.1.svg"
+}

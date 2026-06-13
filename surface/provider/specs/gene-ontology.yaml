@@ -1,0 +1,32 @@
+id: gene-ontology
+domain: ontology
+maturity: L2
+endpoints:
+  rest: https://www.ebi.ac.uk/QuickGO/services   # EBI QuickGO REST API base
+auth: none           # no API key required for the QuickGO REST API
+upstream_limit:
+  rps: 5             # conservative sustained rate against the shared EBI service
+  burst: 10          # burst must be >= rps (Validate)
+  on_429: backoff    # the plugin maps HTTP 429 -> throttled backoff (honors Retry-After if present)
+identifiers:
+  - go               # the GO term accession namespace (e.g. GO:0008150)
+license:
+  # The Gene Ontology is released under CC-BY 4.0: redistribution IS permitted, but
+  # attribution is REQUIRED and the attribution string is embedded in every export.
+  # requiresAttribution fires for CC-BY-* and Validate rejects an empty attribution.
+  # Not copyleft (CC-BY, not CC-BY-SA), so redistribute:true => HostServe.
+  spdx: CC-BY-4.0
+  redistribute: true
+  snapshot: true
+  copyleft: false
+  attribution: "Gene Ontology Consortium (http://geneontology.org), via EBI QuickGO. Licensed under CC-BY 4.0."
+pagination:
+  style: page             # ?page=N numbered pages; server fixes page size at 25
+  reconcile_count: true   # numberOfHits is the authoritative record total
+  page_size: 25           # QuickGO serves 25 terms per page regardless of requested limit
+outputs:
+  - json
+manifest:
+  source_version_field: data_digest   # data-derived watermark over canonicalized term bytes
+  hash: sha256
+plugin: connectors/geneontology/geneontology.go

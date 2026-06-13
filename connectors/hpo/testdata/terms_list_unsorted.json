@@ -1,0 +1,35 @@
+[
+  {
+    "id": "HP:0001250",
+    "name": "Seizure",
+    "definition": "A seizure is an intermittent abnormality of nervous system physiology.",
+    "comment": "",
+    "descendantCount": 84,
+    "synonyms": ["Seizures"],
+    "xrefs": ["UMLS:C0036572"],
+    "publicationReferences": [],
+    "translations": null
+  },
+  {
+    "id": "HP:0000118",
+    "name": "Phenotypic abnormality",
+    "definition": "A phenotypic abnormality.",
+    "comment": "Root term.",
+    "descendantCount": 19093,
+    "synonyms": ["Organ abnormality"],
+    "xrefs": ["UMLS:C4021819"],
+    "publicationReferences": [],
+    "translations": null
+  },
+  {
+    "id": "HP:0000925",
+    "name": "Abnormality of the vertebral column",
+    "definition": "Any abnormality of the vertebral column.",
+    "comment": "",
+    "descendantCount": 279,
+    "synonyms": ["Abnormal spine"],
+    "xrefs": ["UMLS:C4020882"],
+    "publicationReferences": [],
+    "translations": null
+  }
+]

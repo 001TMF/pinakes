@@ -1,0 +1,23 @@
+{
+  "sequence_logo": "https://jaspar.elixir.no/static/logos/svg/MA0001.1.svg",
+  "pfm": {
+    "T": [2, 19, 11, 50, 29, 47, 22, 81, 1, 6],
+    "G": [1, 0, 3, 4, 1, 0, 5, 3, 28, 88],
+    "C": [94, 75, 4, 3, 1, 2, 5, 2, 3, 3],
+    "A": [0, 3, 79, 40, 66, 48, 65, 11, 65, 0]
+  },
+  "species": [
+    {"name": "Arabidopsis thaliana", "tax_id": "3702"}
+  ],
+  "pubmed_ids": ["7632923"],
+  "uniprot_ids": ["P29383"],
+  "family": ["MADS box factors"],
+  "class": ["MADS box factors"],
+  "tax_group": "plants",
+  "type": "SELEX",
+  "collection": "CORE",
+  "version": 1,
+  "base_id": "MA0001",
+  "name": "AGL3",
+  "matrix_id": "MA0001.1"
+}

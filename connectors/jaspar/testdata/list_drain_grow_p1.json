@@ -1,0 +1,9 @@
+{
+  "count": 2,
+  "next": "https://jaspar.elixir.no/api/v1/matrix/?format=json&page=2&page_size=2",
+  "previous": null,
+  "results": [
+    {"matrix_id": "MA0001.1", "name": "AGL3"},
+    {"matrix_id": "MA0002.1", "name": "RUNX1"}
+  ]
+}

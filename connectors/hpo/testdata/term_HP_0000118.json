@@ -1,0 +1,14 @@
+{
+  "id": "HP:0000118",
+  "name": "Phenotypic abnormality",
+  "definition": "A phenotypic abnormality.",
+  "comment": "This is the root of the phenotypic abnormality subontology of the HPO.",
+  "descendantCount": 19093,
+  "synonyms": ["Organ abnormality"],
+  "xrefs": ["UMLS:C4021819"],
+  "publicationReferences": [],
+  "translations": [
+    {"language": "FR", "name": "Anomalie phénotypique", "definition": "une anomalie phénotypique", "status": "OFFICIAL"},
+    {"language": "ES", "name": "Anomalía fenotípica", "definition": "", "status": "OFFICIAL"}
+  ]
+}

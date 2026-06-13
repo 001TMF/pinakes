@@ -1,0 +1,22 @@
+{
+  "numberOfHits": 2,
+  "pageInfo": null,
+  "results": [
+    {
+      "id": "GO:0008150",
+      "name": "biological_process",
+      "aspect": "biological_process",
+      "isObsolete": false,
+      "usage": "Unrestricted",
+      "definition": { "text": "A biological process is the execution of a genetically-encoded biological module or program." }
+    },
+    {
+      "id": "GO:9999999",
+      "name": "spurious term not requested",
+      "aspect": "biological_process",
+      "isObsolete": false,
+      "usage": "Unrestricted",
+      "definition": { "text": "A term that was never requested but backfills the count." }
+    }
+  ]
+}

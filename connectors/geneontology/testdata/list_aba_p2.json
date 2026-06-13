@@ -1,0 +1,7 @@
+{
+  "numberOfHits": 4,
+  "pageInfo": { "resultsPerPage": 1, "total": 3, "current": 2 },
+  "results": [
+    { "id": "GO:0000002", "name": "mitochondrial genome maintenance", "aspect": "biological_process", "isObsolete": false }
+  ]
+}

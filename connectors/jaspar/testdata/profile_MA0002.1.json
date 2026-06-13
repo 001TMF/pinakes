@@ -1,0 +1,23 @@
+{
+  "matrix_id": "MA0002.1",
+  "name": "RUNX1",
+  "base_id": "MA0002",
+  "version": 1,
+  "collection": "CORE",
+  "type": "SELEX",
+  "tax_group": "vertebrates",
+  "class": ["Runt domain factors"],
+  "family": ["Runt"],
+  "uniprot_ids": ["Q01196"],
+  "pubmed_ids": ["8413232"],
+  "species": [
+    {"tax_id": "10090", "name": "Mus musculus"}
+  ],
+  "pfm": {
+    "A": [10, 12, 4, 1, 2, 2, 0, 0, 0, 8, 13],
+    "C": [2, 2, 7, 1, 0, 0, 0, 0, 44, 3, 5],
+    "G": [3, 1, 3, 2, 40, 43, 43, 0, 0, 13, 4],
+    "T": [28, 28, 29, 39, 1, 0, 0, 43, 0, 19, 21]
+  },
+  "sequence_logo": "https://jaspar.elixir.no/static/logos/svg/MA0002.1.svg"
+}

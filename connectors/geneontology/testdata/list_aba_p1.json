@@ -1,0 +1,7 @@
+{
+  "numberOfHits": 3,
+  "pageInfo": { "resultsPerPage": 1, "total": 3, "current": 1 },
+  "results": [
+    { "id": "GO:0000001", "name": "mitochondrion inheritance", "aspect": "biological_process", "isObsolete": false }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "translations": [
+    {"status": "OFFICIAL", "definition": "", "name": "Crise convulsive", "language": "FR"}
+  ],
+  "publicationReferences": ["PMID:21482741"],
+  "xrefs": ["UMLS:C0036572", "SNOMEDCT_US:91175000"],
+  "synonyms": ["Epileptic seizure", "Seizures"],
+  "descendantCount": 84,
+  "comment": "",
+  "definition": "A seizure is an intermittent abnormality of nervous system physiology.",
+  "name": "Seizure",
+  "id": "HP:0001250"
+}

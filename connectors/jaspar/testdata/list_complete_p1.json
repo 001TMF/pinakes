@@ -1,0 +1,9 @@
+{
+  "count": 2,
+  "next": null,
+  "previous": null,
+  "results": [
+    {"matrix_id": "MA0003.1", "name": "TFAP2A", "collection": "CORE", "base_id": "MA0003", "version": "1"},
+    {"matrix_id": "MA0001.1", "name": "AGL3", "collection": "CORE", "base_id": "MA0001", "version": "1"}
+  ]
+}

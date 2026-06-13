@@ -1,0 +1,22 @@
+{
+  "numberOfHits": 2,
+  "pageInfo": null,
+  "results": [
+    {
+      "id": "GO:0008150",
+      "name": "biological_process",
+      "aspect": "biological_process",
+      "isObsolete": false,
+      "usage": "Unrestricted",
+      "definition": { "text": "A biological process is the execution of a genetically-encoded biological module or program." }
+    },
+    {
+      "id": "GO:0003674",
+      "name": "molecular_function",
+      "aspect": "molecular_function",
+      "isObsolete": false,
+      "usage": "Unrestricted",
+      "definition": { "text": "A molecular process that can be carried out by the action of a single macromolecular machine." }
+    }
+  ]
+}

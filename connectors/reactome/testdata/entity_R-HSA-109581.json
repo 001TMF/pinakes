@@ -1,0 +1,14 @@
+{
+  "dbId": 109581,
+  "stId": "R-HSA-109581",
+  "stIdVersion": "R-HSA-109581.3",
+  "displayName": "Apoptosis",
+  "name": ["Apoptosis", "Programmed Cell Death"],
+  "schemaClass": "Pathway",
+  "className": "Pathway",
+  "speciesName": "Homo sapiens",
+  "species": [{"dbId": 48887, "displayName": "Homo sapiens", "stId": "R-HSA-48887"}],
+  "releaseDate": "2005-05-05",
+  "lastUpdatedDate": "2022-12-01",
+  "isInDisease": false
+}

@@ -1,0 +1,15 @@
+{
+  "dbId": 68886,
+  "stId": "R-HSA-68886",
+  "stIdVersion": "R-HSA-68886.5",
+  "displayName": "M Phase",
+  "name": ["M Phase"],
+  "schemaClass": "Pathway",
+  "className": "Pathway",
+  "speciesName": "Homo sapiens",
+  "species": [{"dbId": 48887, "displayName": "Homo sapiens", "stId": "R-HSA-48887"}],
+  "releaseDate": "2004-07-06",
+  "lastUpdatedDate": "2023-03-29",
+  "isInDisease": false,
+  "definition": "the part of a standard cell cycle during which mitosis and cytokinesis take place"
+}

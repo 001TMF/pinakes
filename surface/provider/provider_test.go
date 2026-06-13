@@ -53,8 +53,17 @@ func TestLoadSpecsValidatesAndSorts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadSpecs: %v", err)
 	}
-	if len(specs) != 14 {
-		t.Fatalf("expected 14 specs, got %d", len(specs))
+	// Structural, not a magic number: the registry is the source of truth for
+	// how many connectors exist, so assert specs track the registry exactly (the
+	// keys==ids guard in TestRegistryMatchesLoadedSpecs proves they're the SAME
+	// set) plus a sanity floor. This way a new connector never needs a
+	// per-connector count bump here, which would otherwise collide on every
+	// parallel-connector merge.
+	if len(specs) != len(registry) {
+		t.Fatalf("spec/registry count drift: %d specs vs %d registry entries", len(specs), len(registry))
+	}
+	if len(specs) < 10 {
+		t.Fatalf("sanity floor: expected at least 10 specs, got %d", len(specs))
 	}
 	for i := 1; i < len(specs); i++ {
 		if specs[i-1].ID >= specs[i].ID {
@@ -76,8 +85,15 @@ func TestNewEngineBuildsRealResolver(t *testing.T) {
 		t.Fatal("GetResolver returned nil")
 	}
 	got := eng.Sources()
-	if len(got) != 14 {
-		t.Fatalf("expected 14 catalog entries, got %d", len(got))
+	// Structural, not a magic number: the built catalog must expose exactly one
+	// entry per registered connector (registry is the source of truth), plus a
+	// sanity floor. Keeps new connectors from needing a count bump here and
+	// avoids per-connector merge churn on this shared file.
+	if len(got) != len(registry) {
+		t.Fatalf("catalog/registry count drift: %d catalog entries vs %d registry entries", len(got), len(registry))
+	}
+	if len(got) < 10 {
+		t.Fatalf("sanity floor: expected at least 10 catalog entries, got %d", len(got))
 	}
 	for i := 1; i < len(got); i++ {
 		if got[i-1].SourceID >= got[i].SourceID {

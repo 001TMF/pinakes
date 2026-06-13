@@ -1,0 +1,20 @@
+{
+  "numberOfHits": 2,
+  "pageInfo": { "resultsPerPage": 2, "total": 3, "current": 1 },
+  "results": [
+    {
+      "id": "GO:0000001",
+      "name": "mitochondrion inheritance",
+      "aspect": "biological_process",
+      "isObsolete": false,
+      "definition": { "text": "The distribution of mitochondria into daughter cells after mitosis." }
+    },
+    {
+      "id": "GO:0000002",
+      "name": "mitochondrial genome maintenance",
+      "aspect": "biological_process",
+      "isObsolete": false,
+      "definition": { "text": "The maintenance of the structure and integrity of the mitochondrial genome." }
+    }
+  ]
+}
