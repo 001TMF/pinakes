@@ -1,0 +1,13 @@
+{
+  "meta": {
+    "disclaimer": "Do not rely on openFDA to make decisions regarding medical care.",
+    "license": "https://open.fda.gov/license/",
+    "last_updated": "2026-05-30",
+    "results": {
+      "skip": 1000,
+      "limit": 1000,
+      "total": 2
+    }
+  },
+  "results": []
+}

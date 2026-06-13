@@ -1,0 +1,50 @@
+{
+  "meta": {
+    "disclaimer": "Do not rely on openFDA to make decisions regarding medical care.",
+    "license": "https://open.fda.gov/license/",
+    "last_updated": "2026-05-30",
+    "results": {
+      "skip": 0,
+      "limit": 1000,
+      "total": 3
+    }
+  },
+  "results": [
+    {
+      "id": "cccc3333-0000-0000-0000-000000000003",
+      "set_id": "set-aspirin-0003",
+      "version": "2",
+      "effective_time": "20221220",
+      "openfda": {
+        "brand_name": ["Aspirin Plus"],
+        "generic_name": ["ASPIRIN"],
+        "manufacturer_name": ["Gamma Inc"],
+        "substance_name": ["ASPIRIN"]
+      }
+    },
+    {
+      "id": "aaaa1111-0000-0000-0000-000000000001",
+      "set_id": "set-aspirin-0001",
+      "version": "3",
+      "effective_time": "20240115",
+      "openfda": {
+        "brand_name": ["Aspirin"],
+        "generic_name": ["ASPIRIN"],
+        "manufacturer_name": ["Acme Pharma"],
+        "substance_name": ["ASPIRIN"]
+      }
+    },
+    {
+      "id": "bbbb2222-0000-0000-0000-000000000002",
+      "set_id": "set-aspirin-0002",
+      "version": "1",
+      "effective_time": "20230701",
+      "openfda": {
+        "brand_name": ["Aspirin Extra"],
+        "generic_name": ["ASPIRIN"],
+        "manufacturer_name": ["Beta Labs"],
+        "substance_name": ["ASPIRIN"]
+      }
+    }
+  ]
+}
