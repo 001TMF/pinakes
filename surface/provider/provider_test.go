@@ -53,8 +53,8 @@ func TestLoadSpecsValidatesAndSorts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadSpecs: %v", err)
 	}
-	if len(specs) != 11 {
-		t.Fatalf("expected 11 specs, got %d", len(specs))
+	if len(specs) != 12 {
+		t.Fatalf("expected 12 specs, got %d", len(specs))
 	}
 	for i := 1; i < len(specs); i++ {
 		if specs[i-1].ID >= specs[i].ID {
@@ -76,8 +76,8 @@ func TestNewEngineBuildsRealResolver(t *testing.T) {
 		t.Fatal("GetResolver returned nil")
 	}
 	got := eng.Sources()
-	if len(got) != 11 {
-		t.Fatalf("expected 11 catalog entries, got %d", len(got))
+	if len(got) != 12 {
+		t.Fatalf("expected 12 catalog entries, got %d", len(got))
 	}
 	for i := 1; i < len(got); i++ {
 		if got[i-1].SourceID >= got[i].SourceID {

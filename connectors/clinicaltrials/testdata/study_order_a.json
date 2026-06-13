@@ -1,0 +1,8 @@
+{
+  "protocolSection": {
+    "identificationModule": {"nctId": "NCT00000001", "briefTitle": "Alpha Study", "organization": {"fullName": "Alpha Research Institute"}},
+    "statusModule": {"overallStatus": "COMPLETED", "lastUpdatePostDateStruct": {"date": "2015-06-01"}},
+    "designModule": {"studyType": "INTERVENTIONAL", "phases": ["PHASE1"], "enrollmentInfo": {"count": 40, "type": "ACTUAL"}},
+    "conditionsModule": {"conditions": ["Lung Cancer", "Carcinoma"]}
+  }
+}

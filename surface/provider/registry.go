@@ -6,6 +6,7 @@ import (
 	"github.com/pinakes/pinakes/connectors"
 	"github.com/pinakes/pinakes/connectors/alphafold"
 	"github.com/pinakes/pinakes/connectors/chembl"
+	"github.com/pinakes/pinakes/connectors/clinicaltrials"
 	"github.com/pinakes/pinakes/connectors/clinvar"
 	"github.com/pinakes/pinakes/connectors/ensembl"
 	"github.com/pinakes/pinakes/connectors/gnomad"
@@ -42,15 +43,16 @@ type entry struct {
 // asserts this key set equals the loaded yaml id set so a missing or extra factory
 // is caught (factory drift).
 var registry = map[string]entry{
-	"alphafold":    {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return alphafold.New(s, hc) }, "alphafold/1.0.0"},
-	"chembl":       {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return chembl.New(s, hc) }, "chembl/1.0.0"},
-	"clinvar":      {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return clinvar.New(s, hc) }, "clinvar/1.0.0"},
-	"ensembl":      {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return ensembl.New(s, hc) }, "ensembl/1.0.0"},
-	"gnomad":       {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return gnomad.New(s, hc) }, "gnomad/1.0.0"},
-	"ncbi-protein": {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return ncbiprotein.New(s, hc) }, "ncbi-protein/1.0.0"},
-	"ncbi-virus":   {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return ncbivirus.New(s, hc) }, "ncbi-virus/1.0.0"},
-	"openfda":      {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return openfda.New(s, hc) }, "openfda/1.0.0"},
-	"pdb":          {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return pdb.New(s, hc) }, "pdb/1.0.0"},
-	"pubchem":      {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return pubchem.New(s, hc) }, "pubchem/1.0.0"},
-	"uniprot":      {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return uniprot.New(s, hc) }, "uniprot/1.0.0"},
+	"alphafold":      {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return alphafold.New(s, hc) }, "alphafold/1.0.0"},
+	"chembl":         {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return chembl.New(s, hc) }, "chembl/1.0.0"},
+	"clinicaltrials": {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return clinicaltrials.New(s, hc) }, "clinicaltrials/1.0.0"},
+	"clinvar":        {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return clinvar.New(s, hc) }, "clinvar/1.0.0"},
+	"ensembl":        {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return ensembl.New(s, hc) }, "ensembl/1.0.0"},
+	"gnomad":         {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return gnomad.New(s, hc) }, "gnomad/1.0.0"},
+	"ncbi-protein":   {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return ncbiprotein.New(s, hc) }, "ncbi-protein/1.0.0"},
+	"ncbi-virus":     {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return ncbivirus.New(s, hc) }, "ncbi-virus/1.0.0"},
+	"openfda":        {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return openfda.New(s, hc) }, "openfda/1.0.0"},
+	"pdb":            {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return pdb.New(s, hc) }, "pdb/1.0.0"},
+	"pubchem":        {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return pubchem.New(s, hc) }, "pubchem/1.0.0"},
+	"uniprot":        {func(s connectors.Spec, hc *http.Client) (contract.Connector, error) { return uniprot.New(s, hc) }, "uniprot/1.0.0"},
 }

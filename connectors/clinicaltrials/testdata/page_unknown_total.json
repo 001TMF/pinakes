@@ -1,0 +1,6 @@
+{
+  "studies": [
+    {"protocolSection": {"identificationModule": {"nctId": "NCT00000001", "briefTitle": "Alpha Study"}, "statusModule": {"overallStatus": "COMPLETED"}, "designModule": {"studyType": "INTERVENTIONAL", "enrollmentInfo": {"count": 40, "type": "ACTUAL"}}}},
+    {"protocolSection": {"identificationModule": {"nctId": "NCT00000002", "briefTitle": "Beta Study"}, "statusModule": {"overallStatus": "RECRUITING"}, "designModule": {"studyType": "OBSERVATIONAL", "enrollmentInfo": {"count": 100, "type": "ESTIMATED"}}}}
+  ]
+}

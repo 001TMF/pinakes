@@ -1,0 +1,9 @@
+{
+  "protocolSection": {
+    "identificationModule": {"nctId": "NCT00000001", "briefTitle": "Alpha Study", "officialTitle": "A Phase 1 Study of Alpha", "organization": {"fullName": "Alpha Research Institute"}},
+    "statusModule": {"overallStatus": "COMPLETED", "studyFirstPostDateStruct": {"date": "2009-01-15"}, "lastUpdatePostDateStruct": {"date": "2015-06-01"}},
+    "designModule": {"studyType": "INTERVENTIONAL", "phases": ["PHASE1"], "enrollmentInfo": {"count": 40, "type": "ACTUAL"}},
+    "conditionsModule": {"conditions": ["Lung Cancer"]},
+    "armsInterventionsModule": {"interventions": [{"name": "Drug A"}, {"name": "Placebo"}]}
+  }
+}

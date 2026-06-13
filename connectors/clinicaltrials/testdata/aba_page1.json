@@ -1,0 +1,7 @@
+{
+  "totalCount": 4,
+  "nextPageToken": "ABA_TOKEN3",
+  "studies": [
+    {"protocolSection": {"identificationModule": {"nctId": "NCT00000002", "briefTitle": "Beta Study"}, "statusModule": {"overallStatus": "RECRUITING"}, "designModule": {"studyType": "OBSERVATIONAL", "enrollmentInfo": {"count": 100, "type": "ESTIMATED"}}}}
+  ]
+}
