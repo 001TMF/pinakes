@@ -776,6 +776,13 @@ func (c *Connector) searchPage(gov *contract.Governor, query string, pageNum, pa
 	if err := dec.Decode(&env); err != nil {
 		return pageResult{}, fmt.Errorf("complexportal: search: decode response: %w", err)
 	}
+	// FULL-BODY / EOF: json.Decoder.Decode reads only the FIRST JSON value and ignores
+	// anything after it, so a 200 body like `{"totalNumberOfResults":0,"elements":[]}{...}`
+	// would be accepted as the whole (here EMPTY) page — dropped upstream bytes that corrupt
+	// the listing and can falsely Complete(0,0) off a truncated empty first value. REQUIRE EOF.
+	if err := requireEOF(dec); err != nil {
+		return pageResult{}, fmt.Errorf("complexportal: search: decode response: %w", err)
+	}
 
 	total, totalKnown := parseTotal(env.TotalNumberOfResults)
 	pr := pageResult{total: total, totalKnown: totalKnown}
@@ -962,6 +969,13 @@ func canonicalize(raw []byte, idKey string) (string, []byte, error) {
 	if err := dec.Decode(&v); err != nil {
 		return "", nil, fmt.Errorf("decode: %w", err)
 	}
+	// FULL-BODY / EOF: a full /complex/{id} body is untrusted bytes — Decode reads only the
+	// FIRST value, so a multi-value body `{...}{...}` would be silently truncated to the first
+	// object and counted Complete. REQUIRE EOF. (Search elements are bounded json.RawMessage
+	// values, so this is a no-op for them: EOF immediately follows the one value.)
+	if err := requireEOF(dec); err != nil {
+		return "", nil, fmt.Errorf("decode: %w", err)
+	}
 	if v == nil {
 		return "", nil, nil
 	}
@@ -978,6 +992,21 @@ func canonicalize(raw []byte, idKey string) (string, []byte, error) {
 		return "", nil, err
 	}
 	return id, buf.Bytes(), nil
+}
+
+// requireEOF asserts a json.Decoder consumed the WHOLE input: after the single expected
+// top-level value, the next token must be io.EOF. Trailing/extra JSON (a second value,
+// garbage) means the body carried more than the one value decoded — dropped bytes that
+// corrupt the canonical Raw (hash impurity) and can falsely prove completion. Trailing
+// whitespace/newlines tokenize to io.EOF (fine); any non-EOF outcome is a hard error.
+func requireEOF(dec *json.Decoder) error {
+	if _, err := dec.Token(); err != io.EOF {
+		if err != nil {
+			return fmt.Errorf("trailing data after JSON value: %w", err)
+		}
+		return fmt.Errorf("trailing data after JSON value")
+	}
+	return nil
 }
 
 // encodeCanonical writes v to buf as deterministic JSON: object keys are sorted

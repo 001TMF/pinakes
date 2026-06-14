@@ -349,6 +349,58 @@ func TestRetrieve_KnownZeroIsComplete(t *testing.T) {
 	}
 }
 
+// --- round-4 cross-model finding: full-body EOF (no first-value-only truncation) -----------
+//
+// json.Decoder.Decode reads only the FIRST JSON value and silently ignores anything after it.
+// Before the requireEOF guard, a 200 body carrying a SECOND value was truncated to the first
+// and its trailing bytes dropped — a hash impurity, and (when the first value is an EMPTY page)
+// a FALSE Complete(0,0) hiding a real page behind it. Both untrusted-body decode sites (the
+// search envelope and the full /complex/{id} body) must REQUIRE EOF. These are the inverse of
+// TestRetrieve_KnownZeroIsComplete / TestRetrieve_GetByIDComplete: the SAME valid first value,
+// now followed by trailing bytes, must HARD-ERROR — never Complete.
+
+func TestRetrieve_SearchTrailingBytesNeverCompletes(t *testing.T) {
+	// An empty page (total=0) followed by a SECOND envelope hiding a real record. Without the
+	// EOF guard the connector decodes only the empty first value and Completes(0,0), dropping
+	// the hidden page. The guard must reject the body as trailing data.
+	f := newFakeDoer()
+	body := emptyEnvelope(0)
+	body = append(body, '\n')
+	body = append(body, searchEnvelope(1, el(t, "element_CPX-6036.json"))...)
+	f.set("GET", searchURL("ribosome", 0, thePageSize), 200, body)
+	c := newConn(t, f)
+	p := retrievePlan(t, c, searchQuery())
+
+	_, comp, err := c.Retrieve(p, noGov())
+	if err == nil {
+		t.Fatalf("a search body with trailing data after the first JSON value must hard-error, got state=%s auth=%d", comp.State, comp.AuthoritativeCount)
+	}
+	if !strings.Contains(err.Error(), "trailing data") {
+		t.Fatalf("expected a trailing-data decode error, got %v", err)
+	}
+}
+
+func TestRetrieve_GetByIDTrailingBytesNeverCompletes(t *testing.T) {
+	// A valid /complex/{id} body followed by a SECOND object. Without the EOF guard canonicalize
+	// decodes only the first object and the truncated body is stored/counted (dropped trailing
+	// bytes = hash impurity, potentially Completing on a truncated body). The guard hard-errors.
+	f := newFakeDoer()
+	body := loadFixture(t, "complex_CPX-6036.json")
+	body = append(body, '\n')
+	body = append(body, []byte(`{"complexAc":"CPX-0000"}`)...)
+	f.set("GET", complexURL("CPX-6036"), 200, body)
+	c := newConn(t, f)
+	p := retrievePlan(t, c, contract.NormalizedQuery{SourceID: "complex-portal", Operation: "get", IDs: []string{"CPX-6036"}})
+
+	_, comp, err := c.Retrieve(p, noGov())
+	if err == nil {
+		t.Fatalf("a /complex body with trailing data after the first JSON value must hard-error, got state=%s auth=%d", comp.State, comp.AuthoritativeCount)
+	}
+	if !strings.Contains(err.Error(), "trailing data") {
+		t.Fatalf("expected a trailing-data decode error, got %v", err)
+	}
+}
+
 func TestRetrieve_MultiPageComplete_DrivenByPageCount(t *testing.T) {
 	// pageSize 2, total 3: page0 [acc,brca-equiv], page1 [one more]. The walk is driven by
 	// ceil(3/2)=2 pages. (Because the WS clamps, we must NOT rely on an empty page.)
