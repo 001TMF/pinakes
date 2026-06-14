@@ -1,0 +1,8 @@
+{
+  "complexAC": "CPX-PRED1",
+  "complexName": "Predicted human complex",
+  "organismName": "Homo sapiens; 9606",
+  "description": "A computationally predicted complex.",
+  "predictedComplex": true,
+  "complexType": "protein-protein"
+}

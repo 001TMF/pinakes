@@ -1,0 +1,20 @@
+{
+  "_links": { "self": { "href": "https://www.ebi.ac.uk/gwas/rest/api/studies/GCST000001?page=7" }, "study": { "href": "x" } },
+  "publicationInfo": {
+    "author": { "fullname": "Smith J" },
+    "title": "A genome-wide association study of asthma",
+    "publication": "Nature Genetics",
+    "publicationDate": "2010-09-01",
+    "pubmedId": "20860503"
+  },
+  "diseaseTrait": { "trait": "Asthma" },
+  "pooled": false,
+  "imputed": true,
+  "gxg": false,
+  "gxe": false,
+  "fullPvalueSet": false,
+  "snpCount": 12,
+  "replicationSampleSize": "500 European controls",
+  "initialSampleSize": "1,000 European cases",
+  "accessionId": "GCST000001"
+}

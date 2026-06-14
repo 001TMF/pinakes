@@ -1,0 +1,11 @@
+{
+  "complexAc": "CPX-2716",
+  "name": "Eukaryotic translation initiation factor 2 complex",
+  "species": "Homo sapiens; 9606",
+  "systematicName": "EIF2S1:EIF2S2:EIF2S3",
+  "synonyms": ["EIF2A-EIF2B-EIF2G complex", "eIF2 complex"],
+  "functions": ["Guides the initiator methionyl-tRNA to the 40S ribosomal subunit."],
+  "predictedComplex": false,
+  "complexType": "protein-protein",
+  "evidenceType": "physical interaction evidence"
+}

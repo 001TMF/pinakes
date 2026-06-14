@@ -1,0 +1,7 @@
+{
+  "rsId": "rs100",
+  "merged": 0,
+  "functionalClass": "intron_variant",
+  "lastUpdateDate": "2021-01-01",
+  "_links": { "self": { "href": "https://www.ebi.ac.uk/gwas/rest/api/singleNucleotidePolymorphisms/rs100" } }
+}

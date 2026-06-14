@@ -1,0 +1,20 @@
+{
+  "accessionId": "GCST000002",
+  "initialSampleSize": "2,000 East Asian cases",
+  "replicationSampleSize": "800 controls",
+  "snpCount": 7,
+  "fullPvalueSet": true,
+  "gxe": false,
+  "gxg": false,
+  "imputed": false,
+  "pooled": false,
+  "diseaseTrait": { "trait": "Asthma" },
+  "publicationInfo": {
+    "pubmedId": "20860503",
+    "publication": "Nature Genetics",
+    "title": "Second asthma GWAS",
+    "author": { "fullname": "Lee K" },
+    "publicationDate": "2011-02-01"
+  },
+  "_links": { "self": { "href": "https://www.ebi.ac.uk/gwas/rest/api/studies/GCST000002" } }
+}

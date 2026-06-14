@@ -1,0 +1,8 @@
+{
+  "complexAC": "CPX-6642",
+  "complexName": "RQT ribosome-associated quality control trigger complex",
+  "organismName": "Homo sapiens; 9606",
+  "description": "Quality control trigger complex.",
+  "predictedComplex": false,
+  "complexType": "protein-protein"
+}

@@ -1,0 +1,7 @@
+{
+  "complexAC": "CPX-8001",
+  "complexName": "Complex with no predictedComplex field",
+  "organismName": "Homo sapiens; 9606",
+  "description": "A row whose predictedComplex field is ABSENT (not false).",
+  "complexType": "protein-protein"
+}

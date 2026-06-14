@@ -1,0 +1,14 @@
+{
+  "results": [
+    {
+      "id": "10280",
+      "equation": "reaction A = product A",
+      "htmlequation": "<a>A</a>",
+      "status": "approved",
+      "comment": "",
+      "balanced": true,
+      "transport": false
+    }
+  ],
+  "suggestions": []
+}

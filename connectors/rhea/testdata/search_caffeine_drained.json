@@ -1,0 +1,24 @@
+{
+  "count": 2,
+  "results": [
+    {
+      "id": "10280",
+      "equation": "1,7-dimethylxanthine + S-adenosyl-L-methionine = caffeine + S-adenosyl-L-homocysteine + H(+)",
+      "htmlequation": "<a data-molid=\"chebi:25858\">1,7-dimethylxanthine</a> = <a data-molid=\"chebi:27732\">caffeine</a>",
+      "status": "approved",
+      "comment": "",
+      "balanced": true,
+      "transport": false
+    },
+    {
+      "id": "47148",
+      "equation": "caffeine + a ubiquinone + H2O = 1,3,7-trimethylurate + a ubiquinol",
+      "htmlequation": "<a data-molid=\"chebi:27732\">caffeine</a> + <a data-molid=\"rhea-comp:9565\">a ubiquinone</a>",
+      "status": "approved",
+      "comment": "",
+      "balanced": true,
+      "transport": false
+    }
+  ],
+  "suggestions": []
+}

@@ -1,0 +1,24 @@
+{
+  "suggestions": [],
+  "count": 2,
+  "results": [
+    {
+      "transport": false,
+      "balanced": true,
+      "comment": "",
+      "status": "approved",
+      "htmlequation": "<a data-molid=\"chebi:27732\">caffeine</a> + <a data-molid=\"rhea-comp:9565\">a ubiquinone</a>",
+      "equation": "caffeine + a ubiquinone + H2O = 1,3,7-trimethylurate + a ubiquinol",
+      "id": "47148"
+    },
+    {
+      "htmlequation": "<a data-molid=\"chebi:25858\">1,7-dimethylxanthine</a> = <a data-molid=\"chebi:27732\">caffeine</a>",
+      "equation": "1,7-dimethylxanthine + S-adenosyl-L-methionine = caffeine + S-adenosyl-L-homocysteine + H(+)",
+      "status": "approved",
+      "transport": false,
+      "balanced": true,
+      "comment": "",
+      "id": "10280"
+    }
+  ]
+}

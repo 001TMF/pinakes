@@ -1,0 +1,33 @@
+{
+  "count": 3,
+  "results": [
+    {
+      "id": "62540",
+      "equation": "reaction C = product C",
+      "htmlequation": "<a>C</a>",
+      "status": "approved",
+      "comment": "",
+      "balanced": true,
+      "transport": false
+    },
+    {
+      "id": "9",
+      "equation": "reaction low-id = product",
+      "htmlequation": "<a>low</a>",
+      "status": "approved",
+      "comment": "",
+      "balanced": true,
+      "transport": false
+    },
+    {
+      "id": "10280",
+      "equation": "reaction A = product A",
+      "htmlequation": "<a>A</a>",
+      "status": "approved",
+      "comment": "",
+      "balanced": true,
+      "transport": false
+    }
+  ],
+  "suggestions": []
+}

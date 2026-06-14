@@ -1,0 +1,63 @@
+# surface/provider/specs/guide-to-pharmacology.yaml — the declarative part of the
+# IUPHAR/BPS Guide to PHARMACOLOGY (GtoPdb) connector. Deserializes into
+# connectors.Spec and MUST pass Spec.Validate(). The typed plugin
+# (connectors/gtopdb/gtopdb.go) implements contract.Connector for the part that is
+# genuinely code: query planning, retrieval, normalization, and the encoded
+# web-UI filter semantics. GtoPdb exposes targets / ligands / interactions by
+# their stable numeric id over the REST web services.
+id: guide-to-pharmacology
+domain: pharmacology
+maturity: L2
+endpoints:
+  # Validate requires every endpoint URL to be https:// (SSRF/egress allowlist;
+  # spec.go). GtoPdb exposes a single REST services base. Collections return the
+  # WHOLE JSON array in one shot (no server pagination, no total field):
+  #   GET /ligands | /targets | /interactions        -> the whole collection (search)
+  #   GET /ligands/{id} | /targets/{id} | /interactions/{id} -> one object (get/resolve)
+  rest: https://www.guidetopharmacology.org/services
+auth: none
+upstream_limit:
+  # GtoPdb publishes no numeric rate limit. These are conservative; burst >= rps as
+  # Validate requires. on_429 must be backoff/queue/fail — a 429 is a rate limit,
+  # not an outage, so the connector reports OutcomeThrottled and backs off.
+  rps: 5
+  burst: 10
+  on_429: backoff
+identifiers:
+  - gtopdb_ligand # GtoPdb ligandId (numeric)
+  - gtopdb_target # GtoPdb targetId (numeric)
+  - gtopdb_interaction # GtoPdb interactionId (numeric)
+license:
+  # GtoPdb data is licensed CC-BY-SA 4.0 — a COPYLEFT / share-alike license
+  # (https://www.guidetopharmacology.org/about.jsp). Share-alike means we may NOT
+  # redistribute it as our own host-and-serve blob co-metered with proprietary
+  # data: it must be copyleft-isolated and served LIVE, never materialized into a
+  # snapshot. So: copyleft:true => CopyleftIsolated posture; redistribute:false
+  # (Validate REQUIRES copyleft && !redistribute); snapshot:false (NOT
+  # materializable / Reproducible:false). CC-BY-SA carries an attribution
+  # obligation, so an attribution string is REQUIRED and embedded in exports.
+  spdx: CC-BY-SA-4.0
+  redistribute: false
+  snapshot: false
+  copyleft: true
+  attribution: >-
+    Data from the IUPHAR/BPS Guide to PHARMACOLOGY
+    (https://www.guidetopharmacology.org), licensed under CC BY-SA 4.0.
+pagination:
+  # The collection endpoints return the whole set in ONE shot — there is no
+  # server-side offset/limit/cursor and no total-count field. The connector models
+  # this as single-shot ("none") and reconciles via a re-list stability check (the
+  # START listing anchors the authoritative id set; an END re-list reconciles by
+  # set-equality over the unique id). reconcile_count:true — the listing itself IS
+  # the authoritative total the connector reconciles against for complete-or-fail.
+  style: none
+  reconcile_count: true
+outputs:
+  - json
+manifest:
+  # GtoPdb's REST API exposes no per-record source-version field; the manifest
+  # records the content-addressed snapshot version. source_version_field names the
+  # field the connector would read if one existed (the database release).
+  source_version_field: version
+  hash: sha256
+plugin: connectors/gtopdb/gtopdb.go

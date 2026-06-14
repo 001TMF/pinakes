@@ -1,0 +1,12 @@
+[
+  {
+    "ligandId": 7,
+    "name": "ketanserin",
+    "abbreviation": "",
+    "inn": "ketanserin",
+    "type": "Synthetic organic",
+    "approved": null,
+    "immuno": false,
+    "malaria": false
+  }
+]

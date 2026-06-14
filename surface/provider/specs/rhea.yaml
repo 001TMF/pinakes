@@ -1,0 +1,58 @@
+# surface/provider/specs/rhea.yaml — the declarative part of the Rhea connector.
+# Deserializes into connectors.Spec and MUST pass Spec.Validate(). The typed plugin
+# (connectors/rhea/rhea.go) implements contract.Connector for the part that is
+# genuinely code: query planning, retrieval, normalization, and the encoded web-UI
+# filter semantics. Rhea is an expert-curated knowledgebase of chemical and transport
+# reactions of biological interest, each keyed by a stable Rhea id (e.g. RHEA:10280).
+id: rhea
+domain: reactions
+maturity: L2
+endpoints:
+  # Validate requires every endpoint URL to be https:// (SSRF/egress allowlist;
+  # spec.go). Rhea exposes a single search/list REST base:
+  #   GET /rhea?query=<q>&columns=rhea-id&format=json&limit=<n>
+  #     -> {"count": N, "results": [{id, equation, status, balanced, transport, ...}]}
+  #   The same endpoint, with query=RHEA:<id>, serves one reaction body per id
+  #   (the by-id path; the /rhea/{id} URL itself returns an HTML page, not JSON).
+  rest: https://www.rhea-db.org
+auth: none
+upstream_limit:
+  # Rhea publishes no numeric rate limit. These are conservative; burst >= rps as
+  # Validate requires. on_429 must be backoff/queue/fail — 429 is a rate limit, not an
+  # outage, so the connector reports OutcomeThrottled and backs off (Retry-After honored).
+  rps: 5
+  burst: 10
+  on_429: backoff
+identifiers:
+  - rhea # Rhea reaction id, e.g. RHEA:10280 (carried in the JSON body as the bare numeric)
+license:
+  # Rhea is licensed CC-BY 4.0 (https://www.rhea-db.org/help/license-disclaimer):
+  # freely usable WITH attribution, NOT share-alike. copyleft=false + redistribute=true
+  # => HostServe posture, so a snapshot-and-serve L2 pinned snapshot is byte-reproducible.
+  # CC-BY carries a mandatory attribution obligation, so a non-empty attribution string
+  # is REQUIRED (Spec.Validate enforces it for any CC-BY* SPDX) and is embedded in exports.
+  spdx: CC-BY-4.0
+  redistribute: true
+  snapshot: true
+  copyleft: false
+  attribution: "Rhea, the Annotated Reactions Database (https://www.rhea-db.org), CC-BY 4.0. Bansal P. et al. Nucleic Acids Res. 2022."
+pagination:
+  # The Rhea JSON search returns the whole matching set in one shot up to the request
+  # `limit`, with a per-response "count" == len(results). The connector models the walk
+  # as an offset drain over that in-memory set and reconciles ONLY when count < limit
+  # (the set is fully drained so count IS the authoritative total). reconcile_count:true
+  # — that drained count is the authoritative total the connector reconciles against for
+  # complete-or-fail; when count == limit the total is UNKNOWN and the result downgrades.
+  style: offset
+  reconcile_count: true
+  page_size: 5000
+outputs:
+  - json
+manifest:
+  # Rhea's search rows carry no per-record release field, so the connector derives a
+  # deterministic content watermark (a digest over the id-sorted canonical bodies) and
+  # records it as RecordSet.SourceVersion. The manifest source-version field names that
+  # content-derived version.
+  source_version_field: version
+  hash: sha256
+plugin: connectors/rhea/rhea.go

@@ -1,0 +1,11 @@
+{
+  "evidenceType": "physical interaction evidence",
+  "complexType": "protein-protein",
+  "predictedComplex": false,
+  "functions": ["Required for several steps in the initiation of protein synthesis."],
+  "synonyms": ["eIF3 complex"],
+  "systematicName": "EIF3A:EIF3B:EIF3C",
+  "species": "Homo sapiens; 9606",
+  "name": "Eukaryotic translation initiation factor 3 complex",
+  "complexAc": "CPX-6036"
+}

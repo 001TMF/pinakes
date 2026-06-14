@@ -1,0 +1,15 @@
+{
+  "count": 1,
+  "results": [
+    {
+      "id": "99999",
+      "equation": "merged reaction = product",
+      "htmlequation": "<a>merged</a>",
+      "status": "approved",
+      "comment": "merged into another reaction",
+      "balanced": true,
+      "transport": false
+    }
+  ],
+  "suggestions": []
+}

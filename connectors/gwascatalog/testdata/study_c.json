@@ -1,0 +1,20 @@
+{
+  "accessionId": "GCST000003",
+  "initialSampleSize": "3,000 cases",
+  "replicationSampleSize": "1,200 controls",
+  "snpCount": 3,
+  "fullPvalueSet": false,
+  "gxe": false,
+  "gxg": false,
+  "imputed": true,
+  "pooled": true,
+  "diseaseTrait": { "trait": "Asthma" },
+  "publicationInfo": {
+    "pubmedId": "20860503",
+    "publication": "Cell",
+    "title": "Third asthma GWAS",
+    "author": { "fullname": "Garcia M" },
+    "publicationDate": "2012-05-01"
+  },
+  "_links": { "self": { "href": "https://www.ebi.ac.uk/gwas/rest/api/studies/GCST000003" } }
+}
