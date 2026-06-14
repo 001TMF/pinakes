@@ -2,14 +2,12 @@
 
 This document governs the **frozen contract surface** of Pinakes and specifies,
 in implementable detail, the **canonical-serialization digest spec** the
-resolver/serializer must implement. It is authoritative. Where it disagrees with
-a code comment, this file and the PRD win; where it disagrees with the PRD on
-*product behaviour*, the PRD wins (Build Handoff §1).
+resolver/serializer must implement. It is the authoritative spec for that
+surface; where it disagrees with a code comment, this file wins.
 
-The contract spine was authored and frozen by the single **platform agent**
-(DECISIONS F8, BUILD_ROADMAP Stage 0). Freezing it *before* connector fan-out is
-the gate that turns "all primary databases" from a sequential slog into a safe
-parallel build (BUILD_ROADMAP §1).
+The contract surface is frozen before connectors are added. A frozen spine is
+what lets every connector be built in parallel against a stable interface
+instead of one at a time.
 
 ---
 
@@ -24,7 +22,7 @@ truth that every connector and engine component vendors and builds against:
 |---|---|
 | `engine/contract/` | The canonical Go package of core types: `MaturityLevel`, `LicensePosture` + `License`, `ServedFrom`, `Completeness`, `NormalizedQuery`, `Plan`, `RecordSet`, `NormalizedRecords`, `SemanticsSpec`, `Manifest`, `Governor` (placeholder), and the **`Connector` interface**. |
 | `engine/` (resolver/serializer surface) | The engine library that implements this spec against the contract types. Its *exported determinism surface* (the canonical serializer, the logical-record hasher, `verify`) is contract. |
-| `idl/` | The single source-of-truth IDL from which CLI flags, MCP tool JSON Schema, and the OpenAPI 3.1 spec are generated (PRD §9.1). |
+| `idl/` | The single source-of-truth IDL from which CLI flags, MCP tool JSON Schema, and the OpenAPI 3.1 spec are generated. |
 | `schema/manifest.schema.json` | The JSON Schema (draft 2020-12) for the manifest. It is frozen **as a pair** with the Go `contract.Manifest` type — change one only by changing both, together with `ManifestSchemaVersion`. |
 | `connectors.Spec` (the connector-spec struct + `Validate`) | The *shape* of the declarative connector YAML. Connectors fill it in; they do not change its shape. |
 
@@ -32,11 +30,10 @@ truth that every connector and engine component vendors and builds against:
 
 1. **Connector code must never edit `engine/`, `idl/`, or
    `schema/manifest.schema.json`.** CI rejects any connector PR that touches
-   those paths (DECISIONS F8; BUILD_ROADMAP §1). A connector adds its own
-   `connectors/<source>.yaml` + `connectors/<source>_plugin.go` and nothing else
-   under the frozen paths.
-2. **All interface changes route through the single platform agent**, serialized.
-   There is no parallel editing of the spine.
+   those paths. A connector adds its own `connectors/<source>.yaml` +
+   `connectors/<source>_plugin.go` and nothing else under the frozen paths.
+2. **All interface changes are made serially against the spine**, not in
+   parallel with connector work. There is no concurrent editing of the spine.
 3. **The manifest type and its JSON Schema move together.** Any change bumps
    `contract.ManifestSchemaVersion`, the schema `$id` version, and both files in
    the same review.
@@ -49,8 +46,7 @@ truth that every connector and engine component vendors and builds against:
 
 ### A.3 The hard invariants the contract enforces (do not violate)
 
-These restate Build Handoff §3 / PRD §6 and are mechanically enforced by the
-frozen types:
+These are mechanically enforced by the frozen types:
 
 - **Reproducibility is snapshot-pinned, never query-pinned.** `verify(manifest)`
   runs against a content-addressed snapshot + vendored pinned connector code. A
@@ -71,7 +67,7 @@ frozen types:
 
 ## B. Canonical-serialization digest spec (implement this exactly)
 
-This is what the next agent (Stage 0 engine work) implements. It defines the
+This is what the engine serializer implements. It defines the
 **logical-record hash** carried in `Manifest.LogicalRecordHash` and pinned by
 `Manifest.SerializerCodec`. The hash is the reproducibility anchor: two runs that
 produce the same normalized logical records MUST produce the same hash, and any
@@ -86,7 +82,7 @@ logical_record_hash = "sha256:" + lowerhex( SHA-256( canonical_ndjson_bytes ) )
 where `canonical_ndjson_bytes` is the byte stream defined below. **The hash is
 computed over the canonical NDJSON logical-record set — NEVER over the Parquet
 (or any other export) bytes**, which are derived and not byte-stable across
-writer versions/codecs (PRD §6.1; Build Handoff invariant 2).
+writer versions/codecs.
 
 ### B.1 Inputs and scope
 
@@ -241,8 +237,8 @@ empty), `valid_until` (omitted if empty).
 - The record set is **sorted** before serialization by the tuple
   **`(logical_id, source_accession)`**, compared as NFC UTF-8 byte sequences in
   ascending order. This makes the digest invariant to the order in which the
-  source returned or the connector retrieved records (live sources reorder; PRD
-  §6.1). Ties on `logical_id` are broken by `source_accession`; the pair is
+  source returned or the connector retrieved records (live sources reorder).
+  Ties on `logical_id` are broken by `source_accession`; the pair is
   required to be unique within a normalized record set (the serializer MUST error
   on a true duplicate `(logical_id, source_accession)`, which signals a
   normalization bug).
@@ -260,24 +256,22 @@ canonical_ndjson_bytes = for record in sort(records, by (logical_id, source_acce
 logical_record_hash    = "sha256:" + lowerhex(SHA-256(canonical_ndjson_bytes))
 ```
 
-- The algorithm is **SHA-256** (`SerializerCodec.DigestAlgorithm == "sha256"`;
-  Build Handoff invariant 2). The hex is **lowercase**, 64 chars, prefixed
-  `sha256:` (this exact format is validated by `schema/manifest.schema.json`).
+- The algorithm is **SHA-256** (`SerializerCodec.DigestAlgorithm == "sha256"`).
+  The hex is **lowercase**, 64 chars, prefixed `sha256:` (this exact format is
+  validated by `schema/manifest.schema.json`).
 - The digest is computed over the canonical NDJSON bytes only. It does **not**
   include the manifest, the snapshot version, the engine version, or the export
-  file — those are pinned separately in the `Manifest`. (The cache *key* combines
-  `{canonical_query, connector_version, snapshot_version, serializer_version}`
-  per PRD §7.2, but that is a separate, distinct hash from this logical-record
-  digest.)
+  file — those are pinned separately in the `Manifest`. The cache *key* combines
+  `{canonical_query, connector_version, snapshot_version, serializer_version}`,
+  which is a separate, distinct hash from this logical-record digest.
 
 ### B.10 Stability obligations
 
 - Any change to this spec is a **breaking serializer change** and MUST bump
   `SerializerCodec.SerializerVersion`; old manifests continue to verify against
-  the vendored older serializer (PRD §6.1 — `verify` runs vendored pinned code).
-- The Stage-0 implementation MUST ship an **exhaustive property-test suite**
+  the vendored older serializer (`verify` runs vendored pinned code).
+- The serializer implementation MUST ship an **exhaustive property-test suite**
   proving: order-independence of input record order; NFC idempotence; float
   round-trip canonicality; the missing/null/empty/integer-zero distinctions; and
   golden-vector stability (a fixed input → a fixed, checked-in hash). This suite
-  being 100% green is the gate that unlocks all parallelism (BUILD_ROADMAP Stage
-  0).
+  being 100% green is the gate that unlocks parallel connector work.

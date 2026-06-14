@@ -2,17 +2,17 @@
 id: "skill_ad46655dfa65459495db46461e581c09"
 name: "pinakes-verifiable-retrieval"
 display-name: "Pinakes Verifiable Retrieval"
-description: "Retrieve reproducible, complete, verifiable records from 14 public biomedical sources (PDB, UniProt, NCBI Protein/Virus, ClinVar, Ensembl, gnomAD, PubChem, AlphaFold, ChEMBL, ClinicalTrials, openFDA, cBioPortal, NCBI Datasets) via Pinakes — the same 8 verbs over an MCP server (pinakes_<verb> tools) or the identical pinakes CLI. Use when an agent must pull biomedical data that has to be reproducible, deterministic, byte-identical, complete-or-fail, or independently verifiable; when a record count, cited fact, or dataset must carry provenance a reviewer can re-derive offline; when pinning a content-addressed snapshot; reading a manifest's completeness or reproducible flag; verifying before citing; or self-correcting a rejected filter. Teaches the judgement the tool schemas do not: pin-or-no-determinism, complete vs best_effort, and verify-before-cite."
-short-description: "Retrieve reproducible, complete, verifiable biomedical records via Pinakes (MCP pinakes_<verb> tools or the identical CLI) over 14 public sources. Use when data must be deterministic, byte-identical, complete-or-fail, snapshot-pinned, or carry provenance a reviewer can re-derive offline — and when reading a manifest, verifying before citing, or self-correcting a rejected filter."
+description: "Retrieve reproducible, complete, verifiable records from 26 public biomedical sources (PDB, UniProt, NCBI Protein/Virus/Datasets, ClinVar, Ensembl, gnomAD, PubChem, AlphaFold, ClinicalTrials, openFDA, Open Targets, Reactome, GTEx, GWAS Catalog, and more — run `catalog` for the full list) via Pinakes — the same 8 verbs over an MCP server (pinakes_<verb> tools) or the identical pinakes CLI. Use when an agent must pull biomedical data that has to be reproducible, deterministic, byte-identical, complete-or-fail, or independently verifiable; when a record count, cited fact, or dataset must carry provenance a reviewer can re-derive offline; when pinning a content-addressed snapshot; reading a manifest's completeness or reproducible flag; verifying before citing; or self-correcting a rejected filter. Teaches the judgement the tool schemas do not: pin-or-no-determinism, complete vs best_effort, and verify-before-cite."
+short-description: "Retrieve reproducible, complete, verifiable biomedical records via Pinakes (MCP pinakes_<verb> tools or the identical CLI) over 26 public sources. Use when data must be deterministic, byte-identical, complete-or-fail, snapshot-pinned, or carry provenance a reviewer can re-derive offline — and when reading a manifest, verifying before citing, or self-correcting a rejected filter."
 category: "methodology"
-keywords: "pinakes, reproducible, deterministic, verifiable, provenance, manifest, snapshot, content-addressed, complete-or-fail, verify, offline, MCP, CLI, biomedical, UniProt, PDB, ClinVar, Ensembl, gnomAD, PubChem, AlphaFold, ChEMBL, NCBI Virus, NCBI Protein, ClinicalTrials, openFDA, cBioPortal, citation, completeness, maturity"
+keywords: "pinakes, reproducible, deterministic, verifiable, provenance, manifest, snapshot, content-addressed, complete-or-fail, verify, offline, MCP, CLI, biomedical, UniProt, PDB, ClinVar, Ensembl, gnomAD, PubChem, AlphaFold, NCBI Virus, NCBI Protein, NCBI Datasets, ClinicalTrials, openFDA, Open Targets, Reactome, GTEx, GWAS Catalog, InterPro, Rhea, JASPAR, Monarch, HPO, Gene Ontology, citation, completeness, maturity"
 version: "1.0"
 last-updated: "2026-06-13"
 ---
 
 # Pinakes Verifiable Retrieval
 
-Pinakes is a deterministic, verifiable **input layer** for AI agents over 14
+Pinakes is a deterministic, verifiable **input layer** for AI agents over 26
 public biomedical sources, shipped as one static Go binary that exposes the same
 8 verbs over an MCP server (`pinakes_<verb>` tools), an identical CLI
 (`pinakes <verb>`), and a loopback REST server. Its value is **invisible from the
@@ -78,7 +78,7 @@ you may skip the pin — but confirm that explicitly, because this is rare.
 
 ### 2. Which source, and is it materializable?
 
-- Which of the 14 sources answers the question (run `catalog` to confirm the id
+- Which of the 26 sources answers the question (run `catalog` to confirm the id
   and its filter schema)?
 - Is that source **L2+** and **HostServe**? A copyleft source (**ChEMBL**, served
   live) can **never** be `reproducible:true` — if the task demands reproducibility,
@@ -219,14 +219,16 @@ SHA-256 over canonical NDJSON — the anchor), `completeness`, `served_from`, an
 
 ## Picking a Connector
 
-Short routing table (14 sources). **L0** = catalog-only (not queryable); **L1** =
+Short routing table (26 sources). **L0** = catalog-only (not queryable); **L1** =
 queryable but **never** reproducible (live proxy); **L2+** = reproducible against
-a pinned snapshot. All 14 shipped connectors are **L2**.
+a pinned snapshot. All 26 shipped connectors are **L2**. `catalog` is the live
+source of truth; this table is the at-a-glance version, the full one with SPDX and
+attribution flags lives in [references/sources.md](references/sources.md).
 
 | Source id | Domain | Maturity | License posture |
 |-----------|--------|----------|-----------------|
 | `pdb` | structures | L2 | public-domain → materializable |
-| `uniprot` | proteins | L2 | attribution (Creative Commons Attribution 4.0) → materializable |
+| `uniprot` | proteins | L2 | attribution (CC-BY-4.0) → materializable |
 | `ncbi-protein` | sequences | L2 | public-domain → materializable |
 | `ncbi-virus` | viruses | L2 | public-domain → materializable |
 | `ncbi-datasets` | genes | L2 | public-domain → materializable |
@@ -234,19 +236,31 @@ a pinned snapshot. All 14 shipped connectors are **L2**.
 | `ensembl` | genomics | L2 | no-restrictions → materializable |
 | `gnomad` | variants | L2 | public-domain → materializable |
 | `pubchem` | compounds | L2 | public-domain → materializable |
-| `alphafold` | structures | L2 | attribution (Creative Commons Attribution 4.0) → materializable |
+| `alphafold` | structures | L2 | attribution (CC-BY-4.0) → materializable |
 | `clinicaltrials` | clinical_trials | L2 | public-domain → materializable |
 | `openfda` | drug_labels | L2 | public-domain → materializable |
-| `cbioportal` | cancer_genomics | L2 | IndexProxy (`index_proxy`, `redistribute:false`) — see note |
+| `opentargets` | target-disease | L2 | public-domain → materializable |
+| `reactome` | pathways | L2 | public-domain → materializable |
+| `interpro` | protein_families | L2 | public-domain → materializable |
+| `complex-portal` | protein_complexes | L2 | public-domain → materializable |
+| `rhea` | reactions | L2 | attribution (CC-BY-4.0) → materializable |
+| `gene-ontology` | ontology | L2 | attribution (CC-BY-4.0) → materializable |
+| `gtex` | expression | L2 | IndexProxy (`redistribute:false`) — see note |
+| `gwas-catalog` | gwas | L2 | IndexProxy (`redistribute:false`) — see note |
+| `jaspar` | tf_motifs | L2 | IndexProxy (`redistribute:false`) — see note |
+| `monarch` | phenotypes | L2 | IndexProxy (`redistribute:false`) — see note |
+| `hpo` | phenotypes | L2 | IndexProxy (`redistribute:false`) — see note |
+| `cbioportal` | cancer_genomics | L2 | IndexProxy (`redistribute:false`) — see note |
 | `chembl` | drugs | L2 | **copyleft (share-alike) → served LIVE, `reproducible:false`** |
+| `guide-to-pharmacology` | pharmacology | L2 | **copyleft (share-alike) → served LIVE, `reproducible:false`** |
 
-**⚠️ ChEMBL caveat.** ChEMBL is Creative Commons Attribution-ShareAlike 3.0
-(copyleft / share-alike). The engine **refuses to materialize** a share-alike
-source, so **every ChEMBL result is served live and is `reproducible:false`** by
-construction — no pin makes it reproducible. Carry the ChEMBL attribution string;
-for a reproducible drug-data answer, prefer a materializable source. Full
-routing, license postures, and attribution rules:
-[references/sources.md](references/sources.md).
+**⚠️ Copyleft caveat (ChEMBL, Guide to PHARMACOLOGY).** These two are
+Creative Commons Attribution-ShareAlike (copyleft / share-alike). The engine
+**refuses to materialize** a share-alike source, so **every result from them is
+served live and is `reproducible:false`** by construction — no pin makes it
+reproducible. Carry the attribution string; for a reproducible drug-data answer,
+prefer a materializable source. Full routing, license postures, and attribution
+rules: [references/sources.md](references/sources.md).
 
 ---
 
@@ -379,7 +393,7 @@ skill inherits a re-checkable input, not a loose number.
 - [references/verbs.md](references/verbs.md) — the 8 verbs, chaining, gotchas, and the `pinakes_<verb>` ↔ CLI mapping.
 - [references/manifest-and-completeness.md](references/manifest-and-completeness.md) — completeness + reproducible truth tables, manifest citation fields.
 - [references/errors.md](references/errors.md) — the full stable error-code vocabulary grouped by recover-or-stop action.
-- [references/sources.md](references/sources.md) — the 14-connector routing table, maturity, license/posture.
+- [references/sources.md](references/sources.md) — the 26-connector routing table, maturity, license/posture.
 - [references/setup.md](references/setup.md) — client-neutral install, generic stdio config, `which pinakes` fallback, MCP-or-CLI rule.
 - [references/recipes.md](references/recipes.md) — Recipes B–F (UniProt, resolve, export, …), each ending in cite-the-manifest, in both MCP + CLI forms.
 

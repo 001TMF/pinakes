@@ -370,7 +370,7 @@ func (c *Connector) retrieveSearch(gov *contract.Governor, st planSteps, pageSiz
 		// unobserved and falsely Complete. Draining the cursor (bounded by the
 		// total-derived page budget + the cycle guard) means a server that yields
 		// MORE than total_count is caught as fetched != total -> BestEffort, never a
-		// false Complete. (Cross-model review finding.)
+		// false Complete.
 		if page.nextToken == "" {
 			break
 		}

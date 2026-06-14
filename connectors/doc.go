@@ -8,6 +8,6 @@
 // spec struct is part of the frozen contract surface: connectors fill it in,
 // they do not change its shape (see CONTRACTS.md, FREEZE POLICY).
 //
-// The reference and breadth connectors themselves are authored in Stages 1 and 3
-// (BUILD_ROADMAP). This package currently carries only the frozen Spec schema.
+// The connector implementations live in their own packages under connectors/.
+// This package currently carries only the frozen Spec schema.
 package connectors

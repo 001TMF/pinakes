@@ -413,7 +413,6 @@ func TestResolve_NormalizeCountMismatchRefused(t *testing.T) {
 // TestResolve_ConnectorWrongSourceIDRefused: a connector that stamps a SourceID
 // other than its registered id is refused at the seam — records must never be
 // materialized/attributed under the wrong source's maturity/license provenance.
-// (Cross-model review finding.)
 func TestResolve_ConnectorWrongSourceIDRefused(t *testing.T) {
 	store, _ := newMemStore(t)
 	src := mockSource("pdb", contract.L2Normalized, true)
@@ -429,7 +428,7 @@ func TestResolve_ConnectorWrongSourceIDRefused(t *testing.T) {
 // TestResolve_ConnectorFalseCompleteRefused: a connector that hand-builds a
 // Completeness with State=Complete but mismatched reconciled/authoritative counts
 // (bypassing NewComplete's panic guard) is refused LOUDLY — the engine enforces
-// complete-or-fail rather than trusting the connector. (Cross-model review finding.)
+// complete-or-fail rather than trusting the connector.
 func TestResolve_ConnectorFalseCompleteRefused(t *testing.T) {
 	store, _ := newMemStore(t)
 	src := mockSource("pdb", contract.L2Normalized, true)
@@ -446,7 +445,7 @@ func TestResolve_ConnectorFalseCompleteRefused(t *testing.T) {
 // TestResolve_PinnedSnapshotWrongSourceRefused: a query for source beta that pins
 // a snapshot materialized for source alpha is refused — a content-addressed
 // version could be any source's bytes, and serving it would attribute alpha's
-// records to beta. (Cross-model review finding.)
+// records to beta.
 func TestResolve_PinnedSnapshotWrongSourceRefused(t *testing.T) {
 	store, _ := newMemStore(t)
 	alpha := mockSource("alpha", contract.L2Normalized, true)

@@ -35,11 +35,8 @@ exports/
 # local demo build artifact
 /pinakes
 
-# Planning scratch — local working notes only. The two handoff files are the
-# deliberate exception (committed so a fresh session can resume).
-.planning/*
-!.planning/.continue-here.md
-!.planning/HANDOFF.json
+# Planning scratch & local handoffs — never shipped in the public repo.
+.planning/
 
 # Local demo/working scratch docs (not part of the shipped repo)
 /DEMO-PLAN.md
