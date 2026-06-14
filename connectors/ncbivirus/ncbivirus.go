@@ -192,6 +192,13 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 
 	searchPath := len(st.IDs) == 0
 
+	// limit is the caller's hard ceiling (NormalizedQuery.Limit), honored as a WALK
+	// CEILING per the contract: a huge upstream is never fully fetched for a small
+	// limit. A limit below the authoritative total makes the result necessarily
+	// incomplete (the Complete gate below still requires fetched == authority), so a
+	// limit can never produce a false Complete — only a BestEffort partial. 0 = unlimited.
+	limit := p.Query.Limit
+
 	var (
 		ids                             []string
 		startCount, endCount, authority int64
@@ -294,11 +301,21 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 				seen[id] = true
 				ids = append(ids, id)
 			}
-			// Terminate as soon as the distinct set covers the authoritative total, or a
-			// page returns no rows and no next token.
-			if authority > 0 && int64(len(ids)) >= authority {
+			// Walk ceiling: once the distinct set reaches the caller's limit, no further
+			// pages are needed — but ONLY when the limit is STRICTLY below the authoritative
+			// total. That guard is load-bearing: it guarantees a limited walk is always
+			// incomplete (fetched <= limit < authority => BestEffort), so the limit can
+			// never mask an over-observation into a false Complete. When limit >= authority
+			// the limit is non-constraining and the normal cover/total logic applies.
+			if limit > 0 && authority > 0 && limit < authority && int64(len(ids)) >= limit {
 				break
 			}
+			// Drain the cursor to genuine exhaustion (no next-page token) rather than
+			// stopping as soon as the distinct set covers the authoritative total: a total
+			// that UNDER-reports while the cursor keeps emitting pages would otherwise yield
+			// a false Complete (and a hash that depends on which records the server placed
+			// before the token). The total-derived pageBudget bounds a runaway cursor, and
+			// the observedDistinct == authority gate downgrades any over-/under-enumeration.
 			if nextToken == "" {
 				break
 			}
@@ -313,7 +330,25 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 	// list before fetching. This (with Normalize's slice sorting + the per-accession
 	// re-keying below) discards the server's release-date-desc list order and its
 	// multi-accession reordering before anything is hashed.
+	// observedDistinct is the number of DISTINCT accessions the list walk enumerated,
+	// captured BEFORE any limit truncation. A Complete requires this to equal the
+	// authoritative total: enumerating MORE distinct accessions than the total claims is
+	// an inconsistency (an under-reported total) that must downgrade even when 404-skipped
+	// fetches happen to bring the retrieved count back down to the total.
+	observedDistinct := int64(len(ids))
+
 	sort.Strings(ids)
+
+	// Truncate to the first `limit` accessions in the imposed (sorted) order, but ONLY
+	// when limit is STRICTLY below the authoritative total (the same guard as the walk
+	// ceiling). This bounds the per-accession fetch for a small limit while guaranteeing
+	// the result stays incomplete (BestEffort). Truncating when limit == authority could
+	// drop an OVER-observed id (the page returned more rows than the total claims) and
+	// fake fetched == authority — a false Complete. When limit >= authority we keep every
+	// observed id so an under-reported total still downgrades.
+	if limit > 0 && authority > 0 && limit < authority && int64(len(ids)) > limit {
+		ids = ids[:limit]
+	}
 
 	// Fetch one verbatim per-accession ndjson report line per DISTINCT accession.
 	var entryVersion string // first per-accession version seen (the get/resolve authority + search-path fallback)
@@ -370,7 +405,10 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 	}
 
 	fetched := int64(len(raws))
-	if st.Reconcile && totalKnown && !walkTruncated && !sawDuplicate && !totalMutated && !versionDrift && fetched == authority {
+	// limitApplied: the caller's limit constrained the walk below the authoritative
+	// total. Reported as the BestEffort reason (the count is still authoritative).
+	limitApplied := limit > 0 && totalKnown && authority > 0 && limit < authority
+	if st.Reconcile && totalKnown && !walkTruncated && !sawDuplicate && !totalMutated && !versionDrift && observedDistinct == authority && fetched == authority {
 		// Reconciled: the authoritative total was KNOWN and stable across the whole
 		// (bounded, re-list-free) walk, the version was coherent, and every record was
 		// fetched. Only then is the result a true Complete.
@@ -383,6 +421,8 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 		reason = fmt.Sprintf("ncbivirus: reconcile_count disabled; fetched %d (no authoritative total to reconcile)", fetched)
 	case !totalKnown:
 		reason = fmt.Sprintf("ncbivirus: upstream reported no authoritative x-ncbi-total-count; fetched %d — total unknown, cannot claim Complete", fetched)
+	case limitApplied:
+		reason = fmt.Sprintf("ncbivirus: stopped at the requested limit of %d (authoritative total %d) — partial by request, count not reconciled", limit, authority)
 	case walkTruncated:
 		reason = truncReason
 	case sawDuplicate:
@@ -391,10 +431,21 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 		reason = fmt.Sprintf("ncbivirus: x-ncbi-total-count mutated mid-walk (start=%d end=%d); fetched %d — count not reconciled", startCount, endCount, fetched)
 	case versionDrift:
 		reason = fmt.Sprintf("ncbivirus: x-datasets-version drifted mid-walk; fetched %d — version not coherent", fetched)
+	case observedDistinct != authority:
+		reason = fmt.Sprintf("ncbivirus: enumerated %d distinct accessions vs an authoritative total of %d — inconsistent enumeration, count not reconciled", observedDistinct, authority)
 	default:
 		reason = fmt.Sprintf("ncbivirus: fetched %d of %d (some accessions missing/404) — count not reconciled", fetched, authority)
 	}
-	return rs, contract.NewBestEffort(fetched, reason), nil
+	comp := contract.NewBestEffort(fetched, reason)
+	if limitApplied {
+		// The authoritative total IS known (the page-0 x-ncbi-total-count header); the
+		// walk was stopped at the caller's limit by request, not because the total is
+		// untrustworthy. Expose it so a caller asking only for a count gets the real
+		// total from a cheap limited fetch. (Other BestEffort cases leave it zero
+		// because their total is absent or proven unstable.)
+		comp.AuthoritativeCount = authority
+	}
+	return rs, comp, nil
 }
 
 // listPage performs one dataset_report list GET under a Governor permit and returns
