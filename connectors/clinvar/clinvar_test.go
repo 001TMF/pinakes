@@ -281,9 +281,9 @@ func TestFiltersToTerm(t *testing.T) {
 			want:    "HFE[gene]",
 		},
 		{
-			name:    "variation_type eq",
+			name:    "variation_type eq (multi-word value is quoted)",
 			filters: []contract.Filter{{Field: "variation_type", Operator: "eq", Value: "single nucleotide variant"}},
-			want:    "single nucleotide variant[type of variation]",
+			want:    "\"single nucleotide variant\"[type of variation]",
 		},
 		{
 			name:    "clinical_significance in single",
@@ -291,9 +291,19 @@ func TestFiltersToTerm(t *testing.T) {
 			want:    "pathogenic[clinical significance]",
 		},
 		{
+			name:    "clinical_significance in multi-word value is quoted",
+			filters: []contract.Filter{{Field: "clinical_significance", Operator: "in", Value: "Uncertain significance"}},
+			want:    "\"Uncertain significance\"[clinical significance]",
+		},
+		{
 			name:    "clinical_significance in multi -> OR group",
 			filters: []contract.Filter{{Field: "clinical_significance", Operator: "in", Value: "pathogenic,benign"}},
 			want:    "(pathogenic[clinical significance] OR benign[clinical significance])",
+		},
+		{
+			name:    "clinical_significance in OR group quotes multi-word members",
+			filters: []contract.Filter{{Field: "clinical_significance", Operator: "in", Value: "Pathogenic,Likely pathogenic"}},
+			want:    "(Pathogenic[clinical significance] OR \"Likely pathogenic\"[clinical significance])",
 		},
 		{
 			name: "AND join in filter order",
@@ -494,6 +504,145 @@ func TestRetrieve_MultiPageWalk(t *testing.T) {
 	// Still ascending after collecting page1=18180, page2=14.
 	if rs.Records[0].SourceAccession != "VCV000000014" {
 		t.Fatalf("multi-page walk must still sort ascending, got first %q", rs.Records[0].SourceAccession)
+	}
+}
+
+// --- Retrieve: limit as a walk ceiling -------------------------------------
+
+// TestRetrieve_LimitBoundsWalk: a Query.Limit below the authoritative esearch Count
+// is honored as a walk ceiling. The result is BestEffort (NOT a false Complete)
+// truncated to Limit records, but STILL reports the authoritative total (esearch's
+// Count from the FIRST page) so a caller asking only for a count gets the real number
+// from a cheap limited fetch — the --limit 1 count-query fast path for a large gene.
+func TestRetrieve_LimitBoundsWalk(t *testing.T) {
+	c := newConn(t, completeDoer(t, hfeTerm)) // single esearch page, count=2, both efetch bodies
+	q := hfeSearch()
+	q.Limit = 1
+	p := planFor(t, c, q)
+
+	rs, comp, err := c.Retrieve(p, noGov())
+	if err != nil {
+		t.Fatalf("Retrieve: %v", err)
+	}
+	if comp.State != contract.BestEffortState {
+		t.Fatalf("a Limit below the total must NOT Complete; want BestEffort, got %s (%s)", comp.State, comp.Reason)
+	}
+	if comp.ReconciledCount != 1 {
+		t.Fatalf("expected 1 record reconciled (the limit), got %d", comp.ReconciledCount)
+	}
+	if comp.AuthoritativeCount != 2 {
+		t.Fatalf("the authoritative esearch Count (2) must be reported even on a limited fetch, got %d", comp.AuthoritativeCount)
+	}
+	if len(rs.Records) != 1 {
+		t.Fatalf("records must be truncated to the limit (1), got %d", len(rs.Records))
+	}
+	// The truncation is over the imposed ASCENDING numeric sort, so the single kept id
+	// is the smallest VariationID (14 -> VCV000000014), not the server's newest-first 18180.
+	if rs.Records[0].SourceAccession != "VCV000000014" {
+		t.Fatalf("the kept record must be the first in ascending sorted order (VCV000000014), got %q", rs.Records[0].SourceAccession)
+	}
+	if !strings.Contains(comp.Reason, "limit") {
+		t.Fatalf("reason should explain the limit stop, got %q", comp.Reason)
+	}
+}
+
+// TestRetrieve_LimitAtOrAboveTotalStillCompletes is the over-rejection guard: a Limit
+// that does not constrain the result (>= the authoritative Count) must NOT downgrade a
+// legitimately complete walk to BestEffort.
+func TestRetrieve_LimitAtOrAboveTotalStillCompletes(t *testing.T) {
+	c := newConn(t, completeDoer(t, hfeTerm)) // count=2
+	q := hfeSearch()
+	q.Limit = 5 // > total of 2
+	p := planFor(t, c, q)
+
+	rs, comp, err := c.Retrieve(p, noGov())
+	if err != nil {
+		t.Fatalf("Retrieve: %v", err)
+	}
+	if comp.State != contract.CompleteState || comp.ReconciledCount != 2 || comp.AuthoritativeCount != 2 {
+		t.Fatalf("a non-constraining limit must still Complete(2,2), got %s %d/%d", comp.State, comp.ReconciledCount, comp.AuthoritativeCount)
+	}
+	if len(rs.Records) != 2 {
+		t.Fatalf("expected all 2 records, got %d", len(rs.Records))
+	}
+}
+
+// TestRetrieve_LimitStopsPaginationEarly proves the walk ceiling bounds the esearch
+// idlist walk ITSELF: with a multi-page upstream (page size 1, count=2) and Limit=1,
+// the connector stops after the FIRST esearch page and never requests esearch page 2
+// nor the second efetch. This is the load-bearing behavior — without the ceiling a
+// --limit 1 count query over a large gene pages + efetches the whole idlist and times
+// out. The authoritative Count (2) from page 1 is still reported.
+func TestRetrieve_LimitStopsPaginationEarly(t *testing.T) {
+	f := newFakeDoer()
+	f.set("GET", releaseURL(), 206, loadFixture(t, "release_header.xml.gz"), nil)
+	// page1 lists 18180 (server newest-first order), count=2, retmax=1 (a full page).
+	f.set("GET", esearchURL(hfeTerm, 0, 1), 200, loadFixture(t, "esearch_page1.json"), nil)
+	// page2 IS registered but must NEVER be requested once the limit is reached on page 1.
+	f.set("GET", esearchURL(hfeTerm, 1, 1), 200, loadFixture(t, "esearch_page2.json"), nil)
+	// After collecting id 18180 (the only page-1 id) the walk ceiling fires (limit 1 <
+	// authority 2); the single fetched id is 18180.
+	f.set("GET", efetchURL("18180"), 200, loadFixture(t, "efetch_18180.xml"), nil)
+	// efetch_14 IS registered but must NEVER be requested (14 was never enumerated).
+	f.set("GET", efetchURL("14"), 200, loadFixture(t, "efetch_14.xml"), nil)
+
+	c, err := New(specWithPageSize(1), f)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	q := hfeSearch()
+	q.Limit = 1
+	p := planFor(t, c, q)
+
+	rs, comp, err := c.Retrieve(p, noGov())
+	if err != nil {
+		t.Fatalf("Retrieve: %v", err)
+	}
+	if comp.State != contract.BestEffortState || comp.AuthoritativeCount != 2 || len(rs.Records) != 1 {
+		t.Fatalf("want BestEffort with authoritative 2 and 1 record, got %s auth=%d n=%d", comp.State, comp.AuthoritativeCount, len(rs.Records))
+	}
+	// Prove esearch page 2 and the second efetch were NEVER requested: the walk ceiling
+	// stopped pagination after page 1. Expected calls: release(start), esearch page1,
+	// efetch 18180, release(end) = 4.
+	for _, req := range f.requestList() {
+		if strings.Contains(req, "retstart=1") {
+			t.Fatalf("walk ceiling must NOT request esearch page 2 (retstart=1), saw %q", req)
+		}
+		if strings.Contains(req, efetchURL("14")) {
+			t.Fatalf("walk ceiling must NOT efetch the un-enumerated id 14, saw %q", req)
+		}
+	}
+	if f.callCount() != 4 {
+		t.Fatalf("walk ceiling must stop after page 1 (want 4 calls: release+esearch+1 efetch+release), got %d", f.callCount())
+	}
+}
+
+// TestRetrieve_LimitEqualUnderReportedTotalStillDowngrades: the esearch idlist returns
+// MORE distinct ids (2) than its Count claims (1). A Limit equal to that under-reported
+// Count must NOT let truncation drop the extra id and fake fetched == authority — the
+// over-observation must still downgrade to BestEffort. Truncation only applies when
+// limit < authority, so this stays a full, honest fetch that exposes the inconsistency.
+func TestRetrieve_LimitEqualUnderReportedTotalStillDowngrades(t *testing.T) {
+	f := newFakeDoer()
+	f.set("GET", releaseURL(), 206, loadFixture(t, "release_header.xml.gz"), nil)
+	// 2 distinct ids on the page, but Count claims only 1 (an under-reported total).
+	f.set("GET", esearchURL(hfeTerm, 0, 500), 200, []byte(`{"esearchresult":{"count":"1","idlist":["18180","14"]}}`), nil)
+	f.set("GET", efetchURL("14"), 200, loadFixture(t, "efetch_14.xml"), nil)
+	f.set("GET", efetchURL("18180"), 200, loadFixture(t, "efetch_18180.xml"), nil)
+	c := newConn(t, f)
+	q := hfeSearch()
+	q.Limit = 1 // == the under-reported count; truncation must NOT engage
+	p := planFor(t, c, q)
+
+	rs, comp, err := c.Retrieve(p, noGov())
+	if err != nil {
+		t.Fatalf("Retrieve: %v", err)
+	}
+	if comp.State != contract.BestEffortState {
+		t.Fatalf("a limit equal to an under-reported total must not let truncation fake a Complete; want BestEffort, got %s (%s)", comp.State, comp.Reason)
+	}
+	if len(rs.Records) != 2 {
+		t.Fatalf("every observed id must be kept (no truncation at limit==authority), got %d records", len(rs.Records))
 	}
 }
 

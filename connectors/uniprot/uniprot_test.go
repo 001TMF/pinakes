@@ -1,6 +1,8 @@
 package uniprot
 
 import (
+	"bytes"
+	"compress/gzip"
 	"encoding/json"
 	"errors"
 	"net/url"
@@ -14,6 +16,22 @@ import (
 	"pinakes.sh/pinakes/engine/canon"
 	"pinakes.sh/pinakes/engine/contract"
 )
+
+// gzipBytes gzip-compresses b, exactly as UniProt delivers a gzipped JSON body. It
+// is the deterministic seam the gzip regression tests use to prove readBody
+// decompresses before decoding.
+func gzipBytes(t *testing.T, b []byte) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := gzip.NewWriter(&buf)
+	if _, err := zw.Write(b); err != nil {
+		t.Fatalf("gzip write: %v", err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatalf("gzip close: %v", err)
+	}
+	return buf.Bytes()
+}
 
 // uniprotSpec returns the connectors.Spec equivalent to connectors/uniprot.yaml.
 // It is asserted to pass Spec.Validate in TestSpec_Validates, so the declarative
@@ -968,6 +986,175 @@ func TestRetrieve_NoSearchReleaseEntryDriftDowngrades(t *testing.T) {
 	// SourceVersion falls back to the first entry release, never empty.
 	if rs.SourceVersion != "2026_02" {
 		t.Fatalf("SourceVersion should fall back to the first entry release, got %q", rs.SourceVersion)
+	}
+}
+
+// --- gzip body decompression (bug 1) ---------------------------------------
+
+// TestRetrieve_GzipSearchBodyDecodes proves the search body arrives gzip-framed
+// (first bytes 0x1f 0x8b) — exactly how UniProt delivers it through the shared
+// client — and is decompressed by readBody BEFORE the JSON decode, so the walk
+// reconciles Complete instead of failing the decode with
+// "invalid character \x1f looking for beginning of value". FAILS if the gzip
+// handling in readBody is reverted (the raw 0x1f byte reaches json.Decode).
+func TestRetrieve_GzipSearchBodyDecodes(t *testing.T) {
+	f := newFakeDoer()
+	gz := gzipBytes(t, loadFixture(t, "search_2ids.json"))
+	// Sanity: the body really is gzip-framed (the regression is only meaningful if
+	// the bytes the connector reads start with the gzip magic prefix).
+	if len(gz) < 2 || gz[0] != 0x1f || gz[1] != 0x8b {
+		t.Fatalf("test fixture is not gzip-framed: % x", gz[:min(2, len(gz))])
+	}
+	// Content-Encoding header advertises gzip (the header-driven path).
+	f.set("GET", searchURL(500), 200, gz, map[string]string{
+		headerTotal: "2", headerRelease: "2026_02", "Content-Encoding": "gzip",
+	})
+	f.set("GET", entryURL("A0A0C5B5G6"), 200, loadFixture(t, "entry_A0A0C5B5G6.json"), hdr("", "2026_02", ""))
+	f.set("GET", entryURL("P0DPR3"), 200, loadFixture(t, "entry_P0DPR3.json"), hdr("", "2026_02", ""))
+	c := newConn(t, f)
+	p := retrievePlan(t, c, contract.NormalizedQuery{SourceID: "uniprot", Operation: "search"})
+
+	rs, comp, err := c.Retrieve(p, noGov())
+	if err != nil {
+		t.Fatalf("a gzipped search body must be decompressed, not fail the decode: %v", err)
+	}
+	if comp.State != contract.CompleteState || comp.AuthoritativeCount != 2 {
+		t.Fatalf("expected Complete(2,2) from the decompressed search page, got %s auth=%d (%s)", comp.State, comp.AuthoritativeCount, comp.Reason)
+	}
+	if len(rs.Records) != 2 {
+		t.Fatalf("expected 2 records from the decompressed search walk, got %d", len(rs.Records))
+	}
+}
+
+// TestRetrieve_GzipBodyNoHeaderStillDecodes proves the magic-byte sniff is
+// load-bearing: when the gzipped body carries NO Content-Encoding header (the
+// observed failure mode — the body is gzipped but the shared client leaves the
+// header off), readBody must still detect the 0x1f 0x8b prefix and decompress.
+// FAILS if the magic-byte branch of isGzip is reverted (only the header check
+// remains, the raw gzip bytes reach json.Decode).
+func TestRetrieve_GzipBodyNoHeaderStillDecodes(t *testing.T) {
+	f := newFakeDoer()
+	gz := gzipBytes(t, loadFixture(t, "search_2ids.json"))
+	// No Content-Encoding header — only the gzip magic bytes signal compression.
+	f.set("GET", searchURL(500), 200, gz, hdr("2", "2026_02", ""))
+	f.set("GET", entryURL("A0A0C5B5G6"), 200, loadFixture(t, "entry_A0A0C5B5G6.json"), hdr("", "2026_02", ""))
+	f.set("GET", entryURL("P0DPR3"), 200, loadFixture(t, "entry_P0DPR3.json"), hdr("", "2026_02", ""))
+	c := newConn(t, f)
+	p := retrievePlan(t, c, contract.NormalizedQuery{SourceID: "uniprot", Operation: "search"})
+
+	rs, comp, err := c.Retrieve(p, noGov())
+	if err != nil {
+		t.Fatalf("a gzipped body with no Content-Encoding header must still be sniffed and decompressed: %v", err)
+	}
+	if comp.State != contract.CompleteState || len(rs.Records) != 2 {
+		t.Fatalf("expected Complete with 2 records from the magic-byte-detected gzip body, got %s recs=%d (%s)", comp.State, len(rs.Records), comp.Reason)
+	}
+}
+
+// TestGetEntry_GzipBodyDecodes proves readBody's gzip handling also covers the
+// per-entry body (search and getEntry share readBody): a gzipped
+// /uniprotkb/{acc}.json body decodes and normalizes, never failing the decode.
+// FAILS if gzip handling in readBody is reverted.
+func TestGetEntry_GzipBodyDecodes(t *testing.T) {
+	f := newFakeDoer()
+	gzEntry := gzipBytes(t, loadFixture(t, "entry_P0DPR3.json"))
+	f.set("GET", entryURL("P0DPR3"), 200, gzEntry, map[string]string{
+		headerRelease: "2026_02", "Content-Encoding": "gzip",
+	})
+	c := newConn(t, f)
+	p := retrievePlan(t, c, contract.NormalizedQuery{SourceID: "uniprot", Operation: "get", IDs: []string{"P0DPR3"}})
+
+	rs, comp, err := c.Retrieve(p, noGov())
+	if err != nil {
+		t.Fatalf("a gzipped entry body must be decompressed: %v", err)
+	}
+	if comp.State != contract.CompleteState {
+		t.Fatalf("expected Complete from the decompressed entry, got %s (%s)", comp.State, comp.Reason)
+	}
+	// The decompressed bytes must be valid for Normalize (proves it really decoded).
+	nr, err := c.Normalize(rs)
+	if err != nil {
+		t.Fatalf("normalize the decompressed entry: %v", err)
+	}
+	if len(nr.Records) != 1 || nr.Records[0].Fields["primary_accession"] != "P0DPR3" {
+		t.Fatalf("decompressed entry did not normalize correctly: %+v", nr.Records)
+	}
+}
+
+// --- limit as a walk ceiling (bug 2) ---------------------------------------
+
+// TestRetrieve_LimitBoundsWalkAndExposesAuthority proves a count query
+// (--limit 1) against a large upstream stops after the FIRST page yet still
+// reports the upstream authoritative total. The fake routes 5 distinct pages
+// (total=20000); honoring the limit as a walk ceiling means only page 0 is
+// listed, so its X-Total-Results (20000) is exposed as AuthoritativeCount on the
+// BestEffort result and at most 1 entry is fetched. FAILS if the limit ceiling is
+// reverted: the walk would follow every rel="next" (calling far more than the
+// ceiling allows) and the BestEffort would carry AuthoritativeCount=0.
+func TestRetrieve_LimitBoundsWalkAndExposesAuthority(t *testing.T) {
+	f := newFakeDoer()
+	const total = 20000
+	// Build a chain of 5 pages, each listing one fresh accession and a fresh
+	// rel="next". Without the limit ceiling the walk would page well past page 0.
+	accs := []string{"P00001", "P00002", "P00003", "P00004", "P00005"}
+	for i := range accs {
+		this := restBase + "/uniprotkb/search?cursor=P" + strconv.Itoa(i) + "&fields=accession&format=json&query=%2A&size=500&sort=accession+asc"
+		if i == 0 {
+			this = searchURL(500)
+		}
+		nxt := restBase + "/uniprotkb/search?cursor=P" + strconv.Itoa(i+1) + "&fields=accession&format=json&query=%2A&size=500&sort=accession+asc"
+		body := []byte(`{"results":[{"primaryAccession":"` + accs[i] + `"}]}`)
+		f.set("GET", this, 200, body, hdr(strconv.Itoa(total), "2026_02", "<"+nxt+">; rel=\"next\""))
+	}
+	// Entry body for the single accession the ceiling permits fetching.
+	f.set("GET", entryURL("P00001"), 200, loadFixture(t, "entry_P0DPR3.json"), hdr("", "2026_02", ""))
+	c := newConn(t, f)
+
+	p := retrievePlan(t, c, contract.NormalizedQuery{SourceID: "uniprot", Operation: "search", Limit: 1})
+	rs, comp, err := c.Retrieve(p, noGov())
+	if err != nil {
+		t.Fatalf("Retrieve with limit: %v", err)
+	}
+	// A limit below the total can never be a false Complete — it must be BestEffort.
+	if comp.State != contract.BestEffortState {
+		t.Fatalf("a limit below the authoritative total must be BestEffort, got %s", comp.State)
+	}
+	// The whole point of the fix: the upstream total is exposed despite the cheap walk.
+	if comp.AuthoritativeCount != total {
+		t.Fatalf("limited walk must still expose the authoritative total %d, got %d", total, comp.AuthoritativeCount)
+	}
+	if !strings.Contains(comp.Reason, "limit") {
+		t.Fatalf("BestEffort reason should name the limit, got %q", comp.Reason)
+	}
+	if int64(len(rs.Records)) > 1 {
+		t.Fatalf("limit 1 must fetch at most 1 record, got %d", len(rs.Records))
+	}
+	// The walk must be bounded: page 0 (1 list call) + at most 1 entry fetch. Without
+	// the ceiling the walk would list all 5 routed pages (and any further rel="next").
+	if f.callCount() > 3 {
+		t.Fatalf("limit ceiling did not bound the walk: %d upstream calls (expected ~2: one list page + one entry)", f.callCount())
+	}
+}
+
+// TestRetrieve_LimitAtOrAboveTotalStillCompletes proves the ceiling guard is
+// strict (limit < authority): a limit >= the authoritative total is
+// non-constraining, so the walk drains fully and reconciles Complete — the limit
+// must NOT downgrade a result that genuinely covers the whole set.
+func TestRetrieve_LimitAtOrAboveTotalStillCompletes(t *testing.T) {
+	f := stdSearchDoer(t) // total=2, single page, two entries
+	c := newConn(t, f)
+	// limit 5 >= total 2 => non-constraining.
+	p := retrievePlan(t, c, contract.NormalizedQuery{SourceID: "uniprot", Operation: "search", Limit: 5})
+
+	rs, comp, err := c.Retrieve(p, noGov())
+	if err != nil {
+		t.Fatalf("Retrieve: %v", err)
+	}
+	if comp.State != contract.CompleteState || comp.AuthoritativeCount != 2 {
+		t.Fatalf("a limit >= total must not downgrade; expected Complete(2,2), got %s auth=%d (%s)", comp.State, comp.AuthoritativeCount, comp.Reason)
+	}
+	if len(rs.Records) != 2 {
+		t.Fatalf("expected both records fetched, got %d", len(rs.Records))
 	}
 }
 

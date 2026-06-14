@@ -196,6 +196,17 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 
 	searchPath := len(st.IDs) == 0
 
+	// limit is the caller's hard ceiling (NormalizedQuery.Limit), honored as a WALK
+	// CEILING per the contract: a huge upstream (e.g. BRCA1 pathogenic, thousands of
+	// VariationIDs) is never fully fetched for a small limit such as a --limit 1 count
+	// query. esearch's Count is read from the FIRST page (the authoritative total) and
+	// the idlist walk stops once `limit` ids are collected, so a count query returns in
+	// a few seconds instead of timing out walking + efetching the whole idlist. A limit
+	// below the authoritative count makes the result necessarily incomplete (the
+	// Complete gate below still requires fetched == authority), so a limit can never
+	// produce a false Complete — only a BestEffort partial. 0 = unlimited.
+	limit := p.Query.Limit
+
 	// SourceVersion authority #1: read the ClinVar ReleaseDate at walk START. It is
 	// re-read at walk END below; a change between the two reads means a new release
 	// landed under us, which downgrades to BestEffort.
@@ -282,6 +293,17 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 				ids = append(ids, id)
 				added++
 			}
+			// Walk ceiling: once the distinct set reaches the caller's limit, no further
+			// esearch pages are needed — but ONLY when the limit is STRICTLY below the
+			// authoritative count. That guard is load-bearing: it guarantees a limited walk
+			// is always incomplete (fetched <= limit < authority => BestEffort), so the
+			// limit can never mask an over-observation into a false Complete. When
+			// limit >= authority the limit is non-constraining and the normal cover/total
+			// logic applies. This is what makes a --limit 1 count query over a large gene
+			// stop after the first page instead of paging + efetching the whole idlist.
+			if limit > 0 && authority > 0 && limit < authority && int64(len(ids)) >= limit {
+				break
+			}
 			// Terminate as soon as the distinct set covers the authoritative count.
 			if totalKnown && authority > 0 && int64(len(ids)) >= authority {
 				break
@@ -309,6 +331,17 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 	// the result order independent of the caller's id order. Sorting numerically
 	// (not lexically) so "14" precedes "18180" rather than following it.
 	sortVariationIDsAsc(ids)
+
+	// Truncate to the first `limit` VariationIDs in the imposed (sorted) order, but
+	// ONLY when limit is STRICTLY below the authoritative count (the same guard as the
+	// walk ceiling). This bounds the per-VariationID efetch for a small limit while
+	// guaranteeing the result stays incomplete (fetched <= limit < authority =>
+	// BestEffort). Truncating when limit >= authority could drop a legitimately-fetched
+	// id; keeping the guard at limit < authority means a non-constraining limit never
+	// perturbs a full, reconcilable walk.
+	if limit > 0 && authority > 0 && limit < authority && int64(len(ids)) > limit {
+		ids = ids[:limit]
+	}
 
 	// Fetch one verbatim efetch <VariationArchive> body per DISTINCT VariationID, in
 	// the sorted order. A 200 body with no <VariationArchive> element is a MISSING
@@ -359,6 +392,11 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 	}
 
 	fetched := int64(len(raws))
+	// limitApplied: the caller's limit constrained the walk below the authoritative
+	// count. Reported as the BestEffort reason (the count is still authoritative — the
+	// esearch Count from page 0). totalKnown gates it so an absent count never claims an
+	// authoritative total.
+	limitApplied := limit > 0 && totalKnown && authority > 0 && limit < authority
 	if st.Reconcile && totalKnown && releaseKnown && !walkTruncated && !sawDuplicate && !totalMutated && !releaseDrift && fetched == authority {
 		// Reconciled: the authoritative count was KNOWN and stable across the whole
 		// (bounded, re-list-free) walk, the ReleaseDate was coherent start-to-end, and
@@ -374,6 +412,8 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 		reason = fmt.Sprintf("clinvar: esearch reported no authoritative count; fetched %d — total unknown, cannot claim Complete", fetched)
 	case !releaseKnown:
 		reason = fmt.Sprintf("clinvar: release-header read reported no ReleaseDate; fetched %d — source version unknown, cannot claim Complete", fetched)
+	case limitApplied:
+		reason = fmt.Sprintf("clinvar: stopped at the requested limit of %d (authoritative total %d) — partial by request, count not reconciled", limit, authority)
 	case walkTruncated:
 		reason = truncReason
 	case sawDuplicate:
@@ -385,7 +425,16 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 	default:
 		reason = fmt.Sprintf("clinvar: fetched %d of %d (some VariationIDs missing — empty <ClinVarResult-Set>) — count not reconciled", fetched, authority)
 	}
-	return rs, contract.NewBestEffort(fetched, reason), nil
+	comp := contract.NewBestEffort(fetched, reason)
+	if limitApplied {
+		// The authoritative total IS known (the page-0 esearch Count); the walk was
+		// stopped at the caller's limit by request, not because the total is
+		// untrustworthy. Expose it so a caller asking only for a count gets the real total
+		// from a cheap limited fetch (the --limit 1 count-query fast path). Other
+		// BestEffort cases leave it zero because their total is absent or proven unstable.
+		comp.AuthoritativeCount = authority
+	}
+	return rs, comp, nil
 }
 
 // esearchResponse is the typed view over the esearch 200 JSON body. Only the
@@ -1171,6 +1220,19 @@ func filtersToTerm(filters []contract.Filter) (string, error) {
 	return strings.Join(terms, " AND "), nil
 }
 
+// entrezValue prepares a filter value for an Entrez "value[field]" term. A value
+// containing whitespace (e.g. "Uncertain significance", "Likely pathogenic") MUST be
+// double-quoted, otherwise Entrez tokenizes it across the field boundary
+// ("Uncertain significance[clinical significance]" parses as two terms and silently
+// returns the wrong/zero count). A single-word value is returned unchanged so existing
+// terms remain byte-identical. An already-quoted value is left as-is.
+func entrezValue(v string) string {
+	if strings.ContainsAny(v, " \t") && !(strings.HasPrefix(v, "\"") && strings.HasSuffix(v, "\"")) {
+		return "\"" + v + "\""
+	}
+	return v
+}
+
 // renderTerm renders one filter into an Entrez term. A multi-value `in` (a
 // comma-separated set) is expanded into a parenthesized OR group
 // "(v1[field] OR v2[field])" — valid Entrez syntax — rather than a single
@@ -1184,7 +1246,7 @@ func renderTerm(r rule, value string) (string, error) {
 			if p == "" {
 				continue
 			}
-			ors = append(ors, p+"["+r.EntrezField+"]")
+			ors = append(ors, entrezValue(p)+"["+r.EntrezField+"]")
 		}
 		switch len(ors) {
 		case 0:
@@ -1195,7 +1257,7 @@ func renderTerm(r rule, value string) (string, error) {
 			return "(" + strings.Join(ors, " OR ") + ")", nil
 		}
 	}
-	return value + "[" + r.EntrezField + "]", nil
+	return entrezValue(value) + "[" + r.EntrezField + "]", nil
 }
 
 // --- filter semantics ------------------------------------------------------
