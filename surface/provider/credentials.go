@@ -161,7 +161,7 @@ func (c *credentialRoundTripper) RoundTrip(req *http.Request) (*http.Response, e
 	// the key is embedded in out.URL, and net/http transport errors can carry the
 	// request URL — which the connector then wraps with %w and the surfaces render
 	// into the model-facing error envelope. The RoundTripper is the one place that
-	// added the key, so it owns removing it from errors. (Cross-model review finding.)
+	// added the key, so it owns removing it from errors.
 	return resp, scrubKey(err, key)
 }
 

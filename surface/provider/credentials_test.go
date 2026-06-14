@@ -99,8 +99,7 @@ func TestRoundTripperAttachesQueryParamForEutils(t *testing.T) {
 // TestRoundTripperScrubsKeyFromTransportError proves a query-param key embedded in
 // the outbound URL can NEVER leak through a transport error string — which the
 // connector wraps with %w and the MCP/REST surfaces render into the model-facing
-// error envelope. Without scrubKey the key would surface verbatim. (Cross-model
-// review finding.)
+// error envelope. Without scrubKey the key would surface verbatim.
 func TestRoundTripperScrubsKeyFromTransportError(t *testing.T) {
 	keys := map[string]string{"ncbi-protein": "SECRET-PROTEIN"}
 	rt, _ := newCredentialRoundTripper(errURLTransport{}, testSpecs(), keys)

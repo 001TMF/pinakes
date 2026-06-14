@@ -349,7 +349,7 @@ func TestRetrieve_KnownZeroIsComplete(t *testing.T) {
 	}
 }
 
-// --- round-4 cross-model finding: full-body EOF (no first-value-only truncation) -----------
+// --- full-body EOF: reject first-value-only truncation ----------
 //
 // json.Decoder.Decode reads only the FIRST JSON value and silently ignores anything after it.
 // Before the requireEOF guard, a 200 body carrying a SECOND value was truncated to the first

@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"syscall"
 
 	"pinakes.sh/pinakes/api"
@@ -43,6 +44,38 @@ var (
 	date    = "unknown"
 )
 
+// buildVersion resolves the version triple printed by `pinakes version`. A release
+// build sets these via -ldflags (goreleaser/Makefile) and those win. A binary built
+// with `go install pinakes.sh/pinakes/cmd/pinakes@vX` carries no ldflags, so fall
+// back to the module version and VCS stamp the Go toolchain embeds in the build info
+// — that way an installed binary still self-identifies instead of reporting "dev".
+func buildVersion() (v, c, d string) {
+	v, c, d = version, commit, date
+	if v != "dev" {
+		return v, c, d // ldflags-stamped release build
+	}
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return v, c, d
+	}
+	if mv := info.Main.Version; mv != "" && mv != "(devel)" {
+		v = mv
+	}
+	for _, s := range info.Settings {
+		switch s.Key {
+		case "vcs.revision":
+			if s.Value != "" {
+				c = s.Value
+			}
+		case "vcs.time":
+			if s.Value != "" {
+				d = s.Value
+			}
+		}
+	}
+	return v, c, d
+}
+
 func main() {
 	// The frozen idl registry is the single source of truth for the verb set; it is
 	// an immutable, read-only construction. Build it once and thread it to the usage
@@ -62,7 +95,8 @@ func main() {
 	// build-stamped metadata and exits 0 — it needs no engine, so it runs before
 	// the engine-build path below.
 	if cmd == "version" || cmd == "--version" || cmd == "-v" {
-		fmt.Printf("pinakes %s (commit %s, built %s)\n", version, commit, date)
+		v, c, d := buildVersion()
+		fmt.Printf("pinakes %s (commit %s, built %s)\n", v, c, d)
 		return
 	}
 	// `pinakes config ...` manages the optional upstream api keys. It is CLI-ONLY

@@ -122,6 +122,6 @@ clear no-op message rather than failing.
 - No API key for the local binary (a future hosted tier may use one; the local
   engine needs none and is fully usable offline).
 - No Docker, no daemon, no background service.
-- No per-source credentials — the 14 sources are public.
+- No per-source credentials — the 26 sources are public.
 - No out-of-band documentation: `pinakes catalog` and MCP `tools/list` carry the
   live contract in-band.

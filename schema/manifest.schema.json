@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://pinakes.ai/schema/manifest/1.0.0/manifest.schema.json",
+  "$id": "https://pinakes.sh/schema/manifest/1.0.0/manifest.schema.json",
   "title": "Pinakes Manifest",
-  "description": "FROZEN CONTRACT. The re-runnable provenance record that ships with every Pinakes result and that verify() executes against (PRD sections 6.1, 9.2). This schema is the JSON contract for the Go type github.com/pinakes/pinakes/engine/contract.Manifest; the two are frozen together (see CONTRACTS.md). The reproducibility anchor (logical_record_hash) is a SHA-256 over the canonical NDJSON logical record set, NOT over the Parquet/export bytes.",
+  "description": "FROZEN CONTRACT. The re-runnable provenance record that ships with every Pinakes result and that verify() executes against. This schema is the JSON contract for the Go type pinakes.sh/pinakes/engine/contract.Manifest; the two are frozen together (see CONTRACTS.md). The reproducibility anchor (logical_record_hash) is a SHA-256 over the canonical NDJSON logical record set, NOT over the Parquet/export bytes.",
   "type": "object",
   "additionalProperties": false,
   "required": [

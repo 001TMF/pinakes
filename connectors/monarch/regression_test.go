@@ -9,7 +9,7 @@ import (
 	"pinakes.sh/pinakes/engine/contract"
 )
 
-// These regression tests pin three codex-verified determinism findings. Each reproduces
+// These regression tests pin three determinism regressions. Each reproduces
 // the EXACT failing scenario and asserts the CORRECTED behavior (BestEffort / 422 where
 // the pre-fix code produced a false Complete). They are constructed to FAIL on the
 // pre-fix connector and pass only after the fix.

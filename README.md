@@ -156,15 +156,13 @@ The MCP server exposes eight verbs. Each is also a CLI subcommand and a REST end
 
 ## Sources
 
-**✅ Available now** — 10 public databases:
+**26 public databases** — proteins and structures (UniProt, PDB, AlphaFold, InterPro), variants and genetics (ClinVar, gnomAD, GWAS Catalog, Ensembl), chemistry and drugs (ChEMBL, PubChem, Guide to Pharmacology, openFDA), pathways and ontologies (Reactome, Gene Ontology, HPO, Rhea, Monarch), expression and disease (GTEx, Open Targets, cBioPortal, ClinicalTrials.gov), and more.
 
-**PDB** · **UniProt** · **NCBI Protein** · **ClinVar** · **Ensembl** · **gnomAD** · **PubChem** · **NCBI Virus** · **AlphaFold** · **ChEMBL**
+`pinakes catalog` is the authoritative, live list — every source with its filter schema, maturity, license, and required attribution. The README does not duplicate it; run it to see exactly what your binary serves:
 
-**🚧 In progress** — the whole **arXiv** corpus (literature), converted to markdown with content-addressed figures.
-
-**🔜 Coming** — roughly **50 more biology sources** (genomics, structures, drugs, pathways, ontologies).
-
-Run `pinakes catalog` for the live list and each source's filter schema.
+```sh
+pinakes catalog
+```
 
 ---
 
@@ -212,7 +210,7 @@ Once registered, an agent calls the verbs by name. A typical `search` call:
     "source_id": "uniprot",
     "filters": [
       { "field": "reviewed", "operator": "eq", "value": "true" },
-      { "field": "organism_taxon_id", "operator": "eq", "value": "9606" }
+      { "field": "organism_taxon_id", "operator": "in", "value": "9606" }
     ]
   }
 }
@@ -237,11 +235,26 @@ Every tool's name, parameters, and description are served via MCP `tools/list`, 
 - Website: **[pinakes.sh](https://pinakes.sh)**
 - CLI: `pinakes` · Go module: `pinakes.sh/pinakes`
 - Reproducibility case study: [`case-studies/ebola/README.md`](case-studies/ebola/README.md)
+- Determinism contract: [CONTRACTS.md](CONTRACTS.md)
+- Release process: [RELEASING.md](RELEASING.md) · Changelog: [CHANGELOG.md](CHANGELOG.md)
+- Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) · Code of conduct: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+- Security: report vulnerabilities per [SECURITY.md](SECURITY.md)
 
 > A future hosted tier (accounts, metering) will use `PINAKES_API_KEY`. The local binary in this repository needs **no key** — it is the open, local engine, fully usable offline.
 
 ---
 
+## Versioning & stability
+
+Pinakes follows [SemVer](https://semver.org). Tags are `vMAJOR.MINOR.PATCH`.
+
+Two things version separately:
+
+- **The determinism contract** is frozen at `ManifestSchemaVersion` **1.0.0**. A pinned query and the manifest `pinakes verify` re-derives stay reproducible across releases. See [CONTRACTS.md](CONTRACTS.md) for what the contract covers and the rules for ever changing it.
+- **The CLI, MCP, and REST surfaces** are still on the `0.x` line. Flags, tool names, and endpoints may change before `1.0.0`; surface stability is promised only at `1.0.0`. The contract above does not move when a surface does.
+
+---
+
 ## License
 
-Apache-2.0. *(Placeholder — license is pending founder confirmation.)*
+Apache License 2.0. See [LICENSE](LICENSE).
