@@ -526,6 +526,40 @@ func TestRetrieve_TokenWalkCollectsAllPages(t *testing.T) {
 	}
 }
 
+// TestRetrieve_TotalHeaderOnlyOnFirstPage reflects REAL NCBI Datasets behavior: the
+// x-ncbi-total-count header is returned ONLY on the first page; continuation pages
+// omit it (but keep x-datasets-version). The page-0 total is authoritative for the
+// whole walk, so its absence on a later page must NOT be read as a mutation that
+// downgrades an otherwise-complete multi-page walk. (The other multi-page fixtures
+// set the total on every page, which masked this; real NCBI does not.)
+func TestRetrieve_TotalHeaderOnlyOnFirstPage(t *testing.T) {
+	f := newFakeDoer()
+	listURL := listURLForTaxon(t, "2697049", 1000)
+	f.set("GET", listURL, 200, loadFixture(t, "list_page1.ndjson"), hdr("3", "TOKEN2", "18.30.1"))
+	page2URL := appendPageToken(listURL, "TOKEN2")
+	// page2: total header ABSENT (as real NCBI returns it), version present, no token.
+	f.set("GET", page2URL, 200, loadFixture(t, "list_page2.ndjson"), hdr("", "", "18.30.1"))
+	f.set("GET", reportURL("NC_045512.2"), 200, loadFixture(t, "report_NC_045512.2.ndjson"), hdr("", "", "18.30.1"))
+	f.set("GET", reportURL("NC_002549.1"), 200, loadFixture(t, "report_NC_002549.1.ndjson"), hdr("", "", "18.30.1"))
+	f.set("GET", reportURL("NC_001498.1"), 200, loadFixture(t, "report_NC_001498.1.ndjson"), hdr("", "", "18.30.1"))
+	c := newConn(t, f)
+	p := retrievePlan(t, c, searchQuery())
+
+	rs, comp, err := c.Retrieve(p, noGov())
+	if err != nil {
+		t.Fatalf("Retrieve: %v", err)
+	}
+	if comp.State != contract.CompleteState {
+		t.Fatalf("a multi-page walk whose continuation page omits the total header must still reconcile Complete, got %s (%s)", comp.State, comp.Reason)
+	}
+	if comp.ReconciledCount != 3 || comp.AuthoritativeCount != 3 {
+		t.Fatalf("the page-0 total (3) must stay authoritative across the walk, got %d/%d", comp.ReconciledCount, comp.AuthoritativeCount)
+	}
+	if len(rs.Records) != 3 {
+		t.Fatalf("expected all 3 records collected, got %d", len(rs.Records))
+	}
+}
+
 func TestRetrieve_204IsZeroNotError(t *testing.T) {
 	f := newFakeDoer()
 	f.set("GET", listURLForTaxon(t, "2697049", 1000), 204, nil, hdr("0", "", "18.30.1"))

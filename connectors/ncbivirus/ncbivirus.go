@@ -75,6 +75,7 @@ type httpDoer interface {
 // lifetime of the connector.
 type Connector struct {
 	rest      string // REST base, e.g. https://api.ncbi.nlm.nih.gov
+	efetch    string // E-utilities base for the sequence fetch, e.g. https://eutils.ncbi.nlm.nih.gov ("" if not configured)
 	doer      httpDoer
 	pageSize  int64
 	reconcile bool
@@ -93,12 +94,17 @@ func New(s connectors.Spec, doer httpDoer) (*Connector, error) {
 		return nil, fmt.Errorf("ncbivirus: spec must declare endpoints[\"rest\"] (got %q)", rest)
 	}
 	rest = strings.TrimRight(rest, "/")
+	// efetch is OPTIONAL: it is only needed to evaluate the local max_ambiguous_chars
+	// predicate. Absent, that one filter is rejected at plan time; every other filter
+	// (including the other local ones) works without it.
+	efetch := strings.TrimRight(s.Endpoints["efetch"], "/")
 	ps := int64(s.Pagination.PageSize)
 	if ps <= 0 || ps > maxPageSize {
 		ps = maxPageSize
 	}
 	return &Connector{
 		rest:      rest,
+		efetch:    efetch,
 		doer:      doer,
 		pageSize:  ps,
 		reconcile: s.Pagination.ReconcileCount,
@@ -119,9 +125,25 @@ type planSteps struct {
 	ListURL string `json:"list_url,omitempty"`
 	// IDs is the explicit accession list for a `get`/`resolve`. Empty for `search`.
 	IDs []string `json:"ids,omitempty"`
+	// LocalFilters are the predicates the upstream API cannot evaluate server-side
+	// (sequence_length, collection_date range, max_ambiguous_chars,
+	// exclude_lab_passaged). Retrieve applies them to the COMPLETE reconciled
+	// candidate set after the walk; the server-side filters live in ListURL. Empty
+	// for the common case (no local predicates) — then Retrieve's behavior is
+	// byte-for-byte the legacy path.
+	LocalFilters []localFilter `json:"local_filters,omitempty"`
 	// PageSize / Reconcile snapshot the policy at plan time.
 	PageSize  int64 `json:"page_size"`
 	Reconcile bool  `json:"reconcile"`
+}
+
+// localFilter is one normalized predicate evaluated locally by Retrieve (not sent
+// upstream). Field/Op/Value mirror contract.Filter; the value is interpreted per
+// the field's declared type (see applyLocalFilters).
+type localFilter struct {
+	Field string `json:"field"`
+	Op    string `json:"op"`
+	Value string `json:"value"`
 }
 
 // Plan resolves a NormalizedQuery into an execution Plan. It MUST NOT retrieve.
@@ -138,13 +160,16 @@ func (c *Connector) Plan(q contract.NormalizedQuery) (contract.Plan, error) {
 	case "get", "resolve":
 		st.IDs = append([]string(nil), q.IDs...)
 	default: // "search" (any unknown verb is treated as a filter-driven search)
-		u, err := c.buildListURL(q.Filters)
+		u, local, err := c.planSearch(q.Filters)
 		if err != nil {
-			// Caller-fixable: a missing required organism_taxon_id, or a blank/multi
-			// taxon value. 422, not 500 — so an agent fixes the query, not retries it.
+			// Caller-fixable: a missing required organism_taxon_id, a blank/multi taxon
+			// value, or a local predicate (max_ambiguous_chars) requiring an endpoint
+			// this deployment did not configure. 422, not 500 — so an agent fixes the
+			// query, not retries it.
 			return contract.Plan{}, contract.UnsatisfiableQuery(fmt.Errorf("ncbivirus: plan: %w", err))
 		}
 		st.ListURL = u
+		st.LocalFilters = local
 	}
 	steps, err := json.Marshal(st)
 	if err != nil {
@@ -192,12 +217,28 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 
 	searchPath := len(st.IDs) == 0
 
+	// hasLocal: the query carries predicates the upstream cannot evaluate (sequence
+	// length / collection-date range / ambiguous-char ceiling / lab-passaged). When
+	// set, the candidate set must be scanned IN FULL (the match count is unknowable
+	// without examining every candidate), so the limit becomes an OUTPUT cap only — it
+	// must not short-circuit the walk or truncate the candidate accession list, or the
+	// local match count would be wrong.
+	hasLocal := len(st.LocalFilters) > 0
+
 	// limit is the caller's hard ceiling (NormalizedQuery.Limit), honored as a WALK
 	// CEILING per the contract: a huge upstream is never fully fetched for a small
 	// limit. A limit below the authoritative total makes the result necessarily
 	// incomplete (the Complete gate below still requires fetched == authority), so a
 	// limit can never produce a false Complete — only a BestEffort partial. 0 = unlimited.
+	//
+	// walkLimit is the ceiling applied to the WALK/candidate fetch. With local filters
+	// it is forced to 0 (unlimited) so the whole candidate set is scanned; the caller's
+	// `limit` is then applied only to the matched OUTPUT (see the hasLocal branch).
 	limit := p.Query.Limit
+	walkLimit := limit
+	if hasLocal {
+		walkLimit = 0
+	}
 
 	var (
 		ids                             []string
@@ -271,6 +312,8 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 				startCount = total
 				startVersion = version
 				totalKnown = known
+				endCount = total
+				authority = total
 				if known && total > 0 {
 					// A total-derived page budget (+2 margin for a slightly-growing index),
 					// used only when it is below the hard cap. Guarding on the QUOTIENT
@@ -281,18 +324,25 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 					}
 				}
 			} else {
-				// Compare EVERY page against page 0, so a mid-walk mutation is caught even
-				// when a later page returns to the original value (an A->B->A walk).
-				if !known || total != startCount {
-					totalMutated = true
+				// NCBI Datasets returns x-ncbi-total-count ONLY on the FIRST page; on a
+				// continuation page its ABSENCE is expected and must NOT be read as a
+				// mutation or reset the authoritative total to zero (doing so wrongly
+				// downgraded every multi-page walk). Only a total that is PRESENT and
+				// DIFFERS from the first-page total is a genuine mid-walk index mutation
+				// (caught even on an A->B->A walk because every present page is compared to
+				// page 0).
+				if known {
+					if total != startCount {
+						totalMutated = true
+					}
+					endCount = total
+					authority = total
 				}
 				if version != startVersion {
 					versionDrift = true
 				}
 			}
-			endCount = total
 			listVersion = version
-			authority = total
 			for _, id := range pageIDs {
 				if seen[id] {
 					sawDuplicate = true
@@ -307,7 +357,9 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 			// incomplete (fetched <= limit < authority => BestEffort), so the limit can
 			// never mask an over-observation into a false Complete. When limit >= authority
 			// the limit is non-constraining and the normal cover/total logic applies.
-			if limit > 0 && authority > 0 && limit < authority && int64(len(ids)) >= limit {
+			// walkLimit (not limit) is used so a local-filter query — which forces
+			// walkLimit=0 — always drains the full candidate set for an exact match count.
+			if walkLimit > 0 && authority > 0 && walkLimit < authority && int64(len(ids)) >= walkLimit {
 				break
 			}
 			// Drain the cursor to genuine exhaustion (no next-page token) rather than
@@ -346,8 +398,10 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 	// drop an OVER-observed id (the page returned more rows than the total claims) and
 	// fake fetched == authority — a false Complete. When limit >= authority we keep every
 	// observed id so an under-reported total still downgrades.
-	if limit > 0 && authority > 0 && limit < authority && int64(len(ids)) > limit {
-		ids = ids[:limit]
+	// walkLimit (not limit) is used so a local-filter query keeps the FULL candidate
+	// list (walkLimit=0) and applies the caller's limit only to the matched output.
+	if walkLimit > 0 && authority > 0 && walkLimit < authority && int64(len(ids)) > walkLimit {
+		ids = ids[:walkLimit]
 	}
 
 	// Fetch one verbatim per-accession ndjson report line per DISTINCT accession.
@@ -405,13 +459,24 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 	}
 
 	fetched := int64(len(raws))
+	// candidateReconciled: the authoritative total was KNOWN and stable across the
+	// whole (bounded, re-list-free) walk, the version was coherent, and every record
+	// was fetched. It gates both a true Complete (no local filters) and a trustworthy
+	// Filtered (local filters applied to a fully-scanned, reconciled candidate set).
+	candidateReconciled := st.Reconcile && totalKnown && !walkTruncated && !sawDuplicate && !totalMutated && !versionDrift && observedDistinct == authority && fetched == authority
+
+	// Local-filter path: apply the predicates the upstream cannot to the fully-scanned
+	// candidate set and report a Filtered result (exact match count) when the scan
+	// reconciled, else a BestEffort (the scan itself was incomplete, so exhaustiveness
+	// cannot be claimed).
+	if hasLocal {
+		return c.finishLocal(gov, rs, raws, st.LocalFilters, candidateReconciled, authority, fetched, limit)
+	}
+
 	// limitApplied: the caller's limit constrained the walk below the authoritative
 	// total. Reported as the BestEffort reason (the count is still authoritative).
 	limitApplied := limit > 0 && totalKnown && authority > 0 && limit < authority
-	if st.Reconcile && totalKnown && !walkTruncated && !sawDuplicate && !totalMutated && !versionDrift && observedDistinct == authority && fetched == authority {
-		// Reconciled: the authoritative total was KNOWN and stable across the whole
-		// (bounded, re-list-free) walk, the version was coherent, and every record was
-		// fetched. Only then is the result a true Complete.
+	if candidateReconciled {
 		return rs, contract.NewComplete(fetched, authority), nil
 	}
 
@@ -841,61 +906,105 @@ func jsonNumberOrNil(n json.Number) any {
 
 // --- list URL construction -------------------------------------------------
 
-// buildListURL constructs the first-page dataset_report list URL from the normalized
-// filters. organism_taxon_id selects the /taxon/{id} path; every other filter renders
-// a filter.* query param via the same ordered rule table FilterSemantics publishes.
-// An empty filter set with no taxon is rejected — a taxon (path or filter) is required
-// to scope the list. page_size is always pinned. There is NO sort to inject: the virus
-// dataset_report exposes none, so reproducibility is imposed downstream.
-func (c *Connector) buildListURL(filters []contract.Filter) (string, error) {
-	taxon, params, err := filtersToListParams(filters)
+// planSearch constructs the first-page dataset_report list URL from the SERVER-side
+// filters and returns the LOCAL predicates separately (for Retrieve to apply after
+// the walk). organism_taxon_id selects the /taxon/{id} path; every other server
+// filter renders a filter.* query param via the same ordered rule table
+// FilterSemantics publishes; local rules (no upstream param) are collected. An empty
+// filter set with no taxon is rejected — a taxon is required to scope the list.
+// page_size is always pinned. There is NO sort to inject: the virus dataset_report
+// exposes none, so reproducibility is imposed downstream.
+func (c *Connector) planSearch(filters []contract.Filter) (listURL string, local []localFilter, err error) {
+	taxon, params, local, err := filtersToPlan(filters)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if taxon == "" {
-		return "", fmt.Errorf("ncbivirus: a search requires an organism_taxon_id filter (the taxon path segment)")
+		return "", nil, fmt.Errorf("ncbivirus: a search requires an organism_taxon_id filter (the taxon path segment)")
+	}
+	// Validate local predicate VALUES at plan time (caller-fixable). The surface
+	// catalog already checked field/operator/JSON-type, but not domain specifics:
+	// max_ambiguous_chars needs the efetch endpoint, collection_date needs a parseable
+	// date, and the integer bounds must be non-negative integers.
+	for _, lf := range local {
+		switch lf.Field {
+		case fieldMaxAmbiguous:
+			if c.efetch == "" {
+				return "", nil, fmt.Errorf("ncbivirus: filter %q requires the efetch endpoint, which is not configured for this source", fieldMaxAmbiguous)
+			}
+			if _, ok := parseNonNegInt(lf.Value); !ok {
+				return "", nil, fmt.Errorf("ncbivirus: filter %q value %q must be a non-negative integer", lf.Field, lf.Value)
+			}
+		case fieldSeqLength:
+			if _, ok := parseNonNegInt(lf.Value); !ok {
+				return "", nil, fmt.Errorf("ncbivirus: filter %q value %q must be a non-negative integer", lf.Field, lf.Value)
+			}
+		case fieldCollectionDate:
+			if _, _, ok := normalizeDate(lf.Value); !ok {
+				return "", nil, fmt.Errorf("ncbivirus: filter %q value %q is not a parseable date (want YYYY, YYYY-MM, or YYYY-MM-DD)", lf.Field, lf.Value)
+			}
+		}
 	}
 	v := url.Values{}
 	for k, val := range params {
 		v.Set(k, val)
 	}
 	v.Set("page_size", strconv.FormatInt(c.pageSize, 10))
-	return c.rest + "/datasets/v2/virus/taxon/" + url.PathEscape(taxon) + "/dataset_report?" + v.Encode(), nil
+	return c.rest + "/datasets/v2/virus/taxon/" + url.PathEscape(taxon) + "/dataset_report?" + v.Encode(), local, nil
 }
 
-// filtersToListParams translates normalized filters into the taxon path segment plus
-// a map of filter.* query params, using the same ordered rule table FilterSemantics
-// publishes. An unknown field or disallowed operator is a hard error so a caller's
-// filter is never silently dropped. The taxon rule maps to the path segment, not a
-// query param. Multi-value `in` (taxon) is rejected — the path accepts one taxon.
-func filtersToListParams(filters []contract.Filter) (taxon string, params map[string]string, err error) {
+// filtersToPlan translates normalized filters into the taxon path segment, a map of
+// server-side filter.* query params, and the list of LOCAL predicates, using the
+// ordered rule table FilterSemantics publishes. Rules are matched by (field,
+// operator) so a field may legitimately appear with more than one operator (e.g. a
+// two-sided range: sequence_length gte AND sequence_length lte). An unknown field or
+// an unsupported operator for a known field is a hard error so a caller's filter is
+// never silently dropped. The taxon rule maps to the path segment; server rules map
+// to query params; local rules are returned for post-walk evaluation.
+func filtersToPlan(filters []contract.Filter) (taxon string, params map[string]string, local []localFilter, err error) {
 	params = make(map[string]string)
-	byField := make(map[string]rule, len(defaultRules()))
-	for _, r := range defaultRules() {
-		byField[r.Field] = r
+	rules := defaultRules()
+	byFieldOp := make(map[string]rule, len(rules))
+	known := make(map[string]bool, len(rules))
+	for _, r := range rules {
+		byFieldOp[r.Field+"\x00"+r.Op] = r
+		known[r.Field] = true
 	}
+	seen := make(map[string]bool, len(filters))
 	for _, f := range filters {
-		r, ok := byField[f.Field]
+		key := f.Field + "\x00" + f.Operator
+		r, ok := byFieldOp[key]
 		if !ok {
-			return "", nil, fmt.Errorf("ncbivirus: unknown filter field %q", f.Field)
+			if known[f.Field] {
+				return "", nil, nil, fmt.Errorf("ncbivirus: filter field %q does not support operator %q", f.Field, f.Operator)
+			}
+			return "", nil, nil, fmt.Errorf("ncbivirus: unknown filter field %q", f.Field)
 		}
-		if f.Operator != r.Op {
-			return "", nil, fmt.Errorf("ncbivirus: filter field %q uses operator %q; only %q is supported", f.Field, f.Operator, r.Op)
+		// Reject a repeated (field, operator): a second bound under the SAME operator
+		// would silently overwrite the first (last-write-wins) and could RELAX a
+		// constraint, corrupting the "exact" local-match count. A two-sided range uses
+		// two DIFFERENT operators (gte + lte) and is unaffected.
+		if seen[key] {
+			return "", nil, nil, fmt.Errorf("ncbivirus: filter field %q specified more than once with operator %q", f.Field, f.Operator)
 		}
-		if r.PathTaxon {
+		seen[key] = true
+		switch {
+		case r.PathTaxon:
 			val := strings.TrimSpace(f.Value)
 			if val == "" || strings.Contains(val, ",") {
-				return "", nil, fmt.Errorf("ncbivirus: filter field %q must carry exactly one taxon value (the path accepts one taxon)", f.Field)
+				return "", nil, nil, fmt.Errorf("ncbivirus: filter field %q must carry exactly one taxon value (the path accepts one taxon)", f.Field)
 			}
 			if taxon != "" {
-				return "", nil, fmt.Errorf("ncbivirus: filter field %q specified more than once", f.Field)
+				return "", nil, nil, fmt.Errorf("ncbivirus: filter field %q specified more than once", f.Field)
 			}
 			taxon = val
-			continue
+		case r.Local:
+			local = append(local, localFilter{Field: r.Field, Op: r.Op, Value: f.Value})
+		default:
+			params[r.QueryParam] = coerceValue(r.Type, f.Value)
 		}
-		params[r.QueryParam] = coerceValue(r.Type, f.Value)
 	}
-	return taxon, params, nil
+	return taxon, params, local, nil
 }
 
 // coerceValue maps a normalized filter value to the token NCBI expects for the rule's
@@ -923,10 +1032,21 @@ type rule struct {
 	Field      string   `json:"field"`                 // normalized field the caller uses
 	Op         string   `json:"op"`                    // normalized operator the caller uses
 	PathTaxon  bool     `json:"path_taxon,omitempty"`  // true => maps to the /taxon/{v} path segment
-	QueryParam string   `json:"query_param,omitempty"` // upstream filter.* query param (when not PathTaxon)
+	QueryParam string   `json:"query_param,omitempty"` // upstream filter.* query param (when server-side)
+	Local      bool     `json:"local,omitempty"`       // true => evaluated locally by Retrieve, NOT sent upstream
 	Type       string   `json:"type"`                  // JSON-Schema type for catalog
 	Enum       []string `json:"enum,omitempty"`
 }
+
+// Local-filter field names: predicates the NCBI Datasets dataset_report cannot
+// evaluate server-side, so Retrieve applies them to the complete reconciled
+// candidate set. These are the filters VirBench's hard queries exercise.
+const (
+	fieldSeqLength      = "sequence_length"      // nucleotide length bound (gte/lte), from the report's length
+	fieldCollectionDate = "collection_date"      // sample collection-date range (gte/lte), from isolate.collection_date
+	fieldMaxAmbiguous   = "max_ambiguous_chars"  // ceiling on ambiguous (non-ACGTU) bases (lte), counted from the sequence
+	fieldExcludeLab     = "exclude_lab_passaged" // drop lab-passaged isolates (eq true), by isolate-name heuristic
+)
 
 // defaultRules is the ORDERED rule table. Order is frozen; changing it (or any rule)
 // changes the semantics Hash, which is the intended drift-detection signal. The virus
@@ -985,6 +1105,45 @@ func defaultRules() []rule {
 			QueryParam: "filter.geo_location",
 			Type:       "string",
 		},
+		// --- LOCAL predicates (evaluated by Retrieve over the complete reconciled
+		// candidate set; the Datasets dataset_report has no server-side equivalent). ---
+		{
+			Field: fieldSeqLength,
+			Op:    "gte",
+			Local: true,
+			Type:  "integer",
+		},
+		{
+			Field: fieldSeqLength,
+			Op:    "lte",
+			Local: true,
+			Type:  "integer",
+		},
+		{
+			Field: fieldCollectionDate,
+			Op:    "gte",
+			Local: true,
+			Type:  "string",
+		},
+		{
+			Field: fieldCollectionDate,
+			Op:    "lte",
+			Local: true,
+			Type:  "string",
+		},
+		{
+			Field: fieldMaxAmbiguous,
+			Op:    "lte",
+			Local: true,
+			Type:  "integer",
+		},
+		{
+			Field: fieldExcludeLab,
+			Op:    "eq",
+			Local: true,
+			Type:  "boolean",
+			Enum:  []string{"true", "false"},
+		},
 	}
 }
 
@@ -1008,19 +1167,432 @@ func buildSemantics() contract.SemanticsSpec {
 }
 
 // rulesToFields projects the ordered rule table into the catalog SemanticField list
-// (used to publish the per-source JSON Schema). It is derived from the same ordered
-// slice so it never leaks map order.
+// (used to publish the per-source JSON Schema). A field that appears under more than
+// one operator (e.g. a two-sided range) is emitted ONCE with its operators merged,
+// in first-seen order, so the published catalog lists each field exactly once with
+// every operator it accepts. Order is taken from the ordered rule slice so it never
+// leaks map order.
 func rulesToFields(rules []rule) []contract.SemanticField {
 	out := make([]contract.SemanticField, 0, len(rules))
+	idx := make(map[string]int, len(rules))
 	for _, r := range rules {
+		if i, ok := idx[r.Field]; ok {
+			f := &out[i]
+			if !containsString(f.Operators, r.Op) {
+				f.Operators = append(f.Operators, r.Op)
+			}
+			for _, e := range r.Enum {
+				if !containsString(f.Enum, e) {
+					f.Enum = append(f.Enum, e)
+				}
+			}
+			continue
+		}
+		idx[r.Field] = len(out)
 		out = append(out, contract.SemanticField{
 			Name:      r.Field,
 			Type:      r.Type,
 			Operators: []string{r.Op},
-			Enum:      r.Enum,
+			Enum:      append([]string(nil), r.Enum...),
 		})
 	}
 	return out
+}
+
+// containsString reports whether ss contains s.
+func containsString(ss []string, s string) bool {
+	for _, x := range ss {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+// --- local filtering (post-walk predicates the upstream cannot evaluate) ----
+
+// finishLocal applies the local predicates to the fully-scanned candidate set and
+// builds the final result. The whole candidate set was scanned (the walk ignored the
+// limit), so the matched set is EXHAUSTIVE and the match count is EXACT. When the
+// candidate scan reconciled against the authoritative total, the result is Filtered
+// (an exact, reproducible match count); otherwise it is BestEffort, because
+// exhaustiveness cannot be claimed over a scan that did not itself reconcile. The
+// caller's limit caps only the RETURNED records — never the match count — so a
+// `--limit 1` count query still reports the true total via AuthoritativeCount.
+func (c *Connector) finishLocal(gov *contract.Governor, rs contract.RecordSet, candidates []contract.RawRecord, filters []localFilter, candidateReconciled bool, candidateTotal, candidateFetched, limit int64) (contract.RecordSet, contract.Completeness, error) {
+	matched, err := c.applyLocalFilters(gov, candidates, filters)
+	if err != nil {
+		return contract.RecordSet{}, contract.Completeness{}, err
+	}
+	matchedCount := int64(len(matched))
+	returned := matched
+	if limit > 0 && matchedCount > limit {
+		returned = matched[:limit]
+	}
+	rs.Records = returned
+	desc := describeLocalFilters(filters)
+	if candidateReconciled {
+		reason := fmt.Sprintf("ncbivirus: scanned the complete reconciled candidate set of %d record(s); %d matched the local predicate(s) [%s]; returned %d (exhaustive and reproducible)", candidateTotal, matchedCount, desc, len(returned))
+		return rs, contract.NewFiltered(matchedCount, int64(len(returned)), reason), nil
+	}
+	reason := fmt.Sprintf("ncbivirus: local predicate(s) [%s] applied to a candidate set that did NOT reconcile (scanned %d of an authoritative %d); %d of those scanned matched — not trustworthy as an exhaustive count", desc, candidateFetched, candidateTotal, matchedCount)
+	return rs, contract.NewBestEffort(int64(len(returned)), reason), nil
+}
+
+// applyLocalFilters returns the subset of candidates passing EVERY local predicate.
+// The cheap report-only predicates (length, collection-date, lab-passaged) are
+// evaluated first; the sequence is fetched (for max_ambiguous_chars) ONLY for the
+// records that survive them, so a narrow query fetches few sequences. The input order
+// (already accession-sorted) is preserved.
+func (c *Connector) applyLocalFilters(gov *contract.Governor, candidates []contract.RawRecord, filters []localFilter) ([]contract.RawRecord, error) {
+	pred, err := parsePredicates(filters)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]contract.RawRecord, 0, len(candidates))
+	for _, rr := range candidates {
+		var d reportDoc
+		dec := json.NewDecoder(bytes.NewReader(rr.Raw))
+		dec.UseNumber()
+		if err := dec.Decode(&d); err != nil {
+			return nil, fmt.Errorf("ncbivirus: local filter: decode report %q: %w", rr.SourceAccession, err)
+		}
+		if !lengthMatches(d.Length, pred.seqMin, pred.seqMax) {
+			continue
+		}
+		if !dateMatches(d.Isolate.CollectionDate, pred.dateGteLo, pred.dateLteHi) {
+			continue
+		}
+		if pred.excludeLab && isLabPassaged(d.Isolate.Name) {
+			continue
+		}
+		if pred.maxAmbiguous != nil {
+			seq, err := c.fetchSequence(gov, rr.SourceAccession)
+			if err != nil {
+				return nil, err
+			}
+			if countAmbiguous(seq) > *pred.maxAmbiguous {
+				continue
+			}
+		}
+		out = append(out, rr)
+	}
+	return out, nil
+}
+
+// localPredicates is the parsed, typed form of the local filters. nil pointers mean
+// "no constraint of this kind".
+type localPredicates struct {
+	seqMin, seqMax *int64
+	dateGteLo      *int // record's latest possible day (hi) must be >= this yyyymmdd
+	dateLteHi      *int // record's earliest possible day (lo) must be <= this yyyymmdd
+	maxAmbiguous   *int64
+	excludeLab     bool
+}
+
+// parsePredicates parses the normalized local filters into typed bounds. Values were
+// already validated at plan time, but it re-checks defensively and fails loudly on a
+// shape it does not recognize (rather than silently ignoring a predicate).
+func parsePredicates(filters []localFilter) (localPredicates, error) {
+	var p localPredicates
+	for _, f := range filters {
+		switch {
+		case f.Field == fieldSeqLength && f.Op == "gte":
+			n, ok := parseNonNegInt(f.Value)
+			if !ok {
+				return p, fmt.Errorf("ncbivirus: %q gte value %q is not a non-negative integer", f.Field, f.Value)
+			}
+			v := n
+			p.seqMin = &v
+		case f.Field == fieldSeqLength && f.Op == "lte":
+			n, ok := parseNonNegInt(f.Value)
+			if !ok {
+				return p, fmt.Errorf("ncbivirus: %q lte value %q is not a non-negative integer", f.Field, f.Value)
+			}
+			v := n
+			p.seqMax = &v
+		case f.Field == fieldCollectionDate && f.Op == "gte":
+			lo, _, ok := normalizeDate(f.Value)
+			if !ok {
+				return p, fmt.Errorf("ncbivirus: %q gte value %q is not a parseable date", f.Field, f.Value)
+			}
+			v := lo
+			p.dateGteLo = &v
+		case f.Field == fieldCollectionDate && f.Op == "lte":
+			_, hi, ok := normalizeDate(f.Value)
+			if !ok {
+				return p, fmt.Errorf("ncbivirus: %q lte value %q is not a parseable date", f.Field, f.Value)
+			}
+			v := hi
+			p.dateLteHi = &v
+		case f.Field == fieldMaxAmbiguous && f.Op == "lte":
+			n, ok := parseNonNegInt(f.Value)
+			if !ok {
+				return p, fmt.Errorf("ncbivirus: %q lte value %q is not a non-negative integer", f.Field, f.Value)
+			}
+			v := n
+			p.maxAmbiguous = &v
+		case f.Field == fieldExcludeLab && f.Op == "eq":
+			p.excludeLab = isTruthy(f.Value)
+		default:
+			return p, fmt.Errorf("ncbivirus: unsupported local predicate %q %q", f.Field, f.Op)
+		}
+	}
+	return p, nil
+}
+
+// lengthMatches reports whether a record length satisfies the (optional) bounds. With
+// no bound it is unconstrained; with a bound, a missing/unparseable length cannot
+// satisfy it (the record is excluded).
+func lengthMatches(n json.Number, min, max *int64) bool {
+	if min == nil && max == nil {
+		return true
+	}
+	if n == "" {
+		return false
+	}
+	v, err := strconv.ParseInt(n.String(), 10, 64)
+	if err != nil {
+		return false
+	}
+	if min != nil && v < *min {
+		return false
+	}
+	if max != nil && v > *max {
+		return false
+	}
+	return true
+}
+
+// dateMatches reports whether a collection_date overlaps the requested range. A
+// partial date is treated as the interval of days it could denote (e.g. "2014" =>
+// [2014-01-01, 2014-12-31]); the record matches `gte X` if its latest possible day is
+// on/after X, and `lte Y` if its earliest possible day is on/before Y. With no date
+// bound it is unconstrained; with a bound, an undated/unparseable record is excluded.
+func dateMatches(date string, gteLo, lteHi *int) bool {
+	if gteLo == nil && lteHi == nil {
+		return true
+	}
+	lo, hi, ok := normalizeDate(date)
+	if !ok {
+		return false
+	}
+	if gteLo != nil && hi < *gteLo {
+		return false
+	}
+	if lteHi != nil && lo > *lteHi {
+		return false
+	}
+	return true
+}
+
+// normalizeDate parses YYYY, YYYY-MM, or YYYY-MM-DD (ignoring any trailing time
+// component) into the inclusive [lo, hi] interval of yyyymmdd integers it could
+// denote. ok is false for an empty or unparseable value. A missing month widens to
+// the whole year; a missing day widens to the whole month (using that month's real
+// length, leap-year aware); an explicit day is validated against the real number of
+// days in its month, so impossible dates like 2014-02-31 are rejected.
+func normalizeDate(s string) (lo, hi int, ok bool) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return 0, 0, false
+	}
+	if i := strings.IndexAny(s, "Tt "); i >= 0 {
+		s = s[:i]
+	}
+	parts := strings.Split(s, "-")
+	if len(parts) == 0 || len(parts) > 3 {
+		return 0, 0, false
+	}
+	y, err := strconv.Atoi(parts[0])
+	if err != nil || y < 1000 || y > 9999 {
+		return 0, 0, false
+	}
+	loM, hiM, loD := 1, 12, 1
+	hiD := daysInMonth(y, 12)
+	if len(parts) >= 2 {
+		m, err := strconv.Atoi(parts[1])
+		if err != nil || m < 1 || m > 12 {
+			return 0, 0, false
+		}
+		loM, hiM = m, m
+		hiD = daysInMonth(y, m)
+	}
+	if len(parts) == 3 {
+		d, err := strconv.Atoi(parts[2])
+		if err != nil || d < 1 || d > daysInMonth(y, hiM) {
+			return 0, 0, false
+		}
+		loD, hiD = d, d
+	}
+	return y*10000 + loM*100 + loD, y*10000 + hiM*100 + hiD, true
+}
+
+// daysInMonth returns the number of days in month m (1-12) of year y, accounting
+// for leap years. m is assumed already range-checked to 1-12.
+func daysInMonth(y, m int) int {
+	switch m {
+	case 1, 3, 5, 7, 8, 10, 12:
+		return 31
+	case 4, 6, 9, 11:
+		return 30
+	default: // February
+		if y%4 == 0 && (y%100 != 0 || y%400 == 0) {
+			return 29
+		}
+		return 28
+	}
+}
+
+// countAmbiguous counts ambiguous nucleotide characters — anything other than an
+// unambiguous A/C/G/T/U base (case-insensitive), i.e. N and the IUPAC degenerate
+// codes. The input is expected pre-stripped of whitespace (see fastaResidues).
+func countAmbiguous(seq string) int64 {
+	var n int64
+	for _, r := range seq {
+		switch r {
+		case 'A', 'C', 'G', 'T', 'U', 'a', 'c', 'g', 't', 'u':
+		default:
+			n++
+		}
+	}
+	return n
+}
+
+// labPassageMarkers are case-insensitive substrings of an isolate name that signal a
+// lab-passaged / cell-cultured sample. The dataset_report does not expose the GenBank
+// passage qualifier, so exclude_lab_passaged is a documented metadata heuristic over
+// the isolate name — deterministic and reproducible, but conservative (it will not
+// catch a passaged sample whose name omits these markers).
+var labPassageMarkers = []string{
+	"passage", "passaged", "vero", "cell culture", "cell-culture",
+	"tissue culture", "tissue-culture", "cultured",
+}
+
+// isLabPassaged reports whether an isolate name matches a lab-passage marker.
+func isLabPassaged(isolateName string) bool {
+	n := strings.ToLower(isolateName)
+	for _, m := range labPassageMarkers {
+		if strings.Contains(n, m) {
+			return true
+		}
+	}
+	return false
+}
+
+// parseNonNegInt parses a base-10 non-negative int64; ok is false otherwise.
+func parseNonNegInt(s string) (int64, bool) {
+	n, err := strconv.ParseInt(strings.TrimSpace(s), 10, 64)
+	if err != nil || n < 0 {
+		return 0, false
+	}
+	return n, true
+}
+
+// isTruthy maps a normalized boolean filter value to a bool (default false).
+func isTruthy(s string) bool {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "true", "1", "yes":
+		return true
+	}
+	return false
+}
+
+// describeLocalFilters renders the predicates for the completeness Reason.
+func describeLocalFilters(filters []localFilter) string {
+	parts := make([]string, 0, len(filters))
+	for _, f := range filters {
+		parts = append(parts, fmt.Sprintf("%s %s %s", f.Field, f.Op, f.Value))
+	}
+	return strings.Join(parts, ", ")
+}
+
+// fetchSequence retrieves one accession's nucleotide sequence from the efetch
+// (E-utilities) endpoint as FASTA, returning the concatenated, upper-cased,
+// whitespace-free residue string. It is used ONLY to evaluate max_ambiguous_chars;
+// the sequence NEVER enters a RawRecord, the logical hash, or a snapshot. Sequences
+// are immutable per accession.version, so the result is a pure function of the
+// accession (the determinism the local filter relies on). It runs under a Governor
+// permit and honors 429 backoff like every other fetch.
+func (c *Connector) fetchSequence(gov *contract.Governor, id string) (string, error) {
+	if c.efetch == "" {
+		return "", fmt.Errorf("ncbivirus: fetch sequence %q: efetch endpoint not configured", id)
+	}
+	v := url.Values{}
+	v.Set("db", "nuccore")
+	v.Set("id", id)
+	v.Set("rettype", "fasta")
+	v.Set("retmode", "text")
+	reqURL := c.efetch + "/entrez/eutils/efetch.fcgi?" + v.Encode()
+
+	for attempt := 0; ; attempt++ {
+		rep, err := gov.AcquireWithOutcome(sourceID, 1)
+		if err != nil {
+			return "", fmt.Errorf("ncbivirus: fetch sequence %q: governor acquire: %w", id, err)
+		}
+		req, rerr := http.NewRequest(http.MethodGet, reqURL, nil)
+		if rerr != nil {
+			rep(contract.OutcomeFailed, 0)
+			return "", fmt.Errorf("ncbivirus: fetch sequence %q: build request: %w", id, rerr)
+		}
+		resp, derr := c.doer.Do(req)
+		if derr != nil {
+			rep(contract.OutcomeFailed, 0)
+			return "", fmt.Errorf("ncbivirus: fetch sequence %q: transport: %w", id, derr)
+		}
+		payload, status, _, retryAfter, berr := readBody(resp)
+		if berr != nil {
+			rep(contract.OutcomeFailed, 0)
+			return "", fmt.Errorf("ncbivirus: fetch sequence %q: read body: %w", id, berr)
+		}
+		switch {
+		case status == http.StatusOK:
+			rep(contract.OutcomeSuccess, 0)
+			seq, ferr := fastaResidues(payload)
+			if ferr != nil {
+				return "", fmt.Errorf("ncbivirus: fetch sequence %q: parse FASTA: %w", id, ferr)
+			}
+			if seq == "" {
+				return "", fmt.Errorf("ncbivirus: fetch sequence %q: empty FASTA body", id)
+			}
+			return seq, nil
+		case status == http.StatusTooManyRequests:
+			rep(contract.OutcomeThrottled, retryAfter)
+			if attempt >= maxThrottleRetries {
+				return "", fmt.Errorf("ncbivirus: fetch sequence %q: throttled (429) after %d retries", id, attempt)
+			}
+			backoff(attempt, retryAfter)
+			continue
+		case status >= 500:
+			rep(contract.OutcomeFailed, 0)
+			return "", fmt.Errorf("ncbivirus: fetch sequence %q: upstream %d", id, status)
+		default:
+			rep(contract.OutcomeFailed, 0)
+			return "", fmt.Errorf("ncbivirus: fetch sequence %q: unexpected status %d", id, status)
+		}
+	}
+}
+
+// fastaResidues concatenates all non-header lines of a FASTA payload into one
+// upper-cased residue string with surrounding whitespace removed. It returns the
+// scanner error if the read was truncated (e.g. a line exceeding the buffer): a
+// partial sequence would undercount ambiguous bases and could wrongly admit a
+// record, so the caller must treat it as a fetch failure rather than a short read.
+func fastaResidues(payload []byte) (string, error) {
+	var b strings.Builder
+	sc := bufio.NewScanner(bytes.NewReader(payload))
+	sc.Buffer(make([]byte, 0, 64*1024), 16*1024*1024)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" || strings.HasPrefix(line, ">") {
+			continue
+		}
+		b.WriteString(strings.ToUpper(line))
+	}
+	if err := sc.Err(); err != nil {
+		return "", err
+	}
+	return b.String(), nil
 }
 
 // Ensure *Connector satisfies the frozen contract at compile time.

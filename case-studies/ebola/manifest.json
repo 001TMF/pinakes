@@ -2,7 +2,7 @@
   "manifest_schema_version": "1.0.0",
   "engine_version": "pinakes/0.1.0",
   "connector_spec_version": "ncbi-virus/1.0.0",
-  "filter_logic_hash": "sha256:089fe8548c81dc1e871e08175f7a567e7cb9e94c7f6e32f6f1f8e597d198c4ca",
+  "filter_logic_hash": "sha256:82248fc9f8a959e1e53172618961d757ceb65afd2d8f5f9c98b9bb1f80a91039",
   "serializer_codec": {
     "serializer_version": "1.0.0",
     "digest_algorithm": "sha256",
@@ -49,7 +49,7 @@
   "logical_record_hash": "sha256:01fffd0c228c9f46e28f472a75b2e58b978ef9e565909f2838aa507bd44120e9",
   "schema_version": "sequences/1.0.0",
   "completeness": {
-    "state": 0,
+    "state": "complete",
     "reconciled_count": 32,
     "authoritative_count": 32
   },
