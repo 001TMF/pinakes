@@ -54,6 +54,11 @@ jobs:
 
       - name: Install cosign
         uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+        with:
+          # Pin to a cosign that still emits a detached .sig + .pem (what install.sh
+          # verifies). Newer cosign defaults to the Sigstore bundle format and ignores
+          # --output-signature/--output-certificate, which broke the goreleaser sign step.
+          cosign-release: 'v2.4.3'
 
       - name: Install syft (SBOM generator)
         uses: anchore/sbom-action/download-syft@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
