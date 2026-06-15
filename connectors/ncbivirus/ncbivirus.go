@@ -20,6 +20,7 @@ package ncbivirus
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -1523,53 +1524,251 @@ func (c *Connector) fetchSequence(gov *contract.Governor, id string) (string, er
 	v.Set("id", id)
 	v.Set("rettype", "fasta")
 	v.Set("retmode", "text")
-	reqURL := c.efetch + "/entrez/eutils/efetch.fcgi?" + v.Encode()
+	// Retrieve (and thus the max_ambiguous N-count fetch) is ctx-free in the frozen
+	// Connector interface, so this path uses a background context; the export path
+	// (ExportFASTA) threads the request's real context for cancellation.
+	payload, err := c.efetchFASTA(context.Background(), gov, v, fmt.Sprintf("fetch sequence %q", id))
+	if err != nil {
+		return "", err
+	}
+	seq, ferr := fastaResidues(payload)
+	if ferr != nil {
+		return "", fmt.Errorf("ncbivirus: fetch sequence %q: parse FASTA: %w", id, ferr)
+	}
+	if seq == "" {
+		return "", fmt.Errorf("ncbivirus: fetch sequence %q: empty FASTA body", id)
+	}
+	return seq, nil
+}
 
+// efetchFASTA performs one efetch (E-utilities) GET for the given query values and
+// returns the raw FASTA payload on success. It acquires a Governor permit per
+// attempt, honors 429 backoff, and fails on 5xx / unexpected status — the same
+// policy every other fetch uses. label appears only in error messages (e.g.
+// `fetch sequence "X"` or `fasta export batch 0-199`).
+func (c *Connector) efetchFASTA(ctx context.Context, gov *contract.Governor, v url.Values, label string) ([]byte, error) {
+	reqURL := c.efetch + "/entrez/eutils/efetch.fcgi?" + v.Encode()
 	for attempt := 0; ; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return nil, fmt.Errorf("ncbivirus: %s: %w", label, err)
+		}
 		rep, err := gov.AcquireWithOutcome(sourceID, 1)
 		if err != nil {
-			return "", fmt.Errorf("ncbivirus: fetch sequence %q: governor acquire: %w", id, err)
+			return nil, fmt.Errorf("ncbivirus: %s: governor acquire: %w", label, err)
 		}
-		req, rerr := http.NewRequest(http.MethodGet, reqURL, nil)
+		req, rerr := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, nil)
 		if rerr != nil {
 			rep(contract.OutcomeFailed, 0)
-			return "", fmt.Errorf("ncbivirus: fetch sequence %q: build request: %w", id, rerr)
+			return nil, fmt.Errorf("ncbivirus: %s: build request: %w", label, rerr)
 		}
 		resp, derr := c.doer.Do(req)
 		if derr != nil {
 			rep(contract.OutcomeFailed, 0)
-			return "", fmt.Errorf("ncbivirus: fetch sequence %q: transport: %w", id, derr)
+			return nil, fmt.Errorf("ncbivirus: %s: transport: %w", label, derr)
 		}
 		payload, status, _, retryAfter, berr := readBody(resp)
 		if berr != nil {
 			rep(contract.OutcomeFailed, 0)
-			return "", fmt.Errorf("ncbivirus: fetch sequence %q: read body: %w", id, berr)
+			return nil, fmt.Errorf("ncbivirus: %s: read body: %w", label, berr)
 		}
 		switch {
 		case status == http.StatusOK:
 			rep(contract.OutcomeSuccess, 0)
-			seq, ferr := fastaResidues(payload)
-			if ferr != nil {
-				return "", fmt.Errorf("ncbivirus: fetch sequence %q: parse FASTA: %w", id, ferr)
-			}
-			if seq == "" {
-				return "", fmt.Errorf("ncbivirus: fetch sequence %q: empty FASTA body", id)
-			}
-			return seq, nil
+			return payload, nil
 		case status == http.StatusTooManyRequests:
 			rep(contract.OutcomeThrottled, retryAfter)
 			if attempt >= maxThrottleRetries {
-				return "", fmt.Errorf("ncbivirus: fetch sequence %q: throttled (429) after %d retries", id, attempt)
+				return nil, fmt.Errorf("ncbivirus: %s: throttled (429) after %d retries", label, attempt)
 			}
 			backoff(attempt, retryAfter)
 			continue
 		case status >= 500:
 			rep(contract.OutcomeFailed, 0)
-			return "", fmt.Errorf("ncbivirus: fetch sequence %q: upstream %d", id, status)
+			return nil, fmt.Errorf("ncbivirus: %s: upstream %d", label, status)
 		default:
 			rep(contract.OutcomeFailed, 0)
-			return "", fmt.Errorf("ncbivirus: fetch sequence %q: unexpected status %d", id, status)
+			return nil, fmt.Errorf("ncbivirus: %s: unexpected status %d", label, status)
 		}
+	}
+}
+
+// efetchBatch is the number of accessions requested per efetch call during a FASTA
+// export. NCBI's E-utilities accept a comma-separated id list; 200 keeps each
+// request URL well within limits while minimizing round-trips.
+const efetchBatch = 200
+
+// fastaLineWidth is the residue wrap width of the canonical export.
+const fastaLineWidth = 70
+
+// ExportFASTA implements contract.SequenceExporter: it materializes the nucleotide
+// FASTA for a verified, normalized record set by fetching sequences from the
+// efetch endpoint in batches and emitting them in the records' canonical order.
+//
+// The output is CANONICAL and deterministic: one record per requested accession as
+// `>ACCESSION` (the verified accession, not upstream free-text) followed by the
+// upper-cased residues wrapped at a fixed width. The bytes are therefore a pure
+// function of (verified accession set, immutable per-accession.version residues),
+// not of NCBI's mutable header/wrapping. They are DERIVED — never a RawRecord, the
+// logical hash, or a snapshot.
+//
+// It is strict complete-or-fail: every requested accession must come back exactly
+// once, every returned accession must have been requested, and no residues may be
+// empty — otherwise it errors rather than emitting a short or scrambled set. efetch
+// is NOT assumed to preserve input order or de-duplicate.
+func (c *Connector) ExportFASTA(ctx context.Context, records []contract.NormalizedRecord, gov *contract.Governor) ([]byte, error) {
+	// Requested order + a version-insensitive lookup so a returned accession.version
+	// matches its requested record even if one side omits the version suffix.
+	ids := make([]string, 0, len(records))       // full accessions, requested order
+	keyForIdx := make([]string, 0, len(records)) // stripped key per requested record
+	wantKey := make(map[string]bool, len(records))
+	for _, rec := range records {
+		if rec.SourceAccession == "" {
+			return nil, fmt.Errorf("ncbivirus: fasta export: record %q has no source accession", rec.LogicalID)
+		}
+		key := accessionKey(rec.SourceAccession)
+		if wantKey[key] {
+			return nil, fmt.Errorf("ncbivirus: fasta export: duplicate accession %q in record set", rec.SourceAccession)
+		}
+		wantKey[key] = true
+		ids = append(ids, rec.SourceAccession)
+		keyForIdx = append(keyForIdx, key)
+	}
+	// A valid empty verified set needs no upstream access.
+	if len(ids) == 0 {
+		return []byte{}, nil
+	}
+	if c.efetch == "" {
+		return nil, fmt.Errorf("ncbivirus: fasta export: efetch endpoint not configured")
+	}
+
+	// Fetch in batches; index residues by stripped accession key.
+	seqs := make(map[string]string, len(ids))
+	for start := 0; start < len(ids); start += efetchBatch {
+		end := start + efetchBatch
+		if end > len(ids) {
+			end = len(ids)
+		}
+		v := url.Values{}
+		v.Set("db", "nuccore")
+		v.Set("id", strings.Join(ids[start:end], ","))
+		v.Set("rettype", "fasta")
+		v.Set("retmode", "text")
+		payload, err := c.efetchFASTA(ctx, gov, v, fmt.Sprintf("fasta export batch %d-%d", start, end-1))
+		if err != nil {
+			return nil, err
+		}
+		recs, perr := parseFASTARecords(payload)
+		if perr != nil {
+			return nil, fmt.Errorf("ncbivirus: fasta export: parse batch %d-%d: %w", start, end-1, perr)
+		}
+		for _, fr := range recs {
+			key := accessionKey(fr.accession)
+			if !wantKey[key] {
+				return nil, fmt.Errorf("ncbivirus: fasta export: efetch returned unrequested accession %q", fr.accession)
+			}
+			if _, dup := seqs[key]; dup {
+				return nil, fmt.Errorf("ncbivirus: fasta export: efetch returned accession %q twice", fr.accession)
+			}
+			if fr.residues == "" {
+				return nil, fmt.Errorf("ncbivirus: fasta export: empty sequence for %q", fr.accession)
+			}
+			seqs[key] = fr.residues
+		}
+	}
+
+	// Complete-or-fail: every requested accession must have a sequence.
+	if len(seqs) != len(ids) {
+		for i, key := range keyForIdx {
+			if _, ok := seqs[key]; !ok {
+				return nil, fmt.Errorf("ncbivirus: fasta export incomplete: requested %d sequences, got %d (missing %q)", len(ids), len(seqs), ids[i])
+			}
+		}
+		return nil, fmt.Errorf("ncbivirus: fasta export incomplete: requested %d sequences, got %d", len(ids), len(seqs))
+	}
+
+	// Emit canonical FASTA in requested order.
+	var out bytes.Buffer
+	for i, key := range keyForIdx {
+		out.WriteString(">")
+		out.WriteString(ids[i])
+		out.WriteByte('\n')
+		writeWrapped(&out, seqs[key], fastaLineWidth)
+	}
+	return out.Bytes(), nil
+}
+
+// accessionKey strips the version suffix (".N") from an accession so the requested
+// accession and efetch's returned accession.version compare equal regardless of
+// which side carries the version.
+func accessionKey(acc string) string {
+	if i := strings.IndexByte(acc, '.'); i >= 0 {
+		return acc[:i]
+	}
+	return acc
+}
+
+// fastaRecord is one parsed FASTA record: its accession (the first whitespace-
+// delimited token of the header) and concatenated, upper-cased residues.
+type fastaRecord struct {
+	accession string
+	residues  string
+}
+
+// parseFASTARecords splits a (possibly multi-record) FASTA payload into records,
+// returning the scanner error on a truncated read so a partial sequence is treated
+// as a failure rather than silently admitted.
+func parseFASTARecords(payload []byte) ([]fastaRecord, error) {
+	var (
+		recs []fastaRecord
+		cur  *fastaRecord
+		seq  strings.Builder
+	)
+	flush := func() {
+		if cur != nil {
+			cur.residues = seq.String()
+			recs = append(recs, *cur)
+		}
+		seq.Reset()
+	}
+	sc := bufio.NewScanner(bytes.NewReader(payload))
+	sc.Buffer(make([]byte, 0, 64*1024), 16*1024*1024)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" {
+			continue
+		}
+		if strings.HasPrefix(line, ">") {
+			flush()
+			header := strings.TrimSpace(line[1:])
+			acc := header
+			if i := strings.IndexAny(header, " \t"); i >= 0 {
+				acc = header[:i]
+			}
+			cur = &fastaRecord{accession: acc}
+			continue
+		}
+		if cur == nil {
+			return nil, fmt.Errorf("residues before any FASTA header")
+		}
+		seq.WriteString(strings.ToUpper(line))
+	}
+	if err := sc.Err(); err != nil {
+		return nil, err
+	}
+	flush()
+	return recs, nil
+}
+
+// writeWrapped writes seq to out in fixed-width residue lines (the canonical FASTA
+// body), each terminated by a newline.
+func writeWrapped(out *bytes.Buffer, seq string, width int) {
+	for i := 0; i < len(seq); i += width {
+		end := i + width
+		if end > len(seq) {
+			end = len(seq)
+		}
+		out.WriteString(seq[i:end])
+		out.WriteByte('\n')
 	}
 }
 
@@ -1597,3 +1796,7 @@ func fastaResidues(payload []byte) (string, error) {
 
 // Ensure *Connector satisfies the frozen contract at compile time.
 var _ contract.Connector = (*Connector)(nil)
+
+// Ensure *Connector also satisfies the optional sequence-export capability, so
+// `export --output-format fasta` materializes sequences through the engine.
+var _ contract.SequenceExporter = (*Connector)(nil)
