@@ -1,5 +1,7 @@
 package contract
 
+import "context"
+
 // Connector is the FROZEN interface every source connector implements (PRD
 // section 7.1). It is the single most important signature in the project: the
 // declarative YAML spec covers the uniform part (auth, limits, license,
@@ -49,4 +51,30 @@ type Connector interface {
 	// FilterLogicHash so semantics drift is detectable and verify() can refuse a
 	// drifted manifest (PRD sections 6.1, 7.1).
 	FilterSemantics() SemanticsSpec
+}
+
+// SequenceExporter is an OPTIONAL connector capability, kept OFF the frozen
+// Connector interface so adding it touches no existing connector. A connector
+// whose records reference an external, immutable sequence payload (nucleotide /
+// protein FASTA fetched by accession) implements it so `export --output-format
+// fasta` can materialize real bytes through the engine rather than a side fetch.
+//
+// The resolver type-asserts a source's connector to SequenceExporter when an
+// export requests a sequence format; a connector that does not implement it makes
+// that format unavailable (the export refuses with a clear error rather than
+// silently returning a metadata-only locator).
+//
+// The returned FASTA bytes are DERIVED data: they are NOT part of the logical-
+// record digest, the manifest, or any snapshot. Sequences are immutable per
+// accession.version, so the export is a pure function of the verified accession
+// set the records carry — its determinism rides on the already-reconciled set,
+// not on a second reproducibility anchor. The implementation MUST preserve the
+// records' canonical order and MUST be complete-or-fail: if it cannot return a
+// sequence for every requested record it returns an error, never a short set.
+type SequenceExporter interface {
+	// ExportFASTA returns the FASTA bytes for records, in their given (canonical)
+	// order, fetching every sequence through gov permits like any other call. ctx
+	// carries the request deadline/cancellation so a long multi-batch export aborts
+	// when the caller disconnects.
+	ExportFASTA(ctx context.Context, records []NormalizedRecord, gov *Governor) ([]byte, error)
 }

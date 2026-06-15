@@ -171,7 +171,7 @@
       "description": "The complete-or-fail verdict (PRD section 6.2). The engine never emits state:complete without reconciling reconciled_count against authoritative_count.",
       "required": ["state", "reconciled_count"],
       "properties": {
-        "state": { "type": "string", "enum": ["complete", "best_effort", "partial"] },
+        "state": { "type": "string", "enum": ["complete", "best_effort", "partial", "filtered"] },
         "reconciled_count": {
           "type": "integer",
           "minimum": 0,
@@ -180,9 +180,9 @@
         "authoritative_count": {
           "type": "integer",
           "minimum": 0,
-          "description": "Source's authoritative total; meaningful for state:complete, where it must equal reconciled_count."
+          "description": "Source's authoritative total; meaningful for state:complete (where it must equal reconciled_count) and state:filtered (where it is the exact local-match count from an exhaustive scan of the complete reconciled candidate set, and reconciled_count may be below it only when an output limit truncated the returned records)."
         },
-        "reason": { "type": "string", "description": "Mandatory explanation for best_effort and partial; absent for complete." },
+        "reason": { "type": "string", "description": "Mandatory explanation for best_effort, partial and filtered; absent for complete." },
         "resume_cursor": { "type": "string", "description": "Opaque resumable cursor for a partial result (PRD section 9.6)." },
         "per_source": {
           "type": "array",
@@ -196,8 +196,8 @@
           "then": { "required": ["state", "reconciled_count", "authoritative_count"] }
         },
         {
-          "$comment": "best_effort and partial require a non-empty reason.",
-          "if": { "properties": { "state": { "enum": ["best_effort", "partial"] } } },
+          "$comment": "best_effort, partial and filtered require a non-empty reason.",
+          "if": { "properties": { "state": { "enum": ["best_effort", "partial", "filtered"] } } },
           "then": { "required": ["reason"], "properties": { "reason": { "minLength": 1 } } }
         }
       ]
@@ -208,7 +208,7 @@
       "required": ["source_id", "state", "reconciled_count"],
       "properties": {
         "source_id": { "type": "string" },
-        "state": { "type": "string", "enum": ["complete", "best_effort", "partial"] },
+        "state": { "type": "string", "enum": ["complete", "best_effort", "partial", "filtered"] },
         "reconciled_count": { "type": "integer", "minimum": 0 },
         "authoritative_count": { "type": "integer", "minimum": 0 },
         "reason": { "type": "string" }

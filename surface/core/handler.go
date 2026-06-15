@@ -249,29 +249,37 @@ func (h *Handler) Export(ctx context.Context, req *idl.ExportRequest) (*idl.Expo
 		resp.Error = errResp(err)
 		return resp, nil
 	}
-	_, manifest, err := h.provider.GetResolver().Resolve(ctx, coerceExport(req))
+	records, manifest, err := h.provider.GetResolver().Resolve(ctx, coerceExport(req))
 	if err != nil {
 		resp.Error = errResp(err)
 		return resp, nil
 	}
 	resp.Manifest = manifest
 	resp.OutputFormat = req.OutputFormat
-	// Synchronous, in-process export: the locator is a local path derived from the
-	// reproducibility anchor (the logical-record hash), so the same result always
-	// locates the same export. No JobID — nothing ran asynchronously.
-	resp.Location = exportLocation(manifest)
+	// Synchronous, in-process export. For a sequence format (fasta) MaterializeExport
+	// fetches the bytes through the source connector and writes a real local file,
+	// returning a file:// path to it; for any other format it returns the legacy
+	// content-addressed logical locator derived from the reproducibility anchor, so
+	// the same result always locates the same export. No JobID — nothing ran
+	// asynchronously.
+	loc, err := h.provider.GetResolver().MaterializeExport(ctx, req.OutputFormat, manifestHash(manifest), records)
+	if err != nil {
+		resp.Error = errResp(err)
+		return resp, nil
+	}
+	resp.Location = loc
 	return resp, nil
 }
 
-// exportLocation derives the synchronous export's local locator from the manifest's
-// logical-record hash, so an export's location is reproducible and tied to its
-// content. A nil manifest (defensive; Resolve returns non-nil on success) yields an
-// empty locator.
-func exportLocation(m *contract.Manifest) string {
+// manifestHash returns the manifest's logical-record hash (the reproducibility
+// anchor), which both names a materialized export artifact and keys the legacy
+// content-addressed locator. A nil manifest (defensive; Resolve returns non-nil on
+// success) yields an empty key.
+func manifestHash(m *contract.Manifest) string {
 	if m == nil {
 		return ""
 	}
-	return "file://exports/" + m.LogicalRecordHash
+	return m.LogicalRecordHash
 }
 
 // Jobs is a control-plane stub at Foundation time: the async job lifecycle is

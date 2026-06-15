@@ -144,9 +144,9 @@ const restBase = "https://api.ncbi.nlm.nih.gov"
 func listURLForTaxon(t *testing.T, taxon string, pageSize int64) string {
 	t.Helper()
 	c := &Connector{rest: restBase, pageSize: pageSize}
-	u, err := c.buildListURL([]contract.Filter{{Field: "organism_taxon_id", Operator: "eq", Value: taxon}})
+	u, _, err := c.planSearch([]contract.Filter{{Field: "organism_taxon_id", Operator: "eq", Value: taxon}})
 	if err != nil {
-		t.Fatalf("buildListURL: %v", err)
+		t.Fatalf("planSearch: %v", err)
 	}
 	return u
 }

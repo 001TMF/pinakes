@@ -22,6 +22,14 @@ endpoints:
   #       one bare report JSON object per line (no reports[] envelope) +
   #       x-datasets-version header
   rest: https://api.ncbi.nlm.nih.gov
+  # efetch (E-utilities) serves the raw nucleotide sequence used ONLY to evaluate the
+  # local max_ambiguous_chars predicate (the Datasets dataset_report exposes
+  # nucleotide.sequence_hash but not the sequence, and no ambiguous-base count). It is
+  # never the RawRecord source and never enters the logical hash; sequences are
+  # immutable per accession.version, so the count is a pure, reproducible function of
+  # the record. Keyless works (5 rps, shared governor budget).
+  #   GET /entrez/eutils/efetch.fcgi?db=nuccore&id={acc}&rettype=fasta&retmode=text
+  efetch: https://eutils.ncbi.nlm.nih.gov
 auth: api_key # OPTIONAL key: works fully without one (5 rps). A loaded NCBI key
 # raises this source to 10 rps and is attached ONLY to the outbound *http.Request
 # ("api-key:" header) by the credential RoundTripper — it never reaches a URL
