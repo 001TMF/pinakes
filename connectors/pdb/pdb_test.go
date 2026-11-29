@@ -202,6 +202,77 @@ func TestPlan_UnknownFilterFieldRejected(t *testing.T) {
 	}
 }
 
+// TestPlan_OrganismTaxonIDValidRCSBNode is the regression for the organism_taxon_id
+// 400: the RCSB Search API rejects the ncbi_taxonomy_id attribute ("search is not
+// enabled") AND rejects an integer/scalar value for the `in` operator. The valid
+// terminal uses the taxonomy_lineage.id attribute, the `in` operator, and an ARRAY
+// OF STRINGS. This test fails if the rule reverts to ncbi_taxonomy_id, to a non-`in`
+// operator, or to a scalar/integer value shape — every one of which the live API
+// returns 400 for (verified against search.rcsb.org).
+func TestPlan_OrganismTaxonIDValidRCSBNode(t *testing.T) {
+	c := newConn(t, newFakeDoer())
+	q := contract.NormalizedQuery{
+		SourceID:  "pdb",
+		Operation: "search",
+		Filters: []contract.Filter{
+			{Field: "organism_taxon_id", Operator: "in", Value: "9606"},
+		},
+	}
+	p, err := c.Plan(q)
+	if err != nil {
+		t.Fatalf("Plan: %v", err)
+	}
+	var st planSteps
+	if err := json.Unmarshal(p.Steps, &st); err != nil {
+		t.Fatalf("decode steps: %v", err)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(st.SearchBody, &body); err != nil {
+		t.Fatalf("decode search body: %v", err)
+	}
+	term, _ := body["query"].(map[string]any)
+	if term == nil {
+		t.Fatalf("query node missing: %s", st.SearchBody)
+	}
+	params, _ := term["parameters"].(map[string]any)
+	if params == nil {
+		t.Fatalf("terminal parameters missing: %s", st.SearchBody)
+	}
+	// The non-searchable attribute must NOT be emitted (it returns a live 400).
+	if got := params["attribute"]; got != "rcsb_entity_source_organism.taxonomy_lineage.id" {
+		t.Fatalf("organism_taxon_id must map to the searchable taxonomy_lineage.id attribute, got %v (body=%s)", got, st.SearchBody)
+	}
+	if got := params["operator"]; got != "in" {
+		t.Fatalf("organism_taxon_id operator = %v, want in", got)
+	}
+	// `in` REQUIRES an array (a scalar yields a live 400 "expects an array").
+	arr, ok := params["value"].([]any)
+	if !ok {
+		t.Fatalf("organism_taxon_id `in` value must be a JSON array, got %T (%v)", params["value"], params["value"])
+	}
+	if len(arr) != 1 {
+		t.Fatalf("expected exactly one taxid element, got %v", arr)
+	}
+	// Element must be a STRING ("9606"), not the integer 9606 (an int array yields a
+	// live 400 "expects an array of strings"). json.Unmarshal decodes a JSON string
+	// to a Go string and a JSON number to float64, so a string element is the proof.
+	if _, isStr := arr[0].(string); !isStr {
+		t.Fatalf("organism_taxon_id array element must be a JSON string, got %T (%v)", arr[0], arr[0])
+	}
+	if arr[0] != "9606" {
+		t.Fatalf("organism_taxon_id array element = %v, want \"9606\"", arr[0])
+	}
+	// Belt-and-suspenders: the raw bytes must carry the string form "9606", never a
+	// bare numeric 9606 nor the dead ncbi_taxonomy_id attribute.
+	raw := string(st.SearchBody)
+	if containsAny(raw, "ncbi_taxonomy_id") {
+		t.Fatalf("search body must not reference the non-searchable ncbi_taxonomy_id attribute: %s", raw)
+	}
+	if !containsAny(raw, "[\"9606\"]") {
+		t.Fatalf("search body must carry the string-array value [\"9606\"]: %s", raw)
+	}
+}
+
 // --- Retrieve: complete / 204 / 404-downgrade / mid-walk / 429 / 500 -------
 
 // stdSearchDoer wires a fake serving the 2-id search page and both entry bodies.
@@ -333,6 +404,98 @@ func TestRetrieve_MidWalkMutationDowngrades(t *testing.T) {
 	}
 	if !containsAny(comp.Reason, "mutated") {
 		t.Fatalf("reason should name the mutation, got %q", comp.Reason)
+	}
+}
+
+// TestRetrieve_LimitIsWalkCeiling is the regression for the LIMIT/timeout bug: a
+// count-style query (--limit 1) over a huge upstream must NOT fetch every entry.
+// The search page reports an authoritative total of 5 but the connector, honoring
+// the limit as a walk ceiling, must cap the id list to 1 and call getEntry exactly
+// once — never for the other ids. The result is BestEffort (a limited walk can
+// never be Complete) yet still exposes the real authoritative_count (5) so a cheap
+// count query is correct. This test fails if the limit ceiling is reverted: the old
+// code fetched getEntry for every collected id (here 2), and reported no
+// authoritative count on the partial.
+func TestRetrieve_LimitIsWalkCeiling(t *testing.T) {
+	// total_count 5 (large authority) but the page returns 2 concrete ids. With
+	// limit 1, only the FIRST id (server-forced rcsb_id asc order, here 1MBN) is
+	// fetched; 4HHB must never be requested.
+	page := mustJSON(map[string]any{
+		"query_id":    "x",
+		"result_type": "entry",
+		"total_count": 5,
+		"result_set": []any{
+			map[string]any{"identifier": "1MBN", "score": 1.0},
+			map[string]any{"identifier": "4HHB", "score": 0.9},
+		},
+	})
+	f := newFakeDoer()
+	f.set("POST", searchURL, 200, page, nil)
+	f.set("GET", entryURL("1MBN"), 200, loadFixture(t, "entry_1MBN.json"), nil)
+	// 4HHB is wired so that, IF the connector wrongly fetched it, the test would
+	// still see the request; we assert it is never requested below.
+	f.set("GET", entryURL("4HHB"), 200, loadFixture(t, "entry_4HHB.json"), nil)
+	c := newConn(t, f)
+
+	p := retrievePlan(t, c, contract.NormalizedQuery{SourceID: "pdb", Operation: "search", Limit: 1})
+	rs, comp, err := c.Retrieve(p, noGov())
+	if err != nil {
+		t.Fatalf("Retrieve: %v", err)
+	}
+
+	// Exactly one entry fetched (the limit), not the whole collected set.
+	if len(rs.Records) != 1 {
+		t.Fatalf("limit 1 must yield exactly 1 record, got %d", len(rs.Records))
+	}
+	if rs.Records[0].SourceAccession != "1MBN" {
+		t.Fatalf("limit must keep the first id in the imposed order (1MBN), got %q", rs.Records[0].SourceAccession)
+	}
+	// The other id's entry must NEVER be requested — the whole point of the ceiling.
+	if requestCount(f, "GET", entryURL("4HHB")) != 0 {
+		t.Fatalf("limit ceiling violated: getEntry(4HHB) was called %d times; a --limit 1 walk must not fetch beyond the limit", requestCount(f, "GET", entryURL("4HHB")))
+	}
+	if requestCount(f, "GET", entryURL("1MBN")) != 1 {
+		t.Fatalf("expected getEntry(1MBN) exactly once, got %d", requestCount(f, "GET", entryURL("1MBN")))
+	}
+
+	// A limited walk is necessarily incomplete: never a false Complete.
+	if comp.State != contract.BestEffortState {
+		t.Fatalf("a limited (--limit 1 < total 5) walk must be BestEffort, got %s", comp.State)
+	}
+	// ...but the authoritative count MUST still be the upstream total_count (5), so a
+	// count query is answered correctly from a cheap limited fetch.
+	if comp.AuthoritativeCount != 5 {
+		t.Fatalf("BestEffort(limitApplied) must expose authoritative_count=5 (the upstream total), got %d", comp.AuthoritativeCount)
+	}
+	if comp.ReconciledCount != 1 {
+		t.Fatalf("reconciled_count = %d, want 1 (the fetched count under the limit)", comp.ReconciledCount)
+	}
+	if !containsAny(comp.Reason, "limit") {
+		t.Fatalf("BestEffort reason should name the limit, got %q", comp.Reason)
+	}
+}
+
+// TestRetrieve_LimitAtOrAboveTotalStillCompletes proves the ceiling guard is
+// strict: a limit >= the authoritative total is non-constraining, so the full walk
+// runs and a reconciled result is still Complete (the limit must not spuriously
+// downgrade a genuinely-complete set). Fails if the guard drops the `limit <
+// authority` condition.
+func TestRetrieve_LimitAtOrAboveTotalStillCompletes(t *testing.T) {
+	f := stdSearchDoer(t) // total_count 2, two ids, both present
+	c := newConn(t, f)
+	p := retrievePlan(t, c, contract.NormalizedQuery{SourceID: "pdb", Operation: "search", Limit: 2})
+	rs, comp, err := c.Retrieve(p, noGov())
+	if err != nil {
+		t.Fatalf("Retrieve: %v", err)
+	}
+	if comp.State != contract.CompleteState {
+		t.Fatalf("limit == total must stay Complete, got %s (%s)", comp.State, comp.Reason)
+	}
+	if comp.ReconciledCount != 2 || comp.AuthoritativeCount != 2 {
+		t.Fatalf("expected Complete(2,2), got %d/%d", comp.ReconciledCount, comp.AuthoritativeCount)
+	}
+	if len(rs.Records) != 2 {
+		t.Fatalf("expected 2 records, got %d", len(rs.Records))
 	}
 }
 
@@ -560,6 +723,21 @@ func specWithPageSize(n int) connectors.Spec {
 	s := pdbSpec()
 	s.Pagination.PageSize = n
 	return s
+}
+
+// requestCount returns how many times the fake doer saw a given method+URL, so a
+// test can prove the limit ceiling bounded the per-id getEntry fan-out.
+func requestCount(f *fakeDoer, method, url string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	want := routeKey(method, url)
+	n := 0
+	for _, r := range f.requests {
+		if r == want {
+			n++
+		}
+	}
+	return n
 }
 
 func containsAny(s string, subs ...string) bool {

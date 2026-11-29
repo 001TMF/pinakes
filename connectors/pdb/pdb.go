@@ -24,6 +24,7 @@ import (
 	"net/http"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"pinakes.sh/pinakes/connectors"
@@ -150,6 +151,15 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 		return contract.RecordSet{}, contract.Completeness{}, fmt.Errorf("pdb: retrieve: decode steps: %w", err)
 	}
 
+	// limit is the caller's hard ceiling (NormalizedQuery.Limit), honored as a WALK
+	// CEILING (mirrors ncbi-virus #55): a huge upstream is never fully paginated or
+	// fetched for a small limit (e.g. a --limit 1 count query). A limit strictly
+	// below the authoritative total makes the result necessarily incomplete (the
+	// Complete gate still requires fetched == authority), so a limit can never
+	// produce a false Complete — only a BestEffort partial that still carries the
+	// authoritative total. 0 = unlimited.
+	limit := p.Query.Limit
+
 	var (
 		ids                             []string
 		startCount, endCount, authority int64
@@ -174,6 +184,17 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 			authority = total
 			ids = append(ids, page...)
 			collected += int64(len(page))
+			// Walk ceiling: once the collected id count reaches the caller's limit, no
+			// further pages are needed — but ONLY when the limit is STRICTLY below the
+			// authoritative total. That guard is load-bearing: it guarantees a limited
+			// walk is always incomplete (fetched <= limit < authority => BestEffort), so
+			// a limit can never mask a count mismatch into a false Complete. When limit
+			// >= authority the limit is non-constraining and the full walk runs. The page
+			// order is already the server-forced rcsb_id asc sort, so truncating the
+			// collected prefix is deterministic.
+			if limit > 0 && authority > 0 && limit < authority && collected >= limit {
+				break
+			}
 			// Stop when we have collected the whole reported total, or a page came
 			// back empty (defensive: a 0-row page with collected<total would
 			// otherwise loop forever; the count mismatch downgrades below).
@@ -181,6 +202,16 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 				break
 			}
 		}
+	}
+
+	// Truncate the id list to the first `limit` ids in the imposed (server-forced
+	// rcsb_id asc) order, but ONLY when limit is STRICTLY below the authoritative
+	// total (the same guard as the walk ceiling). This bounds the per-id getEntry
+	// fetch for a small limit while guaranteeing the result stays incomplete
+	// (BestEffort). Truncating when limit >= authority is skipped so a genuine
+	// count mismatch still downgrades rather than being silently capped.
+	if limit > 0 && authority > 0 && limit < authority && int64(len(ids)) > limit {
+		ids = ids[:limit]
 	}
 
 	raws := make([]contract.RawRecord, 0, len(ids))
@@ -206,7 +237,11 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 	}
 
 	fetched := int64(len(raws))
-	if c.reconcile && startCount == endCount && fetched == authority {
+	// limitApplied: the caller's limit constrained the walk below the authoritative
+	// total. The total is still authoritative (it came from page 0's total_count);
+	// the walk was stopped by request, not because the total is untrustworthy.
+	limitApplied := limit > 0 && authority > 0 && limit < authority
+	if c.reconcile && !limitApplied && startCount == endCount && fetched == authority {
 		// Reconciled: counts match and the total was stable across the walk.
 		return rs, contract.NewComplete(fetched, authority), nil
 	}
@@ -215,12 +250,23 @@ func (c *Connector) Retrieve(p contract.Plan, gov *contract.Governor) (contract.
 	switch {
 	case !c.reconcile:
 		reason = fmt.Sprintf("pdb: reconcile_count disabled; fetched %d (no authoritative total to reconcile)", fetched)
+	case limitApplied:
+		reason = fmt.Sprintf("pdb: stopped at the requested limit of %d (authoritative total %d) — partial by request, count not reconciled", limit, authority)
 	case startCount != endCount:
 		reason = fmt.Sprintf("pdb: total_count mutated mid-walk (%d->%d); fetched %d — count not reconciled", startCount, endCount, fetched)
 	default:
 		reason = fmt.Sprintf("pdb: fetched %d of %d (some entries missing/404) — count not reconciled", fetched, authority)
 	}
-	return rs, contract.NewBestEffort(fetched, reason), nil
+	comp := contract.NewBestEffort(fetched, reason)
+	if limitApplied {
+		// The authoritative total IS known (page 0's total_count); expose it so a
+		// caller asking only for a count gets the real total from a cheap limited
+		// fetch (the benchmark reads manifest.completeness.authoritative_count). Other
+		// BestEffort cases leave it zero because their total is absent or proven
+		// unstable (a mid-walk mutation).
+		comp.AuthoritativeCount = authority
+	}
+	return rs, comp, nil
 }
 
 // searchResponse is the typed view over the RCSB Search API 200 body. Only the
@@ -666,10 +712,20 @@ func filtersToNodes(filters []contract.Filter) ([]map[string]any, error) {
 		if f.Operator != r.Op {
 			return nil, fmt.Errorf("pdb: filter field %q uses operator %q; only %q is supported", f.Field, f.Operator, r.Op)
 		}
+		// The RCSB `in` operator requires an ARRAY value (a scalar is rejected with
+		// 400 "expects an array"); every other operator takes a scalar. Render the
+		// value shape per operator so a single-value `in` filter (e.g.
+		// organism_taxon_id:in:9606) still emits the array form the API demands.
+		var value any
+		if r.RCSBOperator == "in" {
+			value = coerceInValue(r.Type, f.Value)
+		} else {
+			value = coerceValue(r.Type, f.Value)
+		}
 		params := map[string]any{
 			"attribute": r.RCSBAttribute,
 			"operator":  r.RCSBOperator,
-			"value":     coerceValue(r.Type, f.Value),
+			"value":     value,
 		}
 		nodes = append(nodes, map[string]any{
 			"type":       "terminal",
@@ -695,6 +751,28 @@ func coerceValue(typ, v string) any {
 		}
 	}
 	return v
+}
+
+// coerceInValue renders the value for an RCSB `in` terminal, which REQUIRES an
+// array (a bare scalar yields 400 "expects an array"). The normalized filter
+// carries comma-separated members in a single value string; each member is
+// trimmed and coerced to the rule's element type. Both attributes that use `in`
+// in this connector — organism_taxon_id (taxonomy_lineage.id) and
+// uniprot_accession (database_accession) — are STRING-typed upstream and reject a
+// numeric array element ("expects an array of strings"), so the common case keeps
+// each element a string; coerceValue still applies for any future numeric `in`
+// rule. An empty member is dropped so a trailing comma does not inject "".
+func coerceInValue(typ, v string) []any {
+	parts := strings.Split(v, ",")
+	out := make([]any, 0, len(parts))
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		out = append(out, coerceValue(typ, p))
+	}
+	return out
 }
 
 // --- filter semantics ------------------------------------------------------
@@ -741,11 +819,18 @@ func defaultRules() []rule {
 			Type:          "string",
 		},
 		{
+			// The searchable RCSB taxonomy attribute is taxonomy_lineage.id, NOT
+			// ncbi_taxonomy_id: the latter has search DISABLED upstream and returns 400
+			// ("search is not enabled on [...ncbi_taxonomy_id]") for every operator. The
+			// lineage attribute is indexed as a STRING and its `in` operator requires an
+			// array OF STRINGS (an integer array is rejected: "expects an array of
+			// strings"), so Type is "string" — coerceInValue renders each taxid as a
+			// string array element rather than an int.
 			Field:         "organism_taxon_id",
 			Op:            "in",
-			RCSBAttribute: "rcsb_entity_source_organism.ncbi_taxonomy_id",
+			RCSBAttribute: "rcsb_entity_source_organism.taxonomy_lineage.id",
 			RCSBOperator:  "in",
-			Type:          "integer",
+			Type:          "string",
 		},
 		{
 			Field:         "uniprot_accession",
